@@ -30,7 +30,7 @@ HOURS_STEP = 1.0
 HOURS_CEILING = 12.0
 HOURS_FLOOR = 1.0
 
-BUDGET_WORDS = ("预算", "价格", "花费", "钱")
+BUDGET_WORDS = ("预算", "价格", "花费", "钱", "总价")
 # "便宜一点" is a budget instruction even when the client never says 预算.
 PRICE_CUES = ("便宜", "贵", "花钱")
 TIME_WORDS = ("时间", "时长")
@@ -142,6 +142,10 @@ def read_amounts(text: str) -> Amounts:
                 field, explicit_unit = "budget", False
             elif any(word in before for word in LOWER_WORDS):
                 # "便宜 300" -- a bare number after a lowering word is money off.
+                field, explicit_unit = "budget", False
+            elif quantity.value >= 100:
+                # "别超过一千八" has no unit or field word, but 1800 cannot be
+                # hours; treating it as budget is the only legal reading.
                 field, explicit_unit = "budget", False
             else:
                 continue
@@ -376,11 +380,17 @@ def _add_preferences(
 
 
 def _match_city(text: str, tools: KnowledgeTools) -> str | None:
+    """The last mentioned city wins: "换到杭州，再改回西安" ends in 西安."""
+    best: str | None = None
+    best_pos = -1
     for city_id in tools.city_ids():
         name = str(tools.city(city_id).get("name") or "")
-        if name and name in text:
-            return city_id
-    return None
+        if not name:
+            continue
+        pos = text.rfind(name)
+        if pos > best_pos:
+            best, best_pos = city_id, pos
+    return best
 
 
 def apply_followup(

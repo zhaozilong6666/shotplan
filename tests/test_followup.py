@@ -217,3 +217,19 @@ def test_compound_increment_does_not_inherit_target_from_previous_amount():
     )
     assert result.request.budget_cny == 2000
     assert result.request.hours == 7
+
+
+def test_total_price_is_a_budget_word():
+    result = apply_followup(_previous(budget_cny=1500), "总价一千八")
+    assert result.request.budget_cny == 1800
+
+
+def test_a_bare_large_amount_is_read_as_budget_not_hours():
+    result = apply_followup(_previous(budget_cny=1500), "别超过一千八")
+    assert result.request.budget_cny == 1800
+
+
+def test_last_city_mention_wins_in_a_compound_sentence():
+    result = apply_followup(_previous(city="hangzhou"), "改回西安")
+    assert result.recognized is True
+    assert result.request.city == "xian"
