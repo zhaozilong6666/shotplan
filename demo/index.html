@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shotplan · 交互式演示</title>
+<meta name="description" content="shotplan 是一个可评测的旅拍方案 Agent。这里展示同一套确定性校验器在标准、时间紧、预算紧、排除景点与不可满足需求上的真实输出。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <h1>shotplan</h1>
+      <p>把模糊需求变成可执行方案 · 离线交互演示</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="pill">离线快照</span>
+    <a class="ghost" href="https://github.com/zhaozilong6666/shotplan" target="_blank" rel="noreferrer">GitHub 仓库</a>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel controls">
+    <h2>选择场景</h2>
+    <div id="scenarios" class="scenario-list"></div>
+
+    <h2>运行模式</h2>
+    <div id="providers" class="segmented"></div>
+    <p class="hint" id="provider-note"></p>
+
+    <h2>需求</h2>
+    <p class="brief" id="brief"></p>
+
+    <p class="note">
+      这是静态演示：每个场景的结果由同一套流水线在构建时生成，页面不会调用模型。
+      真实模型（DeepSeek-V4.1-Flash）的 80 例结果在仓库的
+      <a href="https://github.com/zhaozilong6666/shotplan/blob/main/docs/real-model-full-2026-11-27.md" target="_blank" rel="noreferrer">真实模型报告</a>里。
+    </p>
+  </aside>
+
+  <section class="panel result">
+    <div id="summary" class="summary"></div>
+    <div id="view"></div>
+  </section>
+</main>
+
+<footer>
+  <span>判定不经过模型 · 16 条规则（11 硬 + 5 软） · 每次运行完整留痕</span>
+  <a href="https://github.com/zhaozilong6666/shotplan" target="_blank" rel="noreferrer">查看源码</a>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
