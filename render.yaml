@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: shotplan-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -e ".[api]"
+    startCommand: python demo_app.py
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: SHOTPLAN_PROVIDER
+        value: mock
+      - key: SHOTPLAN_PERSIST_MODE
+        value: sync
+      - key: SHOTPLAN_RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: PYTHON_VERSION
+        value: "3.12.7"

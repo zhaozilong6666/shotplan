@@ -78,28 +78,25 @@ pinned: false
 
 ### Render 部署步骤（无 Docker）
 
-**最快路径：直接用已公开的仓库，不需要上传任何文件**
+**最快路径：一键 Blueprint（推荐）**
 
-仓库 `zhaozilong6666/shotplan` 是公开的，`main` 上已有 `pyproject.toml`、`src/shotplan/`、`web/index.html`，可以直接部署：
+`render.yaml` 已放在仓库根目录。登录 Render 后直接打开：
 
-1. <https://render.com> 注册（邮箱即可）
-2. **New +** → **Web Service** → 选 **Public Git repository**
-3. 填 `https://github.com/zhaozilong6666/shotplan`
-4. 配置：
+<https://render.com/deploy?repo=https://github.com/zhaozilong6666/shotplan>
 
-   | 字段 | 值 |
-   | --- | --- |
-   | Name | `shotplan-demo` |
-   | Language | `Python 3` |
-   | Branch | `main` |
-   | Build Command | `pip install -e ".[api]"` |
-   | Start Command | `python -m shotplan.cli serve --host 0.0.0.0 --port $PORT` |
-   | Instance Type | **Free** |
+它会按蓝图创建免费 Web Service，无需手填构建/启动命令。若手动创建，配置为：
 
-5. 环境变量加一条 `SHOTPLAN_PROVIDER=mock`（不加也默认 mock，加了更明确）
-6. Create Web Service，等 3–5 分钟
+| 字段 | 值 |
+| --- | --- |
+| Name | `shotplan-demo` |
+| Language | `Python 3` |
+| Branch | `main` |
+| Build Command | `pip install -e ".[api]"` |
+| Start Command | `python demo_app.py` |
+| Health Check Path | `/api/health` |
+| Instance Type | **Free** |
 
-注意：这条路部署的是 `main` 上**最后一次推送**的版本，不包含本地未提交的改动（安全加固、新增约束、知识库更新、`demo_app.py`）。要发布最新版，需要先把工作区提交并推送。
+`demo_app.py` 会固定 `SHOTPLAN_PROVIDER=mock`，读取 Render 注入的 `$PORT`，不会消耗模型额度。`main` 已包含当前版本，直接部署即可；免费档 15 分钟无访问会休眠，冷启动 30–60 秒属正常。
 
 **需要最新版时：把发布包传到 GitHub**
 
