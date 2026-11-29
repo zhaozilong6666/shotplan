@@ -23,8 +23,8 @@ help:
 	@echo "  soak      无人值守长跑：默认 30 分钟、1 worker、batch 持久化"
 	@echo "  soakab    1 vs 4 worker 交替长跑，比较长尾（默认 2 轮 × 10 分钟）"
 	@echo "  demo      重新生成交互式演示的离线数据（demo/data.js）"
-	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）
-  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
+	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）"
+	@echo "  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
 	@echo "  productlab 产品层测量（一句话理解 / 三策略 / 协商）"
 	@echo "  scale     线程 vs 进程扩展性对比"
 	@echo "  examples  重新生成 docs/examples.md 真实输出示例"
