@@ -3,7 +3,7 @@ services:
     name: shotplan-demo
     runtime: python
     plan: free
-    buildCommand: pip install -e ".[api]"
+    buildCommand: pip install -e ".[api]" && python -c "import shotplan.api"
     startCommand: python demo_app.py
     healthCheckPath: /api/health
     autoDeploy: true
@@ -15,4 +15,4 @@ services:
       - key: SHOTPLAN_RATE_LIMIT_PER_MINUTE
         value: "30"
       - key: PYTHON_VERSION
-        value: "3.12.7"
+        value: "3.12.11"
