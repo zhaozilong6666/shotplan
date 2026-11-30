@@ -11,8 +11,10 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -108,10 +110,14 @@ SCENARIOS: list[dict[str, Any]] = [
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
+    request = dict(data.get("request") or {})
+    # request_id is regenerated on every run; it would make the demo data
+    # differ from itself and turn the build into a permanent diff.
+    request.pop("request_id", None)
     return {
         "status": data.get("status"),
         "provider": (data.get("trace") or {}).get("provider"),
-        "request": data.get("request") or {},
+        "request": request,
         "score": validation.get("score"),
         "hard_pass": validation.get("hard_pass"),
         "issues": validation.get("issues") or [],
@@ -129,7 +135,12 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="fail if demo/data.js is stale")
+    parser.add_argument("--write", action="store_true", help="write demo/data.js (the default)")
+    args = parser.parse_args(argv)
     scenarios: dict[str, Any] = {}
     with TestClient(app) as client:
         for scenario in SCENARIOS:
@@ -155,13 +166,20 @@ def main() -> int:
         "date": BASE["date"],
         "scenarios": scenarios,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(
+    rendered = (
         "window.SHOTPLAN_DEMO = "
         + json.dumps(payload, ensure_ascii=False, indent=2)
-        + ";\n",
-        encoding="utf-8",
+        + ";\n"
     )
+    if args.check:
+        existing = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+        if existing != rendered:
+            print(f"demo data is stale: {OUT}; run python scripts/build_demo.py --write", file=sys.stderr)
+            return 1
+        print("demo data is current")
+        return 0
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(rendered, encoding="utf-8")
     total = sum(len(run["plan"]["slots"]) for item in scenarios.values() for run in item["runs"].values())
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.1f} KB, {total} slots)")
     return 0

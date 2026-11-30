@@ -26,6 +26,7 @@
 | L018 | 2026-11-27 | 部署文档说 `make soak` 默认 4 worker，实际已是 1 worker；async 行掉到表格外 | 已修 |
 | L019 | 2026-11-27 | 汇总文件命名蹭了 `real-model` 前缀，被快照门禁当成第 9 份快照 | 已修 |
 | L020 | 2026-11-28 | 默认持久化三处不一致，unit 还建议 sync 时开 4 worker | 已修 |
+| L021 | 2026-11-30 | 交互演示 `data.js` 带随机 request_id，每次构建都漂移 | 已修 |
 | L011 | 2026-11-26 | 以为 30s 卡在 commit，writer 内部却没有任何 >1s 日志 | 已记录 |
 
 ## L001 · 强杀长跑留下临时库
@@ -187,6 +188,14 @@
 - **修复**：明确“代码/CLI 默认 sync；systemd unit 默认 batch + 1 worker”；删掉 workers=4 注释；加 `tests/test_deploy_defaults.py` 钉住；ROADMAP 与 ADR 同步。
 - **验证**：默认值测试 3 条通过；40/40 门禁全绿。
 - **防复发**：默认值变更必须同时改代码、unit、部署文档、ROADMAP/ADR，并留一条契约测试；只改一处就是下一次漂移。
+
+## L021 · 演示快照带随机 request_id
+
+- **症状**：`python scripts/build_demo.py` 每次运行都让 `demo/data.js` 产生 9 行 diff，内容只是 `request_id` 变化；演示页无法做“生成物不漂移”门禁。
+- **根因**：构建脚本直接复制 `/api/plan` 的 `request`，没剔除每次运行重新生成的 `request_id`。
+- **修复**：`snapshot()` 里 pop 掉 `request_id`；加 `--check`、`make demo-check` 和 CI 步骤，检查 `demo/data.js` 是否与流水线输出一致。
+- **验证**：连续两次 `--write` 后再 `--check` 为 current；40/40 门禁 + demo-check 通过。
+- **防复发**：任何“由运行生成再提交”的静态数据，先剔除时间戳/随机 ID，再加 `--check`。
 
 ## 新增一条的模板
 

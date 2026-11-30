@@ -23,8 +23,7 @@ window.SHOTPLAN_DEMO = {
               "傍晚光线"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_cf1106743f43"
+            "avoid": []
           },
           "score": 0.975,
           "hard_pass": true,
@@ -141,8 +140,7 @@ window.SHOTPLAN_DEMO = {
               "傍晚光线"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_81aaadb13f45"
+            "avoid": []
           },
           "score": 0.19,
           "hard_pass": false,
@@ -309,8 +307,7 @@ window.SHOTPLAN_DEMO = {
               "时间紧"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_69bcef8c2aca"
+            "avoid": []
           },
           "score": 0.9712,
           "hard_pass": true,
@@ -402,8 +399,7 @@ window.SHOTPLAN_DEMO = {
               "时间紧"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_83b8036596ac"
+            "avoid": []
           },
           "score": 0.19,
           "hard_pass": false,
@@ -579,8 +575,7 @@ window.SHOTPLAN_DEMO = {
               "控制预算"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_7aafc63ef9b0"
+            "avoid": []
           },
           "score": 0.9975,
           "hard_pass": true,
@@ -696,8 +691,7 @@ window.SHOTPLAN_DEMO = {
               "控制预算"
             ],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_9ffcdfab668c"
+            "avoid": []
           },
           "score": 0.19,
           "hard_pass": false,
@@ -876,8 +870,7 @@ window.SHOTPLAN_DEMO = {
             "avoid": [
               "datang_furong_garden",
               "big_wild_goose_pagoda"
-            ],
-            "request_id": "req_0d0b381b167c"
+            ]
           },
           "score": 0.975,
           "hard_pass": true,
@@ -997,8 +990,7 @@ window.SHOTPLAN_DEMO = {
             "avoid": [
               "datang_furong_garden",
               "big_wild_goose_pagoda"
-            ],
-            "request_id": "req_9b805ce8d478"
+            ]
           },
           "score": 0.19,
           "hard_pass": false,
@@ -1181,8 +1173,7 @@ window.SHOTPLAN_DEMO = {
             ],
             "preferences": [],
             "must_include": [],
-            "avoid": [],
-            "request_id": "req_029a6336401b"
+            "avoid": []
           },
           "score": 0.0,
           "hard_pass": false,

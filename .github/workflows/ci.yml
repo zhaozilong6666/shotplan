@@ -79,6 +79,9 @@ jobs:
       - name: No generated artifact is stale
         run: git diff --exit-code
 
+      - name: Demo data is current
+        run: python scripts/build_demo.py --check
+
       - name: Showcase page is generated from the archived numbers
         run: |
           python -m evals.cost_latency
