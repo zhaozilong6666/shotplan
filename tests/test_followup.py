@@ -255,3 +255,14 @@ def test_ambiguous_clock_time_is_not_guessed():
     result = apply_followup(_previous(preferences=[]), "七点要赶高铁")
     assert result.recognized is False
     assert result.request.preferences == []
+
+
+def test_previous_clause_does_not_turn_a_budget_total_into_a_delta():
+    result = apply_followup(_previous(hours=6, budget_cny=1500), "时间压到五小时，预算一千二")
+    assert result.request.hours == 5
+    assert result.request.budget_cny == 1200
+
+
+def test_ba_object_is_replaced_not_kept():
+    result = apply_followup(_previous(styles=["tang"]), "把唐制换成宋制")
+    assert result.request.styles == ["song"]

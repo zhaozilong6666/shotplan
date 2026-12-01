@@ -156,11 +156,10 @@ def read_amounts(text: str) -> Amounts:
         near_raising = any(word in near for word in RAISE_WORDS)
         lowering = any(word in before for word in LOWER_WORDS)
         raising = any(word in before for word in RAISE_WORDS)
-        if explicit_unit:
-            # "4 个小时" is a total, but "多留一小时" / "少一小时" are deltas.
-            absolute = goes_to_target or not (near_raising or near_lowering)
-        else:
-            absolute = goes_to_target or not (lowering or raising)
+        # Scope matters: "时间压到五小时，预算一千二" must not turn the
+        # second clause's "压" into a budget delta. Only the immediate context
+        # of the number decides absolute vs delta; target words still win.
+        absolute = goes_to_target or not (near_raising or near_lowering)
 
         if field == "budget":
             money = int(round(quantity.value))
@@ -299,6 +298,17 @@ def _style_mentions(
                     replaces = True
                 mentions.append((match.start(), style_id, negated, replaces))
     mentions.sort(key=lambda item: item[0])
+    # "把唐制换成宋制": the old style appears before the swap cue and carries
+    # no negation word, but it is still the object being replaced. Treat every
+    # positive mention before the first swap as removed; otherwise the result
+    # silently keeps both styles.
+    replace_positions = [pos for pos, _, negated, replaces in mentions if replaces and not negated]
+    if replace_positions:
+        first_replace = min(replace_positions)
+        mentions = [
+            (pos, style_id, negated or (pos < first_replace), replaces)
+            for pos, style_id, negated, replaces in mentions
+        ]
     return mentions
 
 
