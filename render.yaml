@@ -15,4 +15,4 @@ services:
       - key: SHOTPLAN_RATE_LIMIT_PER_MINUTE
         value: "30"
       - key: PYTHON_VERSION
-        value: "3.12.11"
+        value: "3.12.7"
