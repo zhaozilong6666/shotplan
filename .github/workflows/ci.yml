@@ -82,6 +82,9 @@ jobs:
       - name: Demo data is current
         run: python scripts/build_demo.py --check
 
+      - name: Meeting-room domain pack
+        run: python -m evals.meetingroom_lab --check
+
       - name: Showcase page is generated from the archived numbers
         run: |
           python -m evals.cost_latency

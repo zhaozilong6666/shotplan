@@ -1,0 +1,20 @@
+{"id": "MR01", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "10:00", "end": "11:00", "people": 6, "equipment": [], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR02", "bookings": [{"room_id": "R5", "date": "2026-12-01", "start": "09:00", "end": "09:30", "people": 4, "equipment": [], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR03", "bookings": [{"room_id": "R8", "date": "2026-12-01", "start": "09:00", "end": "12:00", "people": 40, "equipment": [], "break_minutes": 15}], "expect_hard": []}
+{"id": "MR04", "bookings": [{"room_id": "R3", "date": "2026-12-01", "start": "14:00", "end": "16:00", "people": 18, "equipment": ["audio"], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR05", "bookings": [{"room_id": "R2", "date": "2026-12-01", "start": "09:30", "end": "11:30", "people": 10, "equipment": ["video"], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR06", "bookings": [{"room_id": "R4", "date": "2026-12-01", "start": "10:00", "end": "12:00", "people": 25, "equipment": ["stage"], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR07", "bookings": [{"room_id": "R6", "date": "2026-12-01", "start": "11:00", "end": "13:00", "people": 8, "equipment": ["whiteboard"], "break_minutes": 10}], "expect_hard": []}
+{"id": "MR08", "bookings": [{"room_id": "R7", "date": "2026-12-01", "start": "15:00", "end": "16:00", "people": 6, "equipment": ["video"], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR09", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "16:00", "end": "17:00", "people": 2, "equipment": [], "break_minutes": 0}], "expect_hard": []}
+{"id": "MR10", "bookings": [{"room_id": "R8", "date": "2026-12-01", "start": "18:00", "end": "20:00", "people": 20, "equipment": [], "break_minutes": 10}], "expect_hard": []}
+{"id": "MR11", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "10:00", "end": "11:00", "people": 10, "equipment": [], "break_minutes": 0}], "expect_hard": ["ROOM_CAPACITY"]}
+{"id": "MR12", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "08:30", "end": "09:30", "people": 5, "equipment": [], "break_minutes": 0}], "expect_hard": ["SETUP_OUTSIDE_HOURS"]}
+{"id": "MR13", "bookings": [{"room_id": "R2", "date": "2026-12-01", "start": "16:30", "end": "17:30", "people": 5, "equipment": [], "break_minutes": 0}], "expect_hard": ["TEARDOWN_OUTSIDE_HOURS"]}
+{"id": "MR14", "bookings": [{"room_id": "R6", "date": "2026-12-01", "start": "10:10", "end": "11:10", "people": 5, "equipment": ["projector"], "break_minutes": 0}], "expect_hard": ["EQUIPMENT_MISSING"]}
+{"id": "MR15", "bookings": [{"room_id": "R5", "date": "2026-12-01", "start": "10:00", "end": "10:20", "people": 3, "equipment": [], "break_minutes": 0}], "expect_hard": ["TOO_SHORT"]}
+{"id": "MR16", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "17:30", "end": "18:30", "people": 2, "equipment": [], "break_minutes": 0}], "expect_hard": ["TEARDOWN_OUTSIDE_HOURS"]}
+{"id": "MR17", "bookings": [{"room_id": "R1", "date": "2026-12-01", "start": "10:00", "end": "11:00", "people": 4, "equipment": [], "break_minutes": 0}, {"room_id": "R1", "date": "2026-12-01", "start": "11:10", "end": "12:00", "people": 4, "equipment": [], "break_minutes": 0}], "expect_hard": ["ROOM_OVERLAP"]}
+{"id": "MR18", "bookings": [{"room_id": "R9", "date": "2026-12-01", "start": "10:00", "end": "11:00", "people": 4, "equipment": [], "break_minutes": 0}], "expect_hard": ["UNKNOWN_ROOM"]}
+{"id": "MR19", "bookings": [{"room_id": "R2", "date": "2026-12-01", "start": "17:00", "end": "17:30", "people": 5, "equipment": [], "break_minutes": 0}], "expect_hard": ["TEARDOWN_OUTSIDE_HOURS"]}
+{"id": "MR20", "bookings": [{"room_id": "R4", "date": "2026-12-01", "start": "10:00", "end": "12:00", "people": 31, "equipment": ["stage"], "break_minutes": 0}], "expect_hard": ["ROOM_CAPACITY"]}
