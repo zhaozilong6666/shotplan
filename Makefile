@@ -1,7 +1,8 @@
-.PHONY: help install test lint typecheck check soak soakab demo demo-check eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= python
 B ?= evals/out/latest.json
+URL ?= https://shotplan-demo-lydp.onrender.com
 
 help:
 	@echo "shotplan commands"
@@ -24,6 +25,7 @@ help:
 	@echo "  soakab    1 vs 4 worker 交替长跑，比较长尾（默认 2 轮 × 10 分钟）"
 	@echo "  demo      重新生成交互式演示的离线数据（demo/data.js）"
 	@echo "  demo-check 校验 demo/data.js 与流水线输出一致"
+	@echo "  live-smoke 对线上 Render Demo 做真实 HTTP 冒烟（URL=...）"
 	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）"
 	@echo "  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
 	@echo "  productlab 产品层测量（一句话理解 / 三策略 / 协商）"

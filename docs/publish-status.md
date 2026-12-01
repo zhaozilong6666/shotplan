@@ -1,5 +1,21 @@
 # 发布状态与自助上传说明
 
+## 〇、当前线上状态：Render 已部署成功（2026-12-01）
+
+**2026-12-01 复核**：`scripts/live_smoke.py` 对 <https://shotplan-demo-lydp.onrender.com>
+实测通过——health 200（`provider=mock`、版本 0.11.0）、首页 200、catalog 8 城、
+`/api/plan` 200（hard_pass=true、5 段、评分 0.975）、分段计时头齐全。冷启动约 13s，
+预热后请求约 0.4–2s；免费档休眠符合预期。
+
+
+- 地址：<https://shotplan-demo-lydp.onrender.com>
+- 提交：`04c77e3`（`main`，CI 全绿后手动 Deploy latest commit）
+- 环境：Render Free / Python 3.12.7 / `pip install -e ".[api]"` + `import shotplan.api` 构建期自检
+- 实测：`/api/health` 返回 `{"provider":"mock","version":"0.11.0"}`；
+  西安 6 小时需求 0.75s 返回 5 段行程、总价 750 元、评分 0.975（`hard_pass=true`），
+  中文无乱码；`/styles.css`、`/app.js`、`/api/catalog` 均 200
+- 已知特性：免费档 15 分钟无访问会休眠，冷启动 30–60 秒；`provider=mock`，不消耗模型额度
+
 ## 一、WorkBuddy 内置发布：当前不可用
 
 连续 5 次尝试，全部失败在同一个位置：
@@ -131,7 +147,7 @@ pinned: false
 
 ## 五、恢复后的检查清单
 
-- [ ] `GET /api/health` 返回 `{"provider": "mock"}`（不是 `openai_compatible`）
-- [ ] 首页能正常渲染，样式未丢
-- [ ] 提交一个西安需求，能返回时间轴与评分
+- [x] `GET /api/health` 返回 `{"provider": "mock"}`（不是 `openai_compatible`）
+- [x] 首页能正常渲染，样式未丢（`/`、`/styles.css`、`/app.js` 均 200）
+- [x] 提交一个西安需求，能返回时间轴与评分（见第〇节实测数据）
 - [ ] 页面无报错（浏览器 Console）

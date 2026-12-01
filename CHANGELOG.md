@@ -6,6 +6,10 @@
 
 ### Added
 
+- **线上 Demo 冒烟（2026-12-01）**：新增 `scripts/live_smoke.py` 与 `make live-smoke`；
+  Render 实例实测 health/home/catalog/plan/计时头全通过，冷启动约 13s、预热 0.4–2s；
+  README 增加在线 Demo 链接。
+
 - **演示门禁（2026-11-30）**：`build_demo.py` 剔除随机 `request_id`，新增 `--check`、
   `make demo-check` 与 CI 步骤；`demo/data.js` 现在可重复构建（L021）。
 
