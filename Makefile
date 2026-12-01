@@ -1,4 +1,4 @@
-.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= python
 B ?= evals/out/latest.json
@@ -27,6 +27,7 @@ help:
 	@echo "  demo-check 校验 demo/data.js 与流水线输出一致"
 	@echo "  live-smoke 对线上 Render Demo 做真实 HTTP 冒烟（URL=...）"
 	@echo "  meetingroom 跑第二领域会议室 DomainPack 的 20 个用例"
+	@echo "  ir-dual   六条 IR 规则与旧验证器在 80 例上双跑"
 	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）"
 	@echo "  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
 	@echo "  productlab 产品层测量（一句话理解 / 三策略 / 协商）"

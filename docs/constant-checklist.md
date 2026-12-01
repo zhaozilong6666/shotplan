@@ -17,7 +17,7 @@
 
 | 常量 | 值 | 依据 | 按名绑定 | 规则 | 探针 | 变异 | 函数测试 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `BUDGET_TOLERANCE_CNY` | 0 | 设计选择 | 1 src | `—` | budget | validator/budget-tolerance | — |
+| `BUDGET_TOLERANCE_CNY` | 0 | 设计选择 | 2 src | `—` | budget | validator/budget-tolerance | — |
 | `MAX_OVERRUN_MINUTES` | 15 | 设计选择 | 1 src | `hard:TIME_OVERRUN` | time | validator/no-time-limit | — |
 | `MIN_ALTERNATIVES` | 1 | 设计选择 | 1 src | `soft:NO_ALTERNATIVE` | alternatives | — | — |
 | `MIN_FEASIBLE_HOURS` | 1.5 | 设计选择 | 1 src | `gate:feasibility` | hours-floor | feasibility/no-min-hours | — |
@@ -25,7 +25,7 @@
 | `MIN_SHOOT_BLOCK_MINUTES` | 60 | 设计选择 | 2 src | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
 | `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
-| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 5 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
+| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 6 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
 | `STYLING_FLOOR_MINUTES` | 60 | 设计选择 | 1 src | `indirect` | — | — | test_timeline.py |
 | `STYLING_SHARE` | 0.35 | 实测 | 0 | `indirect` | — | — | test_timeline.py |
 
@@ -35,7 +35,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:103`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/agents/validator.py`（L166）
+- 按名绑定（2 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L166）；`src/shotplan/ir/rules.py`（L58）
 - 同文件内使用：L264
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
@@ -125,7 +125,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（7 个模块 / 15 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L153, L159）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/knowledge/tools.py`（L98, L167）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（8 个模块 / 16 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L153, L159）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L172, L259
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）

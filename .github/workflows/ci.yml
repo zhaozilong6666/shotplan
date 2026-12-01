@@ -85,6 +85,9 @@ jobs:
       - name: Meeting-room domain pack
         run: python -m evals.meetingroom_lab --check
 
+      - name: IR dual-run
+        run: python -m evals.ir_dual_run --check
+
       - name: Showcase page is generated from the archived numbers
         run: |
           python -m evals.cost_latency
