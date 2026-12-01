@@ -12,6 +12,7 @@
 - 数据来源：合成 brief + 5–10 段真实用户转写（单独报告，不计入 30 段主指标）。
 - 首轮封存结果（2026-11-28）：**29/30，6/6 guard**，失败 S13 只转成开发用例，封存集保持原样，见 [p1-sealed-first-run.md](p1-sealed-first-run.md)。
 - 60 段封存首轮（2026-12-01）：**56/60，20/20 guard**；其中 S14v1 的预期本身有歧义（七点未说明上午/下午），原始结果不修正，见 [p1-sealed-60-first-run.md](p1-sealed-60-first-run.md)。
+- 新 60 段首轮（2026-12-01）：**58/60，20/20 guard，Wilson 下界 88.6%**；合成集门槛通过，但 V23/V38 失败保留，不回调，见 [p1-sealed-60-v2-first-run.md](p1-sealed-60-v2-first-run.md)。
 
 ## 主指标
 

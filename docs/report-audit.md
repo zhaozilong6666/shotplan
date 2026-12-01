@@ -8,9 +8,9 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 114 份（593 KB） |
+| 扫描报告 | 115 份（594 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
-| 人写报告 | 50 份 |
+| 人写报告 | 51 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 6 个 |
 | 失效引用 | 0 处 |
@@ -71,7 +71,7 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.669 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.670 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.655 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.578 | 部分重叠：只核对数字是否互相矛盾 |
 
@@ -83,8 +83,8 @@
 | --- | ---: | --- |
 | soak | 20 | `soak-45m.md`、`soak-5h.md`、`soak-ab.md`、`soak-batch-120.md`、`soak-batch-60.md`、`soak-batch-nokeepalive-30.md`、`soak-high-120-1w.md`、`soak-high-120.md`、`soak-high-60-2w.md`、`soak-high-60.md`、`soak-independent-20m.md`、`soak-index.md`、`soak-off-4w-20m.md`、`soak-partial-4h24.md`、`soak-proxy-30m.md`、`soak-restart-30.md`、`soak-sync-30.md`、`soak-writer-30.md`、`soak-writer-nk-20m.md`、`soak.md` |
 | real | 11 | `real-model-2026-11-27.md`、`real-model-baseline-2026-11-16.md`、`real-model-comparison.md`、`real-model-full-2026-11-16.md`、`real-model-full-2026-11-27.md`、`real-model-iterate-2026-11-27.md`、`real-model-light-fix-2026-11-16.md`、`real-model-repeat3.md`、`real-model-replication.md`、`real-model-smoke-2026-11-16.md`、`real-model.md` |
+| p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
-| p1 | 3 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-first-run.md` |
 | router | 3 | `router-holdout-off.md`、`router-holdout-on.md`、`router-validation.md` |
 | transfer | 3 | `transfer-budget.md`、`transfer-by-city.md`、`transfer-model.md` |
 
@@ -92,7 +92,7 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 48 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 49 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
@@ -100,20 +100,20 @@
 | `ingest.md` | 0.894 | `knowledge-contract.md` | 0.106 |
 | `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
-| `intelligence-roadmap.md` | 0.868 | `architecture.md` | 0.132 |
+| `intelligence-roadmap.md` | 0.867 | `architecture.md` | 0.133 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
-| `baseline-compare.md` | 0.856 | `measurement.md` | 0.144 |
+| `baseline-compare.md` | 0.857 | `measurement.md` | 0.143 |
 | `knowledge-contract.md` | 0.855 | `problem-and-metrics.md` | 0.145 |
 | `soak-partial-4h24.md` | 0.852 | `single-writer.md` | 0.148 |
 | `generality.md` | 0.848 | `meetingroom.md` | 0.152 |
 
 末位（信息量最低）：
 
-- `p1-sealed-60-first-run.md` — 0.557，最近邻 `p1-sealed-first-run.md`（0.443）
-- `p1-sealed-first-run.md` — 0.557，最近邻 `p1-sealed-60-first-run.md`（0.443）
+- `p1-sealed-60-first-run.md` — 0.571，最近邻 `p1-sealed-first-run.md`（0.429）
+- `p1-sealed-first-run.md` — 0.571，最近邻 `p1-sealed-60-first-run.md`（0.429）
 - `real-model-baseline-2026-11-16.md` — 0.345，最近邻 `real-model-light-fix-2026-11-16.md`（0.655）
-- `real-model-light-fix-2026-11-16.md` — 0.331，最近邻 `real-model-smoke-2026-11-16.md`（0.669）
-- `real-model-smoke-2026-11-16.md` — 0.331，最近邻 `real-model-light-fix-2026-11-16.md`（0.669）
+- `real-model-light-fix-2026-11-16.md` — 0.330，最近邻 `real-model-smoke-2026-11-16.md`（0.670）
+- `real-model-smoke-2026-11-16.md` — 0.330，最近邻 `real-model-light-fix-2026-11-16.md`（0.670）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -152,4 +152,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`7ea5e44ad1e1a9b5`（内容变化时此值必变）_
+_语料指纹：`a3accb2254f7ed00`（内容变化时此值必变）_
