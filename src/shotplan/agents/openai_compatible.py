@@ -145,7 +145,11 @@ class OpenAICompatibleProvider:
         """
         explicit = self.settings.llm_max_tokens or None
         if not self.settings.llm_adaptive_budget:
-            return [explicit]
+            # An explicit cap must still have a way out when the model is cut
+            # off. Otherwise `max_tokens=2000` turns a long-but-valid plan into
+            # a permanent parse failure: the first response is truncated and
+            # there is no larger rung to retry.
+            return [explicit, explicit * 2, None] if explicit else [None]
         slots = max(4, min(8, math.ceil(request.hours / 1.5) + 2))
         estimate = 520 + 300 * slots
         first = min(explicit, estimate) if explicit else estimate

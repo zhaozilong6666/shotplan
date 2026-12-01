@@ -130,3 +130,27 @@ def test_adaptive_budget_scales_with_the_request():
     assert short[0] < long[0], "a longer shoot needs more room for slots"
     assert short[1] == short[0] * 2
     assert short[-1] is None, "the last rung must be uncapped, or a plan can never finish"
+
+
+def test_explicit_cap_still_has_an_escalation_rung():
+    provider = OpenAICompatibleProvider(_settings(llm_adaptive_budget=False, llm_max_tokens=1200))
+    assert provider._budget_ladder(PlanRequest()) == [1200, 2400, None]
+
+
+def test_explicit_cap_retries_when_truncated(monkeypatch):
+    provider = OpenAICompatibleProvider(_settings(llm_adaptive_budget=False, llm_max_tokens=1200))
+    seen: list[dict] = []
+
+    def fake_post(body, timeout):
+        seen.append(dict(body))
+        reason = "length" if len(seen) == 1 else "stop"
+        return {
+            "choices": [{"message": {"content": json.dumps({"slots": []})}, "finish_reason": reason}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        }
+
+    monkeypatch.setattr(provider, "_post", fake_post)
+    result = provider.generate(PlanRequest(), _context())
+    assert len(seen) == 2
+    assert seen[1]["max_tokens"] == 2400
+    assert result.metadata["truncated_retries"] == 1
