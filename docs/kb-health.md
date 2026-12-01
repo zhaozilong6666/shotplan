@@ -9,13 +9,13 @@
 
 | 项 | 值 |
 | --- | ---: |
-| 参与统计的文档 | 77 |
+| 参与统计的文档 | 80 |
 | 引用失效 | **0**（另有 4 处登记豁免） |
-| 证据类型：实证 / 可复核 / 纯叙述 | 23 / 40 / 14 |
+| 证据类型：实证 / 可复核 / 纯叙述 | 23 / 42 / 15 |
 | 引用实验编号的文档 | 14 |
 | 引用测量脚本或快照的文档 | 19 |
 | 实验台账 | 34 条，其中未结 0 条 |
-| 决策索引 | 20/20 份 ADR |
+| 决策索引 | 22/22 份 ADR |
 | 无文档解释的规则 | 0/16 |
 | 被实验检验过门槛的规则 | 3/16 |
 | CI 门禁 | 40 道 |
@@ -36,8 +36,8 @@
 | 类型 | 含义 | 数量 |
 | --- | --- | ---: |
 | 实证 | 引用了已结案的实验，结论可回溯到产物 | 23 |
-| 可复核 | 引用了存在的代码或文件 | 40 |
-| 纯叙述 | 没有机械可核验的锚点 | 14 |
+| 可复核 | 引用了存在的代码或文件 | 42 |
+| 纯叙述 | 没有机械可核验的锚点 | 15 |
 
 纯叙述文档（不等于错，但不能自动复核）：
 
@@ -47,6 +47,7 @@
 - `docs/adr/0005-no-frontend-framework.md`
 - `docs/adr/0014-request-constraints-are-hard-rules.md`
 - `docs/adr/0015-reproducible-run-trace.md`
+- `docs/adr/0022-constraint-graph.md`
 - `docs/measurement.md`
 - `docs/p1-multi-turn-acceptance.md`
 - `docs/problem-and-metrics.md`
@@ -66,7 +67,7 @@
 
 ## 决策索引
 
-已索引 20 / 20 份 ADR（100%）。未索引的 ADR 不是错的，只是还没有写出「什么情况下该推翻它」。
+已索引 22 / 22 份 ADR（100%）。未索引的 ADR 不是错的，只是还没有写出「什么情况下该推翻它」。
 
 | 决策 | ADR | 依据 | 案例 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -90,6 +91,8 @@
 | D18 | `docs/adr/0018-derived-explanations.md` | — | — | active |
 | D19 | `docs/adr/0019-uvicorn-workers-shared-accept.md` | `E29`, `E30`, `E31` | — | active |
 | D20 | `docs/adr/0020-domain-pack.md` | — | — | active |
+| D21 | `docs/adr/0021-plan-ir.md` | — | — | active |
+| D22 | `docs/adr/0022-constraint-graph.md` | — | — | active |
 
 ## 规则覆盖
 

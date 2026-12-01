@@ -5,7 +5,7 @@
 
 **最新真实模型实测（2026-11-27）**：80 例主集，**67/69 硬通过（97.1%）**，首轮可用 63/69，均分 **0.9158**，总成本 **¥5.89**（[完整报告](docs/real-model-full-2026-11-27.md)）。
 
-[English README](README.en.md) · [20 周框架](docs/FRAMEWORK.md) · [在线展示](https://zhaozilong6666.github.io/shotplan/) · [在线 Demo](https://shotplan-demo-lydp.onrender.com) · [质量边界与复核](docs/quality-assurance.md) · ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/zhaozilong6666/shotplan/actions/workflows/ci.yml/badge.svg) ![coverage](https://img.shields.io/badge/coverage-91.59%25-brightgreen)
+[English README](README.en.md) · [20 周框架](docs/FRAMEWORK.md) · [在线展示](https://zhaozilong6666.github.io/shotplan/) · [在线 Demo](https://shotplan-demo-lydp.onrender.com) · [质量边界与复核](docs/quality-assurance.md) · ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/zhaozilong6666/shotplan/actions/workflows/ci.yml/badge.svg) ![coverage](https://img.shields.io/badge/coverage-91.65%25-brightgreen)
 
 ---
 
@@ -197,7 +197,7 @@ shotplan/
 │   └── cli.py         # 命令行入口
 ├── evals/             # 80 用例 + 320 盲测 brief、变异/挖掘/HTTP/对照实验、基准、基线
 ├── tests/             # 单元测试（数量用 pytest --collect-only 查，不在文档里写死）
-└── docs/              # 架构、指标、20 份 ADR、运维；个人材料在 docs/portfolio/
+└── docs/              # 架构、指标、22 份 ADR、运维；个人材料在 docs/portfolio/
 ```
 
 核心引擎只用 Python 标准库；FastAPI / pytest / ruff 都是可选层。这个分层让「没有 key 也能完整跑通」成为设计，而不是妥协。
