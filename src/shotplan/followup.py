@@ -34,7 +34,7 @@ BUDGET_WORDS = ("预算", "价格", "花费", "钱", "总价")
 # "便宜一点" is a budget instruction even when the client never says 预算.
 PRICE_CUES = ("便宜", "贵", "花钱")
 TIME_WORDS = ("时间", "时长")
-RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨")
+RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨", "延长")
 # "长" only means "longer" for time; on a budget it means nothing.
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
@@ -45,7 +45,7 @@ TO_MARKERS = ("到", "至")
 MONEY_UNIT = re.compile(r"^\s*(?:元|块|人民币)")
 TIME_UNIT = re.compile(r"^\s*个?\s*(?:小时|钟头|h)")
 
-RELAX_WORDS = ("松一点", "再松", "轻松", "别太累", "不要太累", "少走", "少转场")
+RELAX_WORDS = ("松一点", "再松", "轻松", "别太累", "不要太累", "少走", "少转场", "别太赶", "放松")
 QUIET_WORDS = ("人少", "安静", "清净")
 
 NEGATIONS = ("不要", "不想要", "不喜欢", "别要", "去掉", "换掉", "不穿", "不拍", "不想")

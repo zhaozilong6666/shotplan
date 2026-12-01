@@ -240,3 +240,18 @@ def test_common_synonyms_for_cheaper_and_shorter_are_not_ignored():
     assert cheaper.request.budget_cny == 1200
     shorter = apply_followup(_previous(hours=6), "时间短一点")
     assert shorter.request.hours == 5
+
+
+def test_extend_and_relax_paraphrases_are_supported():
+    longer = apply_followup(_previous(hours=6), "再延长两小时")
+    assert longer.request.hours == 8
+    relaxed = apply_followup(_previous(preferences=[]), "别太赶")
+    assert "轻松" in relaxed.request.preferences
+    relaxed2 = apply_followup(_previous(preferences=[]), "放松点")
+    assert "轻松" in relaxed2.request.preferences
+
+
+def test_ambiguous_clock_time_is_not_guessed():
+    result = apply_followup(_previous(preferences=[]), "七点要赶高铁")
+    assert result.recognized is False
+    assert result.request.preferences == []
