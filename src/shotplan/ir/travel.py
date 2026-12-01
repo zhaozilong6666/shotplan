@@ -26,6 +26,7 @@ def constraints_from_request(request: PlanRequest) -> list[Constraint]:
         Constraint("c_styles", "styles", "contains_all", list(req.styles), scope="plan"),
         Constraint("c_must", "must_include", "contains_all", list(req.must_include), scope="plan"),
         Constraint("c_avoid", "avoid", "excludes_all", list(req.avoid), scope="plan"),
+        Constraint("c_preferences", "preferences", "contains_all", list(req.preferences), scope="plan"),
     ]
 
 

@@ -1,0 +1,40 @@
+# P2 起点：约束图 patch
+
+`src/shotplan/followup_graph.py` 把现有 `apply_followup()` 的结果转成
+`ConstraintPatch`，再 apply 到 `ConstraintGraph`。
+
+## 为什么要多这一层
+
+旧 `followup.py` 直接改 `PlanRequest`，简单、快、可测；但它没有保留“为什么改”：
+
+- 预算是用户说的，还是默认值？
+- 新加的城市约束是否覆盖旧值？
+- 这一轮没改的约束，下一轮还知不知道自己从哪来？
+
+Patch 层补的是 provenance，不改变单轮行为。
+
+## 语义
+
+- `upsert`：同 field 的旧约束保留 id/op/hardness，只换 value 与 provenance；
+- `remove`：删除该 field 的所有约束；
+- 每次 patch 让 graph version +1；
+- guard（未识别）不产生 patch，图保持原样；
+- 旧快路径仍由 `apply_followup()` 返回 `PlanRequest`，API 行为不变。
+
+## 已验证
+
+`tests/test_constraint_patch.py`：
+
+- 预算变更变成 graph patch，而不是新请求；
+- 未触碰的约束保留 `user` provenance；
+- guard 零 patch；
+- remove 与 version 递增；
+- 风格替换更新 `styles` 约束。
+
+## 还没做
+
+- 还没把 API/CLI 的多轮调用切到 graph；当前是库级桥接；
+- 还没做“约束冲突检测”（例如预算降低与必去收费点冲突）；
+- 还没做自然语言直接生成 patch；仍然复用旧规则解析结果。
+
+下一步才是把调用方切到 graph，并用 60 段封存集做双跑。

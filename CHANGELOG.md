@@ -6,6 +6,9 @@
 
 ### Added
 
+- **P2 约束 patch 起步（2026-12-01）**：`apply_followup_with_graph` 将现有单轮变更
+  转成带 provenance 的 `ConstraintPatch`；旧快路径不变；新增 5 条测试与口径文档。
+
 - **P1 IR 双跑（2026-12-01）**：六条核心规则在 IR 上实现，80 例离线集 69 个方案
   硬码 0 不一致；新增 `make ir-dual`、CI 步骤与 3 条规则测试。
 

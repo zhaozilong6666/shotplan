@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 118 份（610 KB） |
+| 扫描报告 | 119 份（612 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
-| 人写报告 | 54 份 |
+| 人写报告 | 55 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 6 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 11 份 |
-| 人写报告平均边际信息量 | 0.739 |
+| 人写报告平均边际信息量 | 0.742 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -71,9 +71,9 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.670 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.655 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.578 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.671 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.656 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.579 | 部分重叠：只核对数字是否互相矛盾 |
 
 **不要直接删**：这些文件记录的是「当时为什么那么判断」。保留边际信息量最高的一份作为当前结论，其余在首行加一行`> 已被 <新文件> 取代（<日期>）；本文保留为历史记录`。
 
@@ -92,16 +92,16 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 52 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 53 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.903 | `evaluation.md` | 0.097 |
 | `ingest.md` | 0.893 | `knowledge-contract.md` | 0.107 |
-| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
+| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
+| `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `plan-ir.md` | 0.869 | `FRAMEWORK.md` | 0.131 |
-| `intelligence-roadmap.md` | 0.868 | `architecture.md` | 0.132 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
 | `baseline-compare.md` | 0.857 | `measurement.md` | 0.143 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
@@ -109,11 +109,11 @@
 
 末位（信息量最低）：
 
-- `p1-sealed-60-first-run.md` — 0.581，最近邻 `p1-sealed-first-run.md`（0.419）
-- `p1-sealed-first-run.md` — 0.581，最近邻 `p1-sealed-60-first-run.md`（0.419）
-- `real-model-baseline-2026-11-16.md` — 0.345，最近邻 `real-model-light-fix-2026-11-16.md`（0.655）
-- `real-model-light-fix-2026-11-16.md` — 0.330，最近邻 `real-model-smoke-2026-11-16.md`（0.670）
-- `real-model-smoke-2026-11-16.md` — 0.330，最近邻 `real-model-light-fix-2026-11-16.md`（0.670）
+- `p1-sealed-60-first-run.md` — 0.588，最近邻 `p1-sealed-first-run.md`（0.412）
+- `p1-sealed-first-run.md` — 0.588，最近邻 `p1-sealed-60-first-run.md`（0.412）
+- `real-model-baseline-2026-11-16.md` — 0.344，最近邻 `real-model-light-fix-2026-11-16.md`（0.656）
+- `real-model-light-fix-2026-11-16.md` — 0.329，最近邻 `real-model-smoke-2026-11-16.md`（0.671）
+- `real-model-smoke-2026-11-16.md` — 0.329，最近邻 `real-model-light-fix-2026-11-16.md`（0.671）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -154,4 +154,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`3472159f26d009d2`（内容变化时此值必变）_
+_语料指纹：`d73e7677904c2408`（内容变化时此值必变）_
