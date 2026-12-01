@@ -37,7 +37,7 @@ TIME_WORDS = ("时间", "时长")
 RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨")
 # "长" only means "longer" for time; on a budget it means nothing.
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长", "延")
-LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩")
+LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
 HEDGE_WORDS = ("一点", "一些", "点", "一下", "些", "点儿")
 TO_MARKERS = ("到", "至")
 # "4个小时" and "4 个小时" are the same unit; the classifier must not depend on

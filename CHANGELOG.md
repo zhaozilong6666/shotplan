@@ -6,6 +6,9 @@
 
 ### Added
 
+- **P2 设计（2026-12-01）**：ADR 0020 定义薄 DomainPack 边界与验收，明确不做插件框架；
+  P1 补 `别太贵`/`时间短一点` 同义词；682 单测 / 91.80%。
+
 - **线上 Demo 冒烟（2026-12-01）**：新增 `scripts/live_smoke.py` 与 `make live-smoke`；
   Render 实例实测 health/home/catalog/plan/计时头全通过，冷启动约 13s、预热 0.4–2s；
   README 增加在线 Demo 链接。

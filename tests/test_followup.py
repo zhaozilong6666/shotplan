@@ -233,3 +233,10 @@ def test_last_city_mention_wins_in_a_compound_sentence():
     result = apply_followup(_previous(city="hangzhou"), "改回西安")
     assert result.recognized is True
     assert result.request.city == "xian"
+
+
+def test_common_synonyms_for_cheaper_and_shorter_are_not_ignored():
+    cheaper = apply_followup(_previous(budget_cny=1500), "别太贵")
+    assert cheaper.request.budget_cny == 1200
+    shorter = apply_followup(_previous(hours=6), "时间短一点")
+    assert shorter.request.hours == 5
