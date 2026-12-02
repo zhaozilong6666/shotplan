@@ -196,8 +196,26 @@ CONSTRAINT_SYSTEM = """You extract only the changes a user just made to a travel
 Return a JSON object with exactly two keys: "patches" and "unresolved".
 Each patch is {"op":"upsert"|"remove","field":...,"value":...,"provenance":"user:<quote>","confidence":0..1}.
 Allowed fields: city, date, hours, budget_cny, party_size, styles, must_include, avoid, preferences.
-Do not invent constraints the user did not state. If a time is ambiguous (e.g. "七点" without
-上午/下午), put it in unresolved instead of a patch. Do not remove a hard constraint."""
+
+Rules:
+- A clock deadline ("晚上七点前得走", "19:00 要赶车") is preferences ["19:00前结束"].
+  Do NOT change hours: a deadline is not a duration unless the start time and duration
+  are both stated. A bare "六点" / "七点" without 上午/下午 is ambiguous: return an
+  unresolved question and no preference; never assume evening.
+- "预算压到/降到 1800" sets the budget to 1800 even when the current budget is lower.
+  Do not ask for confirmation just because 1800 > current; only ask when the target
+  is genuinely unclear.
+- avoid is for location IDs only. Never put a style name in avoid.
+- styles is the complete replacement list. Do not remove styles; if the user only
+  removes the last style, return an unresolved question instead.
+- preferences is a complete replacement list of short canonical strings.
+- City values must be lowercase ASCII knowledge-base ids: xian, hangzhou, suzhou,
+  luoyang, nanjing (not "xi'an" or Chinese names).
+- Do not invent constraints the user did not state.
+- unresolved must be a list of short strings, never objects.
+- If the user is asking a question or the request is ambiguous, return no patch and
+  put the question in unresolved.
+"""
 
 
 def build_constraint_prompt(request: PlanRequest, graph: Any, text: str) -> str:

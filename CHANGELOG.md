@@ -6,6 +6,9 @@
 
 ### Added
 
+- **真实模型约束 A/B（2026-12-02）**：60 段开发集上旧路径 60/60、模型提案 59/60、
+  1 路径漂移；提示词迭代三轮，不切默认；报告见 `docs/constraint-ab-2026-12-02.md`。
+
 - **P2 provider→编译器链路（2026-12-02）**：`propose_constraints` 只返回 JSON；
   `apply_compiled_turn` 走 provider→编译器→图；60 段离线 A/B 0 漂移；
   新增 `make compiler-dual`、CI 步骤与 5 条测试。

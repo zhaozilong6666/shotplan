@@ -30,6 +30,27 @@ class ProposalProvider(Protocol):
     ) -> dict[str, Any]: ...
 
 
+class OpenAIProposalProvider:
+    """Adapt the real provider's descriptive method to the proposal protocol."""
+
+    name = "openai-proposal"
+
+    def __init__(self, provider: Any) -> None:
+        self.provider = provider
+
+    def propose(
+        self,
+        request: PlanRequest,
+        graph: ConstraintGraph,
+        text: str,
+        *,
+        deadline: float | None = None,
+    ) -> dict[str, Any]:
+        return self.provider.propose_constraints(
+            request, graph, text, deadline=deadline
+        )
+
+
 class RuleProposalProvider:
     """Offline stand-in: proposes the same field diff as the fast path."""
 

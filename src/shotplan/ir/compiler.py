@@ -31,6 +31,7 @@ FIELDS = {
 OPS = {"upsert", "remove"}
 HARD_FIELDS = {"city", "date", "hours", "budget_cny", "party_size", "styles"}
 MIN_HARD_CONFIDENCE = 0.8
+MIN_CONFIDENCE = 0.8
 
 
 @dataclass
@@ -38,6 +39,13 @@ class CompileResult:
     accepted: list[ConstraintPatch] = field(default_factory=list)
     rejected: list[str] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
+
+
+def _canonical_value(field_name: str, value: Any) -> Any:
+    """Normalise harmless spelling differences the model introduces."""
+    if field_name == "city" and isinstance(value, str):
+        return value.strip().lower().replace("'", "").replace("’", "")
+    return value
 
 
 def _type_ok(field_name: str, value: Any) -> bool:
@@ -65,7 +73,8 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         if op not in OPS:
             result.rejected.append(f"patch {index}: unknown op {op!r}")
             continue
-        if not _type_ok(field_name, item.get("value")):
+        value = _canonical_value(field_name, item.get("value"))
+        if not _type_ok(field_name, value):
             result.rejected.append(f"patch {index}: bad value type for {field_name}")
             continue
         confidence = item.get("confidence", 1.0)
@@ -74,9 +83,9 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         except (TypeError, ValueError):
             result.rejected.append(f"patch {index}: confidence is not a number")
             continue
-        if field_name in HARD_FIELDS and confidence < MIN_HARD_CONFIDENCE:
+        if confidence < MIN_CONFIDENCE:
             result.unresolved.append(
-                f"patch {index}: {field_name} 置信度 {confidence:.2f} 低于 {MIN_HARD_CONFIDENCE}"
+                f"patch {index}: {field_name} 置信度 {confidence:.2f} 低于 {MIN_CONFIDENCE}"
             )
             continue
         if op == "remove" and field_name in HARD_FIELDS:
@@ -88,7 +97,7 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
             ConstraintPatch(
                 op=op,
                 field=field_name,
-                value=item.get("value"),
+                value=value,
                 provenance=str(item.get("provenance") or "model:proposal"),
                 constraint_id=str(item.get("constraint_id") or ""),
             )

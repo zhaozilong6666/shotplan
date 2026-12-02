@@ -52,3 +52,12 @@ def test_bad_value_type_is_rejected():
         _graph(),
     )
     assert result.rejected
+
+
+def test_city_spelling_is_canonicalised_before_apply():
+    graph, result = compile_and_apply(
+        {"patches": [{"op": "upsert", "field": "city", "value": "Xi'an"}]},
+        ConstraintGraph(),
+    )
+    assert result.rejected == []
+    assert graph.by_field("city")[0].value == "xian"
