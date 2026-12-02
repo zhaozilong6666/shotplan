@@ -285,3 +285,19 @@ def test_api_followup_returns_graph_and_patch_without_breaking_old_keys():
         assert second["request"]["budget_cny"] == 700
         assert second["request"]["hours"] == 5
         assert second["conflicts"] == []
+
+
+def test_pending_duration_is_not_a_raise_request():
+    result = apply_followup(_previous(hours=6), "时长待定")
+    assert result.recognized is False
+    assert result.request.hours == 6
+
+
+def test_give_two_more_hours_is_a_delta():
+    result = apply_followup(_previous(hours=6), "再给两小时")
+    assert result.request.hours == 8
+
+
+def test_daiti_means_replace_in_the_other_direction():
+    result = apply_followup(_previous(styles=["tang"]), "明制代替唐制")
+    assert result.request.styles == ["ming"]

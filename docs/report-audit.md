@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 123 份（620 KB） |
+| 扫描报告 | 123 份（621 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
 | 人写报告 | 59 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -97,9 +97,9 @@
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
-| `multi-turn-attribution.md` | 0.902 | `evaluation.md` | 0.098 |
+| `multi-turn-attribution.md` | 0.903 | `evaluation.md` | 0.097 |
 | `ingest.md` | 0.893 | `knowledge-contract.md` | 0.107 |
-| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
+| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `plan-ir.md` | 0.868 | `FRAMEWORK.md` | 0.132 |
@@ -110,8 +110,8 @@
 
 末位（信息量最低）：
 
-- `constraint-ab-2026-12-02.md` — 0.586，最近邻 `constraint-ab-blind-2026-12-02.md`（0.414）
-- `constraint-ab-blind-2026-12-02.md` — 0.586，最近邻 `constraint-ab-2026-12-02.md`（0.414）
+- `constraint-ab-2026-12-02.md` — 0.585，最近邻 `constraint-ab-blind-2026-12-02.md`（0.415）
+- `constraint-ab-blind-2026-12-02.md` — 0.585，最近邻 `constraint-ab-2026-12-02.md`（0.415）
 - `real-model-baseline-2026-11-16.md` — 0.344，最近邻 `real-model-light-fix-2026-11-16.md`（0.656）
 - `real-model-light-fix-2026-11-16.md` — 0.329，最近邻 `real-model-smoke-2026-11-16.md`（0.671）
 - `real-model-smoke-2026-11-16.md` — 0.329，最近邻 `real-model-light-fix-2026-11-16.md`（0.671）
@@ -158,4 +158,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`31ec68f25dd8f43f`（内容变化时此值必变）_
+_语料指纹：`8e7e98a3a5ff0780`（内容变化时此值必变）_

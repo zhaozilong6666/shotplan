@@ -34,9 +34,9 @@ BUDGET_WORDS = ("预算", "价格", "花费", "钱", "总价")
 # "便宜一点" is a budget instruction even when the client never says 预算.
 PRICE_CUES = ("便宜", "贵", "花钱")
 TIME_WORDS = ("时间", "时长")
-RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨", "延长")
+RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨", "延长", "再给")
 # "长" only means "longer" for time; on a budget it means nothing.
-TIME_RAISE_WORDS = (*RAISE_WORDS, "长", "延")
+TIME_RAISE_WORDS = (*RAISE_WORDS, "长一点", "长些", "长点", "更长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
 HEDGE_WORDS = ("一点", "一些", "点", "一下", "些", "点儿")
 TO_MARKERS = ("到", "至")
@@ -128,25 +128,25 @@ def read_amounts(text: str) -> Amounts:
 
         unit = _unit_of(after)
         if unit == "hours":
-            field, explicit_unit = "hours", True
+            field = "hours"
         elif unit == "budget":
-            field, explicit_unit = "budget", True
+            field = "budget"
         else:
             # No unit: the nearest field word wins. Reading the whole 12-char
             # window let "时间...，预算..." assign the budget number to hours.
             time_pos = max((before.rfind(word) for word in TIME_WORDS), default=-1)
             budget_pos = max((before.rfind(word) for word in BUDGET_WORDS), default=-1)
             if time_pos > budget_pos:
-                field, explicit_unit = "hours", False
+                field = "hours"
             elif budget_pos >= 0:
-                field, explicit_unit = "budget", False
+                field = "budget"
             elif any(word in before for word in LOWER_WORDS):
                 # "便宜 300" -- a bare number after a lowering word is money off.
-                field, explicit_unit = "budget", False
+                field = "budget"
             elif quantity.value >= 100:
                 # "别超过一千八" has no unit or field word, but 1800 cannot be
                 # hours; treating it as budget is the only legal reading.
-                field, explicit_unit = "budget", False
+                field = "budget"
             else:
                 continue
 
@@ -308,6 +308,16 @@ def _style_mentions(
         mentions = [
             (pos, style_id, negated or (pos < first_replace), replaces)
             for pos, style_id, negated, replaces in mentions
+        ]
+    # "明制代替唐制": the new style is before the cue, the old style after it.
+    # The generic prefix rule above would mark the wrong one as the replacement.
+    if ("代替" in text or "取代" in text) and len(mentions) >= 2:
+        first_pos, first_id, _, _ = mentions[0]
+        second_pos, second_id, _, _ = mentions[1]
+        mentions = [
+            (first_pos, first_id, False, True),
+            (second_pos, second_id, True, False),
+            *mentions[2:],
         ]
     return mentions
 
