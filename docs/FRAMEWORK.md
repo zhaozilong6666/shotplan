@@ -131,7 +131,8 @@
 
 ### P2 · 约束编译器 + 多轮（4 周）
 
-> 已起步：`followup_graph.py` + `ir/patch.py`，见 [constraint-patch.md](constraint-patch.md)。
+> 已起步：`followup_graph.py` + `ir/patch.py`，见 [constraint-patch.md](constraint-patch.md)；
+> 模型提案的信任边界见 [constraint-compiler.md](constraint-compiler.md)，尚未接真实模型。
 > 当前仍是库级桥接，API 尚未切换。
 
 
