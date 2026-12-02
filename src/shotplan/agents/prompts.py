@@ -188,3 +188,25 @@ def build_parse_repair_hint(error: Any) -> str:
         "  The previous payload could not be read into the plan schema.\n"
         "  " + _PARSE_SCHEMA_RULES.replace("\n", "\n  ")
     )
+
+
+CONSTRAINT_PROMPT_VERSION = "constraint-v1"
+
+CONSTRAINT_SYSTEM = """You extract only the changes a user just made to a travel brief.
+Return a JSON object with exactly two keys: "patches" and "unresolved".
+Each patch is {"op":"upsert"|"remove","field":...,"value":...,"provenance":"user:<quote>","confidence":0..1}.
+Allowed fields: city, date, hours, budget_cny, party_size, styles, must_include, avoid, preferences.
+Do not invent constraints the user did not state. If a time is ambiguous (e.g. "七点" without
+上午/下午), put it in unresolved instead of a patch. Do not remove a hard constraint."""
+
+
+def build_constraint_prompt(request: PlanRequest, graph: Any, text: str) -> str:
+    return (
+        "Current brief:/n"
+        + json.dumps(request.to_dict(), ensure_ascii=False, sort_keys=True)
+        + "\n\nCurrent constraints:/n"
+        + json.dumps(graph.to_dict(), ensure_ascii=False, sort_keys=True)
+        + "\n\nUser just said:/n"
+        + text
+        + "\n\nReturn only the JSON object."
+    )

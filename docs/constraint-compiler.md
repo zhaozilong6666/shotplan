@@ -37,3 +37,11 @@
 - 离线测试覆盖：合法提案、未知字段、低置信度、删除硬约束、错误类型；
 - 还没有接真实模型；下一步是让 provider 返回这个 JSON，再在 API/CLI 中调用编译器；
 - 还没有把“模型提案”与旧 `followup.py` 做同批对照，不能宣称模型更好。
+
+
+## 链路与 A/B
+
+`OpenAICompatibleProvider.propose_constraints()` 只返回提案 JSON；`apply_compiled_turn()`
+依次执行 provider → 编译器 → 图 → 物化请求。离线用 `RuleProposalProvider` 代替模型，
+`python -m evals.compiler_dual_run --check` 在 60 段上旧路径/编译器路径 **0 漂移**。
+这只证明链路安全，不证明模型提案更好；真实模型 A/B 仍未做。

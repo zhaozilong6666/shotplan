@@ -6,6 +6,10 @@
 
 ### Added
 
+- **P2 provider→编译器链路（2026-12-02）**：`propose_constraints` 只返回 JSON；
+  `apply_compiled_turn` 走 provider→编译器→图；60 段离线 A/B 0 漂移；
+  新增 `make compiler-dual`、CI 步骤与 5 条测试。
+
 - **P2 约束编译器（2026-12-02）**：模型提案 JSON 的白名单/类型/置信度/硬约束删除检查；
   `compile_proposal` 与 `compile_and_apply`；5 条离线测试。
 

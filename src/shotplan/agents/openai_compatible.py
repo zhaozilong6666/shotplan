@@ -21,7 +21,14 @@ from ..config import Settings
 from ..domain.errors import DeadlineExceeded, ProviderError
 from ..domain.models import PlanRequest
 from .base import GenerationResult
-from .prompts import PROMPT_VERSION, build_user_prompt, get_system_prompt
+from .prompts import (
+    CONSTRAINT_PROMPT_VERSION,
+    CONSTRAINT_SYSTEM,
+    PROMPT_VERSION,
+    build_constraint_prompt,
+    build_user_prompt,
+    get_system_prompt,
+)
 
 # Approximate prices in CNY per 1K tokens. Used only for trace accounting;
 # never for billing claims.
@@ -197,6 +204,35 @@ class OpenAICompatibleProvider:
                 nap = BACKOFF_BASE_S * (2**attempt)
                 time.sleep(min(nap, max(0.0, remaining())))
         raise last_error or ProviderError("empty provider response")
+
+    def propose_constraints(
+        self,
+        request: PlanRequest,
+        graph: Any,
+        text: str,
+        *,
+        deadline: float | None = None,
+    ) -> dict[str, Any]:
+        """Ask the model for graph patches; never for a plan."""
+        body = {
+            "model": self.settings.llm_model,
+            "messages": [
+                {"role": "system", "content": CONSTRAINT_SYSTEM},
+                {"role": "user", "content": build_constraint_prompt(request, graph, text)},
+            ],
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+        }
+        data = self._complete(body, deadline)
+        try:
+            content = data["choices"][0]["message"]["content"]
+            parsed = json.loads(content)
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ProviderError(f"constraint proposal is not valid JSON: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise ProviderError("constraint proposal must be a JSON object")
+        parsed.setdefault("_prompt_version", CONSTRAINT_PROMPT_VERSION)
+        return parsed
 
     def generate(
         self,

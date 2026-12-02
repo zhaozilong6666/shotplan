@@ -91,6 +91,9 @@ jobs:
       - name: Graph replay dual-run
         run: python -m evals.graph_dual_run --check
 
+      - name: Compiler dual-run
+        run: python -m evals.compiler_dual_run --check
+
       - name: Showcase page is generated from the archived numbers
         run: |
           python -m evals.cost_latency
