@@ -266,3 +266,22 @@ def test_previous_clause_does_not_turn_a_budget_total_into_a_delta():
 def test_ba_object_is_replaced_not_kept():
     result = apply_followup(_previous(styles=["tang"]), "把唐制换成宋制")
     assert result.request.styles == ["song"]
+
+
+def test_api_followup_returns_graph_and_patch_without_breaking_old_keys():
+    with TestClient(app) as client:
+        first = client.post("/api/followup", json={
+            "previous": _previous().to_dict(),
+            "text": "预算多一点",
+        }).json()
+        assert first["recognized"] is True
+        assert first["graph"]["constraints"]
+        assert first["patches"][0]["field"] == "budget_cny"
+        second = client.post("/api/followup", json={
+            "previous": first["request"],
+            "graph": first["graph"],
+            "text": "时间五小时",
+        }).json()
+        assert second["request"]["budget_cny"] == 700
+        assert second["request"]["hours"] == 5
+        assert second["conflicts"] == []

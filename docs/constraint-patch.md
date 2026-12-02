@@ -45,3 +45,15 @@ Patch 层补的是 provenance，不改变单轮行为。
 `python -m evals.graph_dual_run --check` 把 60 段封存对话分别走旧快路径与约束图路径：
 **60/60 无路径漂移**（忽略每次新建的 `request_id`）。期望命中数不作为新的封存成绩——
 这份封存集已经被用于开发修复，重跑只能证明路径等价，不能证明泛化。
+
+
+## API 已切换（兼容旧键）
+
+`POST /api/followup` 现在：
+
+- 无 `graph` 入参：用 `apply_followup_with_graph()` 建图并返回；
+- 有 `graph` 入参：用 `apply_turn()` 在该图上累积 patch；
+- 响应保留 `request / recognized / changes / message`，新增 `graph / patches / conflicts`；
+- 旧客户端忽略新增字段即可，不破坏契约。
+
+冲突检测在生成方案前执行：同字段多值、必去与避开重叠、预算/时长/人数非法、风格为空。

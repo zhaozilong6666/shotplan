@@ -47,7 +47,8 @@ from .domain.errors import (
 )
 from .domain.feasibility import check_feasibility
 from .domain.models import PlanRequest
-from .followup import apply_followup
+from .followup_graph import apply_followup_with_graph, apply_turn
+from .ir.constraints import ConstraintGraph
 from .knowledge.loader import knowledge_version
 from .knowledge.tools import get_tools
 from .negotiation import headroom, negotiate
@@ -495,9 +496,23 @@ def followup_brief(payload: dict[str, Any]) -> dict[str, Any]:
     previous = payload.get("previous")
     if not isinstance(previous, dict):
         raise HTTPException(status_code=422, detail="previous must be a request object")
-    return apply_followup(
-        PlanRequest.from_dict(previous), text[:500], tools=get_tools()
-    ).to_dict()
+    request = PlanRequest.from_dict(previous)
+    graph_raw = payload.get("graph")
+    if graph_raw is not None:
+        if not isinstance(graph_raw, dict):
+            raise HTTPException(status_code=422, detail="graph must be an object")
+        try:
+            graph = ConstraintGraph.from_dict(graph_raw)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=f"invalid graph: {exc}") from exc
+        result = apply_turn(graph, request, text[:500])
+    else:
+        result = apply_followup_with_graph(request, text[:500])
+    body = result.followup.to_dict()
+    body["graph"] = result.graph.to_dict()
+    body["patches"] = [patch.to_dict() for patch in result.patches]
+    body["conflicts"] = [conflict.to_dict() for conflict in result.conflicts]
+    return body
 
 
 @app.get("/api/catalog")

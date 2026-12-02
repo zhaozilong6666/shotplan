@@ -6,6 +6,9 @@
 
 ### Added
 
+- **P2 API 切换（2026-12-02）**：`/api/followup` 支持 graph 入参并返回 graph/patches/conflicts；
+  旧键兼容；新增冲突检测与 API 测试。
+
 - **P2 图路径双跑（2026-12-01）**：60 段对话旧快路径 vs 约束图路径 **0 漂移**；
   新增 `make graph-dual`、CI 步骤与 3 条重放测试。
 
