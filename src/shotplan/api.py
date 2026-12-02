@@ -49,6 +49,7 @@ from .domain.feasibility import check_feasibility
 from .domain.models import PlanRequest
 from .followup_graph import apply_followup_with_graph, apply_turn
 from .ir.constraints import ConstraintGraph
+from .ir.travel_conflicts import find_travel_conflicts
 from .knowledge.loader import knowledge_version
 from .knowledge.tools import get_tools
 from .negotiation import headroom, negotiate
@@ -511,7 +512,10 @@ def followup_brief(payload: dict[str, Any]) -> dict[str, Any]:
     body = result.followup.to_dict()
     body["graph"] = result.graph.to_dict()
     body["patches"] = [patch.to_dict() for patch in result.patches]
-    body["conflicts"] = [conflict.to_dict() for conflict in result.conflicts]
+    conflicts = {item.code: item for item in result.conflicts}
+    for item in find_travel_conflicts(result.graph):
+        conflicts[item.code] = item
+    body["conflicts"] = [item.to_dict() for item in conflicts.values()]
     return body
 
 

@@ -6,6 +6,9 @@
 
 ### Added
 
+- **P2 领域冲突（2026-12-02）**：约束图物化后复用 `check_feasibility`，预算/时长不可行
+  在生成前可见；API 合并通用与领域冲突；新增 3 条测试。
+
 - **P2 API 切换（2026-12-02）**：`/api/followup` 支持 graph 入参并返回 graph/patches/conflicts；
   旧键兼容；新增冲突检测与 API 测试。
 
