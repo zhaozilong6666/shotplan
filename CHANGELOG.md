@@ -6,6 +6,9 @@
 
 ### Added
 
+- **P2 图路径双跑（2026-12-01）**：60 段对话旧快路径 vs 约束图路径 **0 漂移**；
+  新增 `make graph-dual`、CI 步骤与 3 条重放测试。
+
 - **P2 约束 patch 起步（2026-12-01）**：`apply_followup_with_graph` 将现有单轮变更
   转成带 provenance 的 `ConstraintPatch`；旧快路径不变；新增 5 条测试与口径文档。
 

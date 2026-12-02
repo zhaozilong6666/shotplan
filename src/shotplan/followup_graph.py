@@ -33,6 +33,7 @@ class GraphFollowup:
     followup: Followup
     graph: ConstraintGraph
     patches: list[ConstraintPatch]
+    request: PlanRequest | None = None
 
 
 def _diff(previous: PlanRequest, current: PlanRequest, text: str) -> list[ConstraintPatch]:
@@ -47,8 +48,6 @@ def _diff(previous: PlanRequest, current: PlanRequest, text: str) -> list[Constr
             # A deadline is a preference, not a new request field; keep the
             # whole current list so the graph can be replayed without merging.
             patches.append(ConstraintPatch("upsert", field, value, f"followup:{text}"))
-        elif field in ("must_include", "avoid", "styles") and not value:
-            patches.append(ConstraintPatch("remove", field, None, f"followup:{text}"))
         else:
             patches.append(ConstraintPatch("upsert", field, value, f"followup:{text}"))
     return patches
@@ -61,3 +60,42 @@ def apply_followup_with_graph(previous: PlanRequest, text: str) -> GraphFollowup
         return GraphFollowup(result, graph, [])
     patches = _diff(previous, result.request, text)
     return GraphFollowup(result, apply_patches(graph, patches), patches)
+
+
+def request_from_graph(graph: ConstraintGraph, base: PlanRequest) -> PlanRequest:
+    """Materialise the request the graph currently describes.
+
+    Fields absent from the graph fall back to the previous request; that keeps
+    the fast path's defaults intact while still making the graph authoritative
+    for every field the follow-up actually touched.
+    """
+    values = base.to_dict()
+    for constraint in graph.constraints:
+        if constraint.field in ("styles", "must_include", "avoid", "preferences"):
+            values[constraint.field] = list(constraint.value or [])
+        elif constraint.field in ("city", "date"):
+            values[constraint.field] = str(constraint.value)
+        elif constraint.field in ("hours", "budget_cny", "party_size"):
+            values[constraint.field] = constraint.value
+    return PlanRequest.from_dict(values)
+
+
+def apply_turn(graph: ConstraintGraph, previous: PlanRequest, text: str) -> GraphFollowup:
+    """Apply one follow-up to an existing graph and materialise its request."""
+    result = apply_followup(previous, text)
+    if not result.recognized:
+        return GraphFollowup(result, graph, [], previous)
+    patches = _diff(previous, result.request, text)
+    updated = apply_patches(graph, patches)
+    return GraphFollowup(result, updated, patches, request_from_graph(updated, previous))
+
+
+def replay_graph(initial: PlanRequest, turns: list[str]) -> GraphFollowup:
+    """Replay a conversation through graph patches; old parser still proposes."""
+    graph = ConstraintGraph(constraints=constraints_from_request(initial))
+    previous = initial
+    final = GraphFollowup(Followup(initial, False, [], ""), graph, [], initial)
+    for text in turns:
+        final = apply_turn(final.graph, previous, text)
+        previous = final.request or previous
+    return final

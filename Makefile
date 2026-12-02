@@ -1,4 +1,4 @@
-.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= python
 B ?= evals/out/latest.json
@@ -28,6 +28,7 @@ help:
 	@echo "  live-smoke 对线上 Render Demo 做真实 HTTP 冒烟（URL=...）"
 	@echo "  meetingroom 跑第二领域会议室 DomainPack 的 20 个用例"
 	@echo "  ir-dual   六条 IR 规则与旧验证器在 80 例上双跑"
+	@echo "  graph-dual 60 段多轮在旧快路径与约束图路径上双跑"
 	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）"
 	@echo "  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
 	@echo "  productlab 产品层测量（一句话理解 / 三策略 / 协商）"
@@ -101,6 +102,15 @@ demo:
 
 demo-check:
 	$(PYTHON) scripts/build_demo.py --check
+
+meetingroom:
+	$(PYTHON) -m evals.meetingroom_lab --check
+
+ir-dual:
+	$(PYTHON) -m evals.ir_dual_run --check
+
+graph-dual:
+	$(PYTHON) -m evals.graph_dual_run --check
 
 # Unattended stability run: 30 minutes, 1 worker, batch persistence.
 soak:

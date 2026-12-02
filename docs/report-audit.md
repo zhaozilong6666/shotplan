@@ -71,7 +71,7 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.671 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.670 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.656 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.579 | 部分重叠：只核对数字是否互相矛盾 |
 
@@ -98,7 +98,7 @@
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.903 | `evaluation.md` | 0.097 |
 | `ingest.md` | 0.893 | `knowledge-contract.md` | 0.107 |
-| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
+| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `plan-ir.md` | 0.869 | `FRAMEWORK.md` | 0.131 |
@@ -112,8 +112,8 @@
 - `p1-sealed-60-first-run.md` — 0.588，最近邻 `p1-sealed-first-run.md`（0.412）
 - `p1-sealed-first-run.md` — 0.588，最近邻 `p1-sealed-60-first-run.md`（0.412）
 - `real-model-baseline-2026-11-16.md` — 0.344，最近邻 `real-model-light-fix-2026-11-16.md`（0.656）
-- `real-model-light-fix-2026-11-16.md` — 0.329，最近邻 `real-model-smoke-2026-11-16.md`（0.671）
-- `real-model-smoke-2026-11-16.md` — 0.329，最近邻 `real-model-light-fix-2026-11-16.md`（0.671）
+- `real-model-light-fix-2026-11-16.md` — 0.330，最近邻 `real-model-smoke-2026-11-16.md`（0.670）
+- `real-model-smoke-2026-11-16.md` — 0.330，最近邻 `real-model-light-fix-2026-11-16.md`（0.670）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -154,4 +154,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`d73e7677904c2408`（内容变化时此值必变）_
+_语料指纹：`e41a57b93f37f4ad`（内容变化时此值必变）_
