@@ -39,7 +39,8 @@ CN_RUN = re.compile(r"[零〇一二两三四五六七八九十百千万]+")
 
 # "一点/一些/一下" are hedges, not quantities. Treating them as the number 1 is
 # how "预算降一点" would become "budget 1 CNY".
-HEDGE_SUFFIXES = ("点", "些", "下", "会儿", "会儿吧")
+# "一档/一压/一收" are also vague: "收一档" is a step down, not one yuan.
+HEDGE_SUFFIXES = ("点", "些", "下", "会儿", "档", "压", "收", "步")
 
 
 @dataclass(frozen=True)
@@ -145,10 +146,16 @@ def clock_times(text: str) -> list[int]:
     times: list[int] = []
     for match in CLOCK.finditer(text):
         period, hour_text, minute_text = match.group(1), match.group(2), match.group(3)
-        if not period:
+        # "17:30" is already unambiguous 24-hour notation; only a bare "五点半"
+        # needs a period word, and that stays refused.
+        explicit_24h = hour_text.isdigit() and re.search(r"[:：]", match.group(0)) is not None
+        if not period and not explicit_24h:
             continue
         hour_value = cn_to_number(hour_text) if not hour_text.isdigit() else float(hour_text)
-        if hour_value is None or hour_value > 12:
+        # A 12-hour clock with a period word stays <= 12; an explicit "17:30"
+        # is already 24-hour and must not be thrown away.
+        ceiling = 23 if explicit_24h and not period else 12
+        if hour_value is None or hour_value > ceiling:
             continue
         hour = int(hour_value)
         minute = 0
@@ -159,7 +166,7 @@ def clock_times(text: str) -> list[int]:
             parsed = cn_to_number(cleaned) if not cleaned.isdigit() else float(cleaned)
             if parsed is not None and 0 <= parsed < 60:
                 minute = int(parsed)
-        if PERIOD_MERIDIEM[period] and hour < 12:
+        if period and PERIOD_MERIDIEM[period] and hour < 12:
             hour += 12
         if period == "中午" and hour == 12:
             hour = 12

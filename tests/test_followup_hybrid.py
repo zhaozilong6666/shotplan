@@ -27,8 +27,19 @@ def test_recognised_fast_path_does_not_call_provider():
 
 def test_unrecognised_fast_path_falls_back_to_model():
     provider = CountingProvider()
-    result = apply_followup_hybrid(_base(), "傍晚六点半必须离场", provider)
+    result = apply_followup_hybrid(_base(), "时间点还没敲定", provider)
     assert result.used_model is True
     assert provider.calls == 1
     assert result.followup.recognized is True
-    assert "19:00前结束" in result.followup.request.preferences
+    assert "19:00前结束" in result.followup.request.preferences  # from CountingProvider
+
+
+def test_delta_arithmetic_is_reported_with_the_old_value():
+    class DeltaProvider:
+        def propose(self, request, graph, text, *, deadline=None):
+            return {"patches": [{"op": "delta", "field": "budget_cny", "delta": -300,
+                                 "confidence": 0.95}], "unresolved": []}
+
+    result = apply_followup_hybrid(_base(), "预算动一档", DeltaProvider())
+    assert result.used_model is True
+    assert result.followup.request.budget_cny == 1200

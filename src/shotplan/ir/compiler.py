@@ -28,7 +28,11 @@ FIELDS = {
     "avoid": (list,),
     "preferences": (list,),
 }
-OPS = {"upsert", "remove"}
+# "delta" is resolved here, never applied: the compiler owns the arithmetic so a
+# model cannot turn "省下三百" into the absolute budget 300, or 1200 by mistake.
+OPS = {"upsert", "remove", "delta"}
+DELTA_FIELDS = {"hours", "budget_cny", "party_size"}
+HOURS_FLOOR, HOURS_CEILING = 1.0, 12.0
 HARD_FIELDS = {"city", "date", "hours", "budget_cny", "party_size", "styles"}
 MIN_HARD_CONFIDENCE = 0.8
 MIN_CONFIDENCE = 0.8
@@ -55,6 +59,52 @@ def _type_ok(field_name: str, value: Any) -> bool:
     return isinstance(value, expected) and not isinstance(value, bool)
 
 
+def _resolve_delta(
+    index: int,
+    field_name: str,
+    item: dict[str, Any],
+    graph: ConstraintGraph,
+    result: CompileResult,
+) -> Any:
+    """Turn a signed delta into an absolute value using the graph's current one."""
+    if field_name not in DELTA_FIELDS:
+        result.rejected.append(f"patch {index}: {field_name} 不支持增量")
+        return None
+    delta = item.get("delta")
+    try:
+        delta = float(delta)
+    except (TypeError, ValueError):
+        result.rejected.append(f"patch {index}: delta is not a number")
+        return None
+    if delta == 0 or abs(delta) > 10000:
+        result.rejected.append(f"patch {index}: implausible delta {delta}")
+        return None
+    existing = graph.by_field(field_name)
+    if not existing:
+        result.unresolved.append(f"patch {index}: {field_name} 没有基线值，无法计算增量")
+        return None
+    try:
+        base = float(existing[0].value)
+    except (TypeError, ValueError):
+        result.rejected.append(f"patch {index}: {field_name} 基线值不是数字")
+        return None
+    target = base + delta
+    if field_name == "budget_cny":
+        if target < 0:
+            result.rejected.append(f"patch {index}: 预算增量结果为负")
+            return None
+        return int(round(target))
+    if field_name == "hours":
+        if target < HOURS_FLOOR or target > HOURS_CEILING:
+            result.rejected.append(f"patch {index}: 时长增量超出 {HOURS_FLOOR}-{HOURS_CEILING} 小时")
+            return None
+        return round(target, 2)
+    if target < 1:
+        result.rejected.append(f"patch {index}: 人数增量小于 1")
+        return None
+    return int(round(target))
+
+
 def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
     """Validate a proposal without applying it. Caller decides when to apply."""
     result = CompileResult()
@@ -73,6 +123,21 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         if op not in OPS:
             result.rejected.append(f"patch {index}: unknown op {op!r}")
             continue
+        if op == "delta":
+            resolved = _resolve_delta(index, field_name, item, graph, result)
+            if resolved is None:
+                continue
+            result.accepted.append(
+                ConstraintPatch(
+                    op="upsert",
+                    field=field_name,
+                    value=resolved,
+                    provenance=str(item.get("provenance") or "model:proposal"),
+                    constraint_id=str(item.get("constraint_id") or ""),
+                )
+            )
+            continue
+
         value = _canonical_value(field_name, item.get("value"))
         if not _type_ok(field_name, value):
             result.rejected.append(f"patch {index}: bad value type for {field_name}")

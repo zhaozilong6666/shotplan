@@ -17,11 +17,28 @@
 ## 编译器检查什么
 
 - `field` 必须在白名单：city/date/hours/budget/party/styles/must/avoid/preferences；
-- `op` 只能是 upsert/remove；
+- `op` 只能是 upsert/remove/delta；
 - 值类型必须正确（预算整数、时长数字、列表字段列表）；
 - hard 字段置信度 <0.8 → 不执行，转成追问；
 - 不允许删除已有硬约束；
 - 未解析项原样保留，不猜。
+
+## 增量由编译器算，不交给模型
+
+相对说法（“省下三百”“补两小时”）不允许模型自己算成绝对目标：
+
+```json
+{"op": "delta", "field": "budget_cny", "delta": -300, "confidence": 0.95}
+```
+
+编译器读图里的当前值做 `base + delta`，并检查：
+
+- 只有 hours / budget_cny / party_size 支持增量，其余字段直接拒；
+- 预算结果不能为负，时长必须在 1–12 小时，人数不能小于 1；
+- 图里没有基线值时转追问，不猜一个默认。
+
+原因很实际：旧提示词下模型把“省下三百块”给成绝对 1200 是对的，但把“少算三百”给成
+`unresolved`、又把“砍掉三百”给成 1700；同一个三字句三次不同答案。算术不该由概率模型负责。
 
 `compile_proposal()` 只校验，不改图；`compile_and_apply()` 才应用已接受的 patch。
 被拒绝的 patch 有原因，不静默丢弃。

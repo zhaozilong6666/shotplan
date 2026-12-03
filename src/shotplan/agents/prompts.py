@@ -194,7 +194,8 @@ CONSTRAINT_PROMPT_VERSION = "constraint-v1"
 
 CONSTRAINT_SYSTEM = """You extract only the changes a user just made to a travel brief.
 Return a JSON object with exactly two keys: "patches" and "unresolved".
-Each patch is {"op":"upsert"|"remove","field":...,"value":...,"provenance":"user:<quote>","confidence":0..1}.
+Each patch is {"op":"upsert"|"remove"|"delta","field":...,"provenance":"user:<quote>","confidence":0..1}.
+For "upsert" and "remove" include "value". For "delta" include "delta" (a signed number) and NO value.
 Allowed fields: city, date, hours, budget_cny, party_size, styles, must_include, avoid, preferences.
 
 Rules:
@@ -205,6 +206,10 @@ Rules:
 - "预算压到/降到 1800" sets the budget to 1800 even when the current budget is lower.
   Do not ask for confirmation just because 1800 > current; only ask when the target
   is genuinely unclear.
+- A relative change ("省下三百", "少算三百", "砍掉三百", "再加两小时", "缩两小时") is
+  op "delta" with a signed delta (-300, +2). Never compute the new absolute total
+  yourself: the compiler does that arithmetic. Only use "upsert" when the user
+  states the target value itself.
 - avoid is for location IDs only. Never put a style name in avoid.
 - styles is the complete replacement list. Do not remove styles; if the user only
   removes the last style, return an unresolved question instead.

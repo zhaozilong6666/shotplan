@@ -301,3 +301,21 @@ def test_give_two_more_hours_is_a_delta():
 def test_daiti_means_replace_in_the_other_direction():
     result = apply_followup(_previous(styles=["tang"]), "明制代替唐制")
     assert result.request.styles == ["ming"]
+
+
+def test_vague_step_words_are_not_amounts():
+    for say in ("预算往下收一档", "再压一压预算", "压一压预算"):
+        result = apply_followup(_previous(budget_cny=1500), say)
+        assert result.request.budget_cny >= 1000, f"{say} -> {result.request.budget_cny}"
+
+
+def test_bu_means_add_not_absolute():
+    assert apply_followup(_previous(hours=6), "补两小时").request.hours == 8
+    assert apply_followup(_previous(budget_cny=1500), "补三百").request.budget_cny == 1800
+
+
+def test_infix_swap_cue_means_the_first_style_replaces_the_second():
+    assert apply_followup(_previous(styles=["song"]), "明制替换宋制").request.styles == ["ming"]
+    assert apply_followup(_previous(styles=["ming"]), "宋制替换明制").request.styles == ["song"]
+    # A prefix cue must keep its original meaning.
+    assert apply_followup(_previous(styles=["tang"]), "换成宋制").request.styles == ["song"]

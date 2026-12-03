@@ -1,7 +1,9 @@
 """The model may propose patches; only the compiler mutates the graph."""
 
+from shotplan.domain.models import PlanRequest
 from shotplan.ir.compiler import compile_and_apply, compile_proposal
 from shotplan.ir.constraints import Constraint, ConstraintGraph
+from shotplan.ir.travel import constraints_from_request
 
 
 def _graph():
@@ -61,3 +63,53 @@ def test_city_spelling_is_canonicalised_before_apply():
     )
     assert result.rejected == []
     assert graph.by_field("city")[0].value == "xian"
+
+
+def _graph_with_budget(amount):
+    return ConstraintGraph(constraints=constraints_from_request(PlanRequest(budget_cny=amount)))
+
+
+def test_delta_is_arithmetic_in_the_compiler_not_the_model():
+    graph = _graph_with_budget(1500)
+    updated, result = compile_and_apply(
+        {"patches": [{"op": "delta", "field": "budget_cny", "delta": -300,
+                      "provenance": "user:省下三百块", "confidence": 0.9}]},
+        graph,
+    )
+    assert result.rejected == []
+    assert result.accepted[0].op == "upsert"
+    assert updated.by_field("budget_cny")[0].value == 1200
+
+
+def test_delta_that_would_go_negative_is_rejected():
+    graph = _graph_with_budget(200)
+    _updated, result = compile_and_apply(
+        {"patches": [{"op": "delta", "field": "budget_cny", "delta": -300}]},
+        graph,
+    )
+    assert result.rejected and result.accepted == []
+
+
+def test_delta_on_styles_is_rejected():
+    _updated, result = compile_and_apply(
+        {"patches": [{"op": "delta", "field": "styles", "delta": 1}]},
+        ConstraintGraph(),
+    )
+    assert any("不支持增量" in reason for reason in result.rejected)
+
+
+def test_delta_without_baseline_becomes_a_question():
+    _updated, result = compile_and_apply(
+        {"patches": [{"op": "delta", "field": "budget_cny", "delta": -300}]},
+        ConstraintGraph(),
+    )
+    assert result.unresolved and result.accepted == []
+
+
+def test_hours_delta_respects_the_ceiling():
+    graph = ConstraintGraph(constraints=constraints_from_request(PlanRequest(hours=11)))
+    _updated, result = compile_and_apply(
+        {"patches": [{"op": "delta", "field": "hours", "delta": 2}]},
+        graph,
+    )
+    assert any("超出" in reason for reason in result.rejected)

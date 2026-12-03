@@ -34,7 +34,12 @@ BUDGET_WORDS = ("预算", "价格", "花费", "钱", "总价")
 # "便宜一点" is a budget instruction even when the client never says 预算.
 PRICE_CUES = ("便宜", "贵", "花钱")
 TIME_WORDS = ("时间", "时长")
-RAISE_WORDS = ("多", "加", "提高", "宽裕", "涨", "延长", "再给")
+# "补两小时" is an addition, not the absolute 2 hours; the same word on money
+# ("补三百") is money added, so it belongs here rather than in a time-only list.
+RAISE_WORDS = ("多", "加", "提高", "宽裕", "宽", "涨", "延长", "再给", "添")
+# "补" is an addition only when it precedes a quantity ("补两小时", "补三百").
+# On its own ("时间点以后补") it means "later", not "+1".
+RAISE_COMPOUND_WORDS = (*RAISE_WORDS, "补")
 # "长" only means "longer" for time; on a budget it means nothing.
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长一点", "长些", "长点", "更长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
@@ -50,6 +55,8 @@ QUIET_WORDS = ("人少", "安静", "清净")
 
 NEGATIONS = ("不要", "不想要", "不喜欢", "别要", "去掉", "换掉", "不穿", "不拍", "不想")
 SWAP_CUES = ("换成", "改穿", "改成", "改用", "换")
+# Cues that sit *between* the old and new style: "明制替换宋制".
+INFIX_SWAP_CUES = ("代替", "取代", "替换", "替代", "换掉")
 DEADLINE_CUES = (
     "赶",
     "高铁",
@@ -63,6 +70,11 @@ DEADLINE_CUES = (
     "要走",
     "得回",
     "要回",
+    "结束",
+    "收工",
+    "撤",
+    "离开",
+    "离场",
 )
 DEADLINE_PREFERENCE = re.compile(r"^\d{2}:\d{2}前结束$")
 
@@ -110,6 +122,22 @@ def _unit_of(after: str) -> str | None:
     return None
 
 
+def _same_clause_tail(text: str) -> str:
+    """Only the part after the last punctuation mark."""
+    for index in range(len(text) - 1, -1, -1):
+        if text[index] in "，。；！？,;!?、":
+            return text[index + 1 :]
+    return text
+
+
+def _same_clause(text: str) -> str:
+    """Cut at the first punctuation mark: "三百省掉，时间也短一点" is two clauses."""
+    for index, char in enumerate(text):
+        if char in "，。；！？,;!?、":
+            return text[:index]
+    return text
+
+
 def read_amounts(text: str) -> Amounts:
     """Place every number in the sentence on a field, or leave it unread.
 
@@ -123,10 +151,21 @@ def read_amounts(text: str) -> Amounts:
     hours_delta: float | None = None
 
     for quantity in numbers_in(text):
-        before = text[max(0, quantity.start - 12) : quantity.start]
+        raw_before = text[max(0, quantity.start - 12) : quantity.start]
+        # Field words may look back 12 characters ("预算" can be far), but
+        # change verbs must stay inside the number's own clause, or
+        # "时间压到五小时，预算一千二" turns the second number into a delta.
+        before = _same_clause_tail(raw_before)
         after = text[quantity.end : quantity.end + 6]
 
+        # "三百块省掉": 块 is a unit, but the verb after it makes it a delta.
+        # A unit immediately followed by a lowering word is money being cut, not
+        # a stated total, so the unit alone must not force an absolute reading.
         unit = _unit_of(after)
+        unit_is_delta = any(
+            word in _same_clause(text[quantity.end + 1 : quantity.end + 5])
+            for word in LOWER_WORDS
+        )
         if unit == "hours":
             field = "hours"
         elif unit == "budget":
@@ -134,13 +173,13 @@ def read_amounts(text: str) -> Amounts:
         else:
             # No unit: the nearest field word wins. Reading the whole 12-char
             # window let "时间...，预算..." assign the budget number to hours.
-            time_pos = max((before.rfind(word) for word in TIME_WORDS), default=-1)
-            budget_pos = max((before.rfind(word) for word in BUDGET_WORDS), default=-1)
+            time_pos = max((raw_before.rfind(word) for word in TIME_WORDS), default=-1)
+            budget_pos = max((raw_before.rfind(word) for word in BUDGET_WORDS), default=-1)
             if time_pos > budget_pos:
                 field = "hours"
             elif budget_pos >= 0:
                 field = "budget"
-            elif any(word in before for word in LOWER_WORDS):
+            elif any(word in raw_before for word in LOWER_WORDS):
                 # "便宜 300" -- a bare number after a lowering word is money off.
                 field = "budget"
             elif quantity.value >= 100:
@@ -151,19 +190,48 @@ def read_amounts(text: str) -> Amounts:
                 continue
 
         near = text[max(0, quantity.start - 4) : quantity.start]
+        # "三百省掉" puts the verb after the number. Only the few characters
+        # right after the number count; a longer window would read "五小时，
+        # 预算一千二" and apply the comma's clause to the wrong number.
+        after_short = _same_clause(text[quantity.end : quantity.end + 6])
         goes_to_target = any(marker in near for marker in TO_MARKERS)
         near_lowering = any(word in near for word in LOWER_WORDS)
-        near_raising = any(word in near for word in RAISE_WORDS)
-        lowering = any(word in before for word in LOWER_WORDS)
-        raising = any(word in before for word in RAISE_WORDS)
+        near_raising = any(word in near for word in RAISE_COMPOUND_WORDS)
+        lowering = any(word in before for word in LOWER_WORDS) or any(
+            word in after_short for word in LOWER_WORDS
+        )
+        raising = any(word in before for word in RAISE_WORDS) or any(
+            word in after_short for word in RAISE_WORDS
+        )
+        compound_raising = any(word in before for word in RAISE_COMPOUND_WORDS) or any(
+            word in after_short for word in RAISE_COMPOUND_WORDS
+        )
         # Scope matters: "时间压到五小时，预算一千二" must not turn the
-        # second clause's "压" into a budget delta. Only the immediate context
-        # of the number decides absolute vs delta; target words still win.
-        absolute = goes_to_target or not (near_raising or near_lowering)
+        # second clause's "压" into a budget delta. A "到/至" target always wins;
+        # otherwise any lowering/raising word in the number's own short context
+        # makes it a delta, which is what "三百省掉" needs.
+        # The number's own unit decides first: "4 个小时" is four hours even
+        # when the previous clause said "砍". Only a unit-less number may be a
+        # delta, and even then a "到/至" target still wins.
+        before_change = any(word in before for word in (*LOWER_WORDS, *RAISE_COMPOUND_WORDS))
+        any_change_word = (
+            lowering or raising or compound_raising or near_raising or near_lowering
+        )
+        # Precedence, in order:
+        #   1. a "到/至" target is absolute;
+        #   2. a change verb *before* the number ("补两小时", "省三百") is a delta;
+        #   3. a unit right after the number ("4 个小时") is absolute
+        #      unless that unit is itself followed by a verb ("三百块省掉");
+        #   4. no change word anywhere: absolute.
+        absolute = (
+            goes_to_target
+            or not (before_change or unit_is_delta or any_change_word)
+            or (unit is not None and not unit_is_delta and not before_change)
+        )
 
         if field == "budget":
             money = int(round(quantity.value))
-            if absolute or not (lowering or raising):
+            if absolute or not (lowering or raising or compound_raising):
                 budget_absolute = money
             elif lowering:
                 budget_delta = -money
@@ -173,7 +241,7 @@ def read_amounts(text: str) -> Amounts:
             length = float(quantity.value)
             if length <= 0:
                 continue
-            if absolute or not (lowering or raising):
+            if absolute or not (lowering or raising or compound_raising):
                 hours_absolute = length
             elif lowering:
                 hours_delta = -length
@@ -238,7 +306,7 @@ def _apply_verbal(
                     f"预算 {updated.budget_cny} → {target} 元（按一步 {BUDGET_STEP_CNY} 元收）"
                 )
                 updated = replace(updated, budget_cny=target)
-        elif any(word in text for word in RAISE_WORDS):
+        elif any(word in text for word in RAISE_COMPOUND_WORDS):
             target = updated.budget_cny + BUDGET_STEP_CNY
             changes.append(f"预算 {updated.budget_cny} → {target} 元")
             updated = replace(updated, budget_cny=target)
@@ -296,6 +364,14 @@ def _style_mentions(
                 # "改魏晋" is a swap, but "改天拍宋制" is not ("改天" = another day).
                 if not replaces and prefix.rstrip().endswith("改"):
                     replaces = True
+                # "唐制换明制": the cue sits right after this style, so this style
+                # is the one being swapped *out*, not the replacement.
+                postfix_cue = any(
+                    text[match.end() : match.end() + len(cue)] == cue
+                    for cue in INFIX_SWAP_CUES
+                )
+                if postfix_cue:
+                    negated, replaces = True, False
                 mentions.append((match.start(), style_id, negated, replaces))
     mentions.sort(key=lambda item: item[0])
     # "把唐制换成宋制": the old style appears before the swap cue and carries
@@ -309,9 +385,19 @@ def _style_mentions(
             (pos, style_id, negated or (pos < first_replace), replaces)
             for pos, style_id, negated, replaces in mentions
         ]
-    # "明制代替唐制": the new style is before the cue, the old style after it.
-    # The generic prefix rule above would mark the wrong one as the replacement.
-    if ("代替" in text or "取代" in text) and len(mentions) >= 2:
+    # "明制代替唐制" / "明制替换宋制": the new style comes *before* the cue and
+    # the old style after it. The generic prefix rule above would mark the wrong
+    # one as the replacement. Position of the cue, not the word alone, decides:
+    # "换成宋制" has the cue in front, so it stays a normal swap.
+    between_cue = False
+    if len(mentions) >= 2:
+        second_start = mentions[1][0]
+        for cue in INFIX_SWAP_CUES:
+            index = text.find(cue)
+            if index != -1 and mentions[0][0] < index < second_start:
+                between_cue = True
+                break
+    if between_cue:
         first_pos, first_id, _, _ = mentions[0]
         second_pos, second_id, _, _ = mentions[1]
         mentions = [
@@ -338,8 +424,14 @@ def _apply_styles(
         if style_id:
             final[style_id] = not negated
     replaces = any(replaces and not negated for _, _, negated, replaces in mentions)
-
-    base = [] if replaces else request.styles
+    # Two different sentences hide behind the same cue:
+    #   "换成宋制"        -> replace the whole style set (nothing named as old)
+    #   "唐制换明制"      -> replace only the style the user actually named
+    # Clearing every style for the second case silently dropped 宋制 too.
+    named_old = [
+        style_id for _, style_id, _negated, replace_this in mentions if not replace_this and style_id
+    ]
+    base = request.styles if (replaces and named_old) else ([] if replaces else request.styles)
     wanted = [style_id for style_id in base if final.get(style_id, True)]
     for style_id, keep in final.items():
         if keep and style_id not in wanted:
