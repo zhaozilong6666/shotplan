@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 125 份（626 KB） |
+| 扫描报告 | 126 份（629 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
-| 人写报告 | 61 份 |
-| 人写报告冗余对（≥ 0.55） | 4 对 |
+| 人写报告 | 62 份 |
+| 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 7 个 |
 | 失效引用 | 0 处 |
-| 孤儿报告（无入链） | 16 份 |
-| 人写报告平均边际信息量 | 0.722 |
+| 孤儿报告（无入链） | 17 份 |
+| 人写报告平均边际信息量 | 0.720 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -72,9 +72,8 @@
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
 | `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.670 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.656 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.579 | 部分重叠：只核对数字是否互相矛盾 |
-| `constraint-hybrid-blind-2026-12-02.md` | `constraint-hybrid-v4-2026-12-03.md` | 0.561 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.657 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.580 | 部分重叠：只核对数字是否互相矛盾 |
 
 **不要直接删**：这些文件记录的是「当时为什么那么判断」。保留边际信息量最高的一份作为当前结论，其余在首行加一行`> 已被 <新文件> 取代（<日期>）；本文保留为历史记录`。
 
@@ -84,7 +83,7 @@
 | --- | ---: | --- |
 | soak | 20 | `soak-45m.md`、`soak-5h.md`、`soak-ab.md`、`soak-batch-120.md`、`soak-batch-60.md`、`soak-batch-nokeepalive-30.md`、`soak-high-120-1w.md`、`soak-high-120.md`、`soak-high-60-2w.md`、`soak-high-60.md`、`soak-independent-20m.md`、`soak-index.md`、`soak-off-4w-20m.md`、`soak-partial-4h24.md`、`soak-proxy-30m.md`、`soak-restart-30.md`、`soak-sync-30.md`、`soak-writer-30.md`、`soak-writer-nk-20m.md`、`soak.md` |
 | real | 11 | `real-model-2026-11-27.md`、`real-model-baseline-2026-11-16.md`、`real-model-comparison.md`、`real-model-full-2026-11-16.md`、`real-model-full-2026-11-27.md`、`real-model-iterate-2026-11-27.md`、`real-model-light-fix-2026-11-16.md`、`real-model-repeat3.md`、`real-model-replication.md`、`real-model-smoke-2026-11-16.md`、`real-model.md` |
-| constraint | 7 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
+| constraint | 8 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-blind-v5-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
 | p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
 | router | 3 | `router-holdout-off.md`、`router-holdout-on.md`、`router-validation.md` |
@@ -94,7 +93,7 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 59 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 60 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
@@ -111,9 +110,9 @@
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.439，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.561）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.439，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.561）
-- `real-model-baseline-2026-11-16.md` — 0.344，最近邻 `real-model-light-fix-2026-11-16.md`（0.656）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.450，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.550）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.450，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.550）
+- `real-model-baseline-2026-11-16.md` — 0.343，最近邻 `real-model-light-fix-2026-11-16.md`（0.657）
 - `real-model-light-fix-2026-11-16.md` — 0.330，最近邻 `real-model-smoke-2026-11-16.md`（0.670）
 - `real-model-smoke-2026-11-16.md` — 0.330，最近邻 `real-model-light-fix-2026-11-16.md`（0.670）
 
@@ -123,12 +122,13 @@
 
 ## 6. 孤儿报告：没人链接，等于没人读
 
-**人写但没有入链（8 份，需要处理）**
+**人写但没有入链（9 份，需要处理）**
 
 - `METRICS.md`
 - `constraint-ab-2026-12-02.md`
 - `constraint-ab-blind-2026-12-02.md`
 - `constraint-blind-v4-2026-12-03.md`
+- `constraint-blind-v5-2026-12-03.md`
 - `constraint-hybrid-blind-2026-12-02.md`
 - `constraint-hybrid-v4-2026-12-03.md`
 - `plan-ir.md`
@@ -161,4 +161,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`ff9112bbd2ff1b0a`（内容变化时此值必变）_
+_语料指纹：`17369332a04c4768`（内容变化时此值必变）_

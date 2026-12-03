@@ -43,3 +43,18 @@ def test_delta_arithmetic_is_reported_with_the_old_value():
     result = apply_followup_hybrid(_base(), "预算动一档", DeltaProvider())
     assert result.used_model is True
     assert result.followup.request.budget_cny == 1200
+
+
+def test_uncertain_fast_path_hands_over_to_the_model():
+    """A recognised-but-ambiguous answer must not be final."""
+    provider = CountingProvider()
+    result = apply_followup_hybrid(_base(), "五小时加一千五", provider)
+    assert result.used_model is True
+    assert provider.calls == 1
+
+
+def test_confident_fast_path_still_costs_nothing():
+    provider = CountingProvider()
+    result = apply_followup_hybrid(_base(), "四小时", provider)
+    assert result.used_model is False
+    assert provider.calls == 0

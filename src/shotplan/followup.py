@@ -18,7 +18,7 @@ Two rules keep the arithmetic honest:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .domain.models import PlanRequest
@@ -85,6 +85,10 @@ class Followup:
     recognized: bool
     changes: list[str]
     message: str
+    # Recognised, but the sentence had more than one reading. The fast path
+    # still returns its best answer; callers may hand over to the model.
+    uncertain: bool = False
+    uncertainty: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -103,6 +107,9 @@ class Amounts:
     budget_delta: int | None = None
     hours_absolute: float | None = None
     hours_delta: float | None = None
+    # Fields where a second number overwrote the first. "预算一千二，预算一千五"
+    # has two answers and the parser silently keeps the last one.
+    conflicts: tuple[str, ...] = ()
 
     @property
     def speaks_about_budget(self) -> bool:
@@ -149,6 +156,7 @@ def read_amounts(text: str) -> Amounts:
     budget_delta: int | None = None
     hours_absolute: float | None = None
     hours_delta: float | None = None
+    conflicts: set[str] = set()
 
     for quantity in numbers_in(text):
         raw_before = text[max(0, quantity.start - 12) : quantity.start]
@@ -232,6 +240,8 @@ def read_amounts(text: str) -> Amounts:
         if field == "budget":
             money = int(round(quantity.value))
             if absolute or not (lowering or raising or compound_raising):
+                if budget_absolute is not None:
+                    conflicts.add("budget_cny")
                 budget_absolute = money
             elif lowering:
                 budget_delta = -money
@@ -242,13 +252,15 @@ def read_amounts(text: str) -> Amounts:
             if length <= 0:
                 continue
             if absolute or not (lowering or raising or compound_raising):
+                if hours_absolute is not None:
+                    conflicts.add("hours")
                 hours_absolute = length
             elif lowering:
                 hours_delta = -length
             else:
                 hours_delta = length
 
-    return Amounts(budget_absolute, budget_delta, hours_absolute, hours_delta)
+    return Amounts(budget_absolute, budget_delta, hours_absolute, hours_delta, tuple(sorted(conflicts)))
 
 
 def _clamp_hours(value: float) -> float:
@@ -505,6 +517,29 @@ def _match_city(text: str, tools: KnowledgeTools) -> str | None:
     return best
 
 
+def _uncertainty(text: str, amounts: Amounts) -> list[str]:
+    """Reasons this parse might be wrong even though it produced a change.
+
+    Only deterministic, testable signals belong here. The point is not to
+    second-guess every sentence, but to flag the three shapes that actually
+    produced wrong answers in the frozen evaluations.
+    """
+    reasons: list[str] = [f"{field} 出现多个数字" for field in amounts.conflicts]
+    if any(word in text for word in LOWER_WORDS) and any(
+        word in text for word in RAISE_COMPOUND_WORDS
+    ):
+        reasons.append("同一句里既有加也有减")
+    # "五小时加一千五": a change word sits between two numbers, so its direction
+    # is unclear ("加" could join two facts or add 1500 to the budget).
+    quantities = numbers_in(text)
+    for left, right in zip(quantities, quantities[1:], strict=False):
+        bridge = text[left.end : right.start]
+        if any(word in bridge for word in (*LOWER_WORDS, *RAISE_COMPOUND_WORDS)):
+            reasons.append("两个数字之间夹了加减词")
+            break
+    return reasons
+
+
 def apply_followup(
     previous: PlanRequest, text: str, *, tools: KnowledgeTools | None = None
 ) -> Followup:
@@ -536,9 +571,12 @@ def apply_followup(
             if refusals
             else "没识别出可执行的调整。可以直接改表单，或说「预算多一点」「再松一点」「换到杭州」。",
         )
+    uncertainty = _uncertainty(text, amounts)
     return Followup(
         updated.normalized(),
         True,
         changes,
         "已按上一轮条件调整：" + "；".join(changes),
+        uncertain=bool(uncertainty),
+        uncertainty=uncertainty,
     )

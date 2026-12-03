@@ -319,3 +319,15 @@ def test_infix_swap_cue_means_the_first_style_replaces_the_second():
     assert apply_followup(_previous(styles=["ming"]), "宋制替换明制").request.styles == ["song"]
     # A prefix cue must keep its original meaning.
     assert apply_followup(_previous(styles=["tang"]), "换成宋制").request.styles == ["song"]
+
+
+def test_two_numbers_for_one_field_are_flagged():
+    result = apply_followup(_previous(budget_cny=900), "预算一千二，预算一千五")
+    assert result.recognized is True
+    assert result.uncertain is True
+    assert "budget_cny" in "".join(result.uncertainty)
+
+
+def test_a_clear_sentence_is_not_flagged():
+    assert apply_followup(_previous(hours=6), "四小时").uncertain is False
+    assert apply_followup(_previous(budget_cny=1500), "补两小时").uncertain is False

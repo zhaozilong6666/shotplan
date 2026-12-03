@@ -1,8 +1,11 @@
-"""Hybrid follow-up: old fast path first, model proposal only when it refuses.
+"""Hybrid follow-up: old fast path first, model only when the fast path doubts itself.
 
-This is a product policy, not a claim that the model is better. It preserves
-the zero-cost, sub-second path for the common case and spends ~4s only when the
-deterministic parser says it cannot recognise the request.
+This is a product policy, not a claim that the model is better. It preserves the
+zero-cost, sub-second path for the common case and spends ~4s only when the
+deterministic parser either refuses, or recognises the sentence but flags more
+than one reading ("五小时加一千五"). The second condition is what the frozen
+evaluation asked for: "recognised but wrong" was the dominant failure, and a
+refusal-only fallback can never see it.
 """
 
 from __future__ import annotations
@@ -33,9 +36,11 @@ def apply_followup_hybrid(
     provider: ProposalProvider | None = None,
 ) -> HybridFollowup:
     old = apply_followup(previous, text)
-    if old.recognized or provider is None:
-        reason = "" if old.recognized else "old refused; no provider"
-        return HybridFollowup(old, used_model=False, fallback_reason=reason)
+    if provider is None:
+        return HybridFollowup(old, used_model=False,
+                              fallback_reason="" if old.recognized else "old refused; no provider")
+    if old.recognized and not old.uncertain:
+        return HybridFollowup(old, used_model=False, fallback_reason="")
     graph = ConstraintGraph(constraints=constraints_from_request(previous))
     compiled: CompilerFollowup = apply_compiled_turn(provider, graph, previous, text)
     if compiled.recognized:
@@ -43,7 +48,11 @@ def apply_followup_hybrid(
             compiled.request,
             True,
             [f"模型提案：{patch.field} → {patch.value}" for patch in compiled.compiled.accepted],
-            "旧规则未识别，模型提案通过编译器；请核对字段。",
+            (
+                "旧规则识别到歧义：" + "；".join(old.uncertainty) + "。已按模型提案调整，请核对。"
+                if old.recognized
+                else "旧规则未识别，模型提案通过编译器；请核对字段。"
+            ),
         )
         return HybridFollowup(followup, used_model=True, graph=compiled.graph, compiled=compiled.compiled)
     return HybridFollowup(
@@ -51,5 +60,7 @@ def apply_followup_hybrid(
         used_model=True,
         graph=compiled.graph,
         compiled=compiled.compiled,
-        fallback_reason="model proposal rejected or unresolved",
+        fallback_reason="model proposal rejected or unresolved"
+        if not old.recognized
+        else "model disagreed with an uncertain fast-path answer; kept the fast path",
     )
