@@ -47,7 +47,7 @@ from .domain.errors import (
 )
 from .domain.feasibility import check_feasibility
 from .domain.models import PlanRequest
-from .followup_graph import apply_followup_with_graph, apply_turn
+from .followup_policy import apply_policy
 from .ir.constraints import ConstraintGraph
 from .ir.travel_conflicts import find_travel_conflicts
 from .knowledge.loader import knowledge_version
@@ -484,12 +484,28 @@ def understand_brief(payload: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-@app.post("/api/followup", dependencies=[Depends(enforce_body_limit)])
-def followup_brief(payload: dict[str, Any]) -> dict[str, Any]:
-    """Adjust the previous brief with a small, deterministic vocabulary.
+def _followup_provider(settings: Settings):
+    """A provider only when a policy could use one.
 
-    This is intentionally not a chat endpoint: it returns the fields it changed,
-    and ``recognized=False`` when it would have to guess. No model call.
+    ``rules`` must stay free, and a mock provider has no proposals to compile,
+    so both cases skip construction entirely.
+    """
+    if settings.followup_policy == "rules" or settings.provider == "mock":
+        return None
+    try:
+        return build_provider(settings)
+    except Exception:  # a broken provider must not break the fast path
+        return None
+
+
+@app.post("/api/followup", dependencies=[Depends(enforce_body_limit)])
+def followup_brief(payload: dict[str, Any], settings: SettingsDep) -> dict[str, Any]:
+    """Adjust the previous brief and say which fields changed.
+
+    The parser is chosen by ``SHOTPLAN_FOLLOWUP_POLICY`` (rules | hybrid |
+    model | shadow). It defaults to ``rules``: sub-second and free. ``shadow``
+    answers with rules but also calls the model and logs the disagreement, which
+    is how real-traffic evidence gets collected without changing behaviour.
     """
     text = payload.get("text") or ""
     if not isinstance(text, str) or not text.strip():
@@ -506,9 +522,23 @@ def followup_brief(payload: dict[str, Any]) -> dict[str, Any]:
             graph = ConstraintGraph.from_dict(graph_raw)
         except (KeyError, TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=f"invalid graph: {exc}") from exc
-        result = apply_turn(graph, request, text[:500])
+        outcome = apply_policy(
+            request,
+            text[:500],
+            policy=settings.followup_policy,
+            provider=_followup_provider(settings),
+            graph=graph,
+            shadow_path=settings.followup_shadow_path or None,
+        )
     else:
-        result = apply_followup_with_graph(request, text[:500])
+        outcome = apply_policy(
+            request,
+            text[:500],
+            policy=settings.followup_policy,
+            provider=_followup_provider(settings),
+            shadow_path=settings.followup_shadow_path or None,
+        )
+    result = outcome.result
     body = result.followup.to_dict()
     body["graph"] = result.graph.to_dict()
     body["patches"] = [patch.to_dict() for patch in result.patches]
@@ -516,6 +546,12 @@ def followup_brief(payload: dict[str, Any]) -> dict[str, Any]:
     for item in find_travel_conflicts(result.graph):
         conflicts[item.code] = item
     body["conflicts"] = [item.to_dict() for item in conflicts.values()]
+    body["policy"] = outcome.policy
+    body["used_model"] = outcome.used_model
+    if outcome.notes:
+        body["policy_notes"] = outcome.notes
+    if outcome.shadow is not None:
+        body["shadow_diff"] = outcome.shadow["diff"]
     return body
 
 

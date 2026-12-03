@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 127 份（631 KB） |
+| 扫描报告 | 128 份（634 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
-| 人写报告 | 63 份 |
+| 人写报告 | 64 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 7 个 |
 | 失效引用 | 0 处 |
-| 孤儿报告（无入链） | 18 份 |
-| 人写报告平均边际信息量 | 0.718 |
+| 孤儿报告（无入链） | 19 份 |
+| 人写报告平均边际信息量 | 0.720 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -71,7 +71,7 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.670 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.671 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.657 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.580 | 部分重叠：只核对数字是否互相矛盾 |
 
@@ -93,14 +93,14 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 61 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 62 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.903 | `evaluation.md` | 0.097 |
 | `ingest.md` | 0.893 | `knowledge-contract.md` | 0.107 |
-| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
-| `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
+| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
+| `cost-latency-simulation.md` | 0.871 | `real-model-light-fix-2026-11-16.md` | 0.129 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `plan-ir.md` | 0.867 | `FRAMEWORK.md` | 0.133 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
@@ -110,11 +110,11 @@
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.459，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.541）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.459，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.541）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.465，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.535）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.465，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.535）
 - `real-model-baseline-2026-11-16.md` — 0.343，最近邻 `real-model-light-fix-2026-11-16.md`（0.657）
-- `real-model-light-fix-2026-11-16.md` — 0.330，最近邻 `real-model-smoke-2026-11-16.md`（0.670）
-- `real-model-smoke-2026-11-16.md` — 0.330，最近邻 `real-model-light-fix-2026-11-16.md`（0.670）
+- `real-model-light-fix-2026-11-16.md` — 0.329，最近邻 `real-model-smoke-2026-11-16.md`（0.671）
+- `real-model-smoke-2026-11-16.md` — 0.329，最近邻 `real-model-light-fix-2026-11-16.md`（0.671）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -122,7 +122,7 @@
 
 ## 6. 孤儿报告：没人链接，等于没人读
 
-**人写但没有入链（10 份，需要处理）**
+**人写但没有入链（11 份，需要处理）**
 
 - `METRICS.md`
 - `constraint-ab-2026-12-02.md`
@@ -132,6 +132,7 @@
 - `constraint-blind-v6-2026-12-03.md`
 - `constraint-hybrid-blind-2026-12-02.md`
 - `constraint-hybrid-v4-2026-12-03.md`
+- `followup-policy.md`
 - `plan-ir.md`
 - `thresholds.md`
 
@@ -162,4 +163,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`d28dab6b04a02628`（内容变化时此值必变）_
+_语料指纹：`3721f74d945b825e`（内容变化时此值必变）_

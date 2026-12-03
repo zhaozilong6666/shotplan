@@ -6,6 +6,11 @@
 
 ### Added
 
+- **追问策略开关（2026-12-03）**：`SHOTPLAN_FOLLOWUP_POLICY` = rules|hybrid|model|shadow，
+  默认 rules；`/api/followup` 返回实际生效的 policy/used_model/policy_notes；
+  shadow 记录两边差异到 JSONL，用于切换前收集真实流量证据。
+  文档 `docs/followup-policy.md`。
+
 - **第六套冻结盲测（2026-12-03）**：新 60 段 0 重叠；旧 55 / 混合 56 / 全模型 59，
   连续第二套零回归；报告 `docs/constraint-blind-v6-2026-12-03.md`。
 

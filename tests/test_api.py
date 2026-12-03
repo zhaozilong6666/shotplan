@@ -400,3 +400,29 @@ def test_infeasible_export_explains_the_reasons(client):
     calendar = client.get(f"/api/runs/{data['trace']['run_id']}/export.ics")
     assert calendar.status_code == 409, "an empty calendar is not a valid export"
     assert "Markdown" in calendar.json()["detail"]
+
+
+def test_followup_reports_the_rules_policy_by_default(client_for):
+    with client_for("policy_rules", SHOTPLAN_FOLLOWUP_POLICY="rules") as api:
+        response = api.post("/api/followup", json={
+            "text": "四小时",
+            "previous": {"city": "xian", "hours": 6, "budget_cny": 1500, "styles": ["tang"]},
+        })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy"] == "rules"
+    assert body["used_model"] is False
+    assert body["request"]["hours"] == 4
+
+
+def test_shadow_policy_keeps_the_rules_answer_when_no_model_is_configured(client_for):
+    """With SHOTPLAN_PROVIDER=mock there is nothing to shadow, so it degrades to rules."""
+    with client_for("policy_shadow", SHOTPLAN_FOLLOWUP_POLICY="shadow") as api:
+        response = api.post("/api/followup", json={
+            "text": "四小时",
+            "previous": {"city": "xian", "hours": 6, "budget_cny": 1500, "styles": ["tang"]},
+        })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["policy"] == "rules"
+    assert any("未配置模型" in note for note in body.get("policy_notes", []))

@@ -56,8 +56,11 @@ def _diff(previous: PlanRequest, current: PlanRequest, text: str) -> list[Constr
     return patches
 
 
-def apply_followup_with_graph(previous: PlanRequest, text: str) -> GraphFollowup:
-    result = apply_followup(previous, text)
+def apply_followup_with_graph(
+    previous: PlanRequest, text: str, result: Followup | None = None
+) -> GraphFollowup:
+    """`result` lets a caller supply an already-computed follow-up (model path)."""
+    result = result if result is not None else apply_followup(previous, text)
     graph = ConstraintGraph(constraints=constraints_from_request(previous))
     if not result.recognized:
         return GraphFollowup(result, graph, [], previous, find_conflicts(graph))
@@ -66,9 +69,14 @@ def apply_followup_with_graph(previous: PlanRequest, text: str) -> GraphFollowup
     return GraphFollowup(result, updated, patches, request_from_graph(updated, previous), find_conflicts(updated))
 
 
-def apply_turn(graph: ConstraintGraph, previous: PlanRequest, text: str) -> GraphFollowup:
+def apply_turn(
+    graph: ConstraintGraph,
+    previous: PlanRequest,
+    text: str,
+    result: Followup | None = None,
+) -> GraphFollowup:
     """Apply one follow-up to an existing graph and materialise its request."""
-    result = apply_followup(previous, text)
+    result = result if result is not None else apply_followup(previous, text)
     if not result.recognized:
         return GraphFollowup(result, graph, [], previous)
     patches = _diff(previous, result.request, text)
