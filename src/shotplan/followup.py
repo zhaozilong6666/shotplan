@@ -44,7 +44,8 @@ RAISE_COMPOUND_WORDS = (*RAISE_WORDS, "补")
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长一点", "长些", "长点", "更长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
 HEDGE_WORDS = ("一点", "一些", "点", "一下", "些", "点儿")
-TO_MARKERS = ("到", "至")
+# "缩成三小时" / "改为一千八": 成/为 also state a target, not a delta.
+TO_MARKERS = ("到", "至", "成", "为")
 # "4个小时" and "4 个小时" are the same unit; the classifier must not depend on
 # whether the client typed the optional 个 or a space.
 MONEY_UNIT = re.compile(r"^\s*(?:元|块|人民币)")
@@ -204,7 +205,11 @@ def read_amounts(text: str) -> Amounts:
         after_short = _same_clause(text[quantity.end : quantity.end + 6])
         goes_to_target = any(marker in near for marker in TO_MARKERS)
         near_lowering = any(word in near for word in LOWER_WORDS)
-        near_raising = any(word in near for word in RAISE_COMPOUND_WORDS)
+        # "再延一小时" / "添一小时" / "再宽两小时": these raise words sit right
+        # before the number, so the near window must know them too.
+        near_raising = any(word in near for word in RAISE_COMPOUND_WORDS) or any(
+            word in near for word in TIME_RAISE_WORDS
+        )
         lowering = any(word in before for word in LOWER_WORDS) or any(
             word in after_short for word in LOWER_WORDS
         )
@@ -233,13 +238,18 @@ def read_amounts(text: str) -> Amounts:
         #   4. no change word anywhere: absolute.
         absolute = (
             goes_to_target
-            or not (before_change or unit_is_delta or any_change_word)
-            or (unit is not None and not unit_is_delta and not before_change)
+            or not (before_change or unit_is_delta or near_raising or near_lowering
+                    or any_change_word)
+            or (
+                unit is not None
+                and not unit_is_delta
+                and not (before_change or near_raising or near_lowering)
+            )
         )
 
         if field == "budget":
             money = int(round(quantity.value))
-            if absolute or not (lowering or raising or compound_raising):
+            if absolute or not any_change_word:
                 if budget_absolute is not None:
                     conflicts.add("budget_cny")
                 budget_absolute = money
@@ -251,7 +261,7 @@ def read_amounts(text: str) -> Amounts:
             length = float(quantity.value)
             if length <= 0:
                 continue
-            if absolute or not (lowering or raising or compound_raising):
+            if absolute or not any_change_word:
                 if hours_absolute is not None:
                     conflicts.add("hours")
                 hours_absolute = length
@@ -385,6 +395,15 @@ def _style_mentions(
                 if postfix_cue:
                     negated, replaces = True, False
                 mentions.append((match.start(), style_id, negated, replaces))
+    # A style has a name and aliases ("魏晋风"/"魏晋"). Both match at the same
+    # position, and the second one used to overwrite the first one's negated /
+    # replaces flags. Keep one mention per (position, style).
+    deduped: list[tuple[int, str, bool, bool]] = []
+    for item in sorted(mentions, key=lambda entry: entry[0]):
+        if deduped and deduped[-1][0] == item[0] and deduped[-1][1] == item[1]:
+            continue
+        deduped.append(item)
+    mentions = deduped
     mentions.sort(key=lambda item: item[0])
     # "把唐制换成宋制": the old style appears before the swap cue and carries
     # no negation word, but it is still the object being replaced. Treat every

@@ -331,3 +331,19 @@ def test_two_numbers_for_one_field_are_flagged():
 def test_a_clear_sentence_is_not_flagged():
     assert apply_followup(_previous(hours=6), "四小时").uncertain is False
     assert apply_followup(_previous(budget_cny=1500), "补两小时").uncertain is False
+
+
+def test_raise_words_next_to_the_number_are_deltas():
+    for say, want in (("再延一小时", 7), ("添一小时", 7), ("再宽两小时", 8)):
+        assert apply_followup(_previous(hours=6), say).request.hours == want
+
+
+def test_cheng_and_wei_state_a_target_not_a_delta():
+    assert apply_followup(_previous(hours=6), "时间缩成三小时").request.hours == 3
+    assert apply_followup(_previous(budget_cny=1500), "改为一千八").request.budget_cny == 1800
+
+
+def test_style_alias_and_name_do_not_double_count():
+    """"魏晋风" also matches its alias "魏晋"; the duplicate must not flip the flags."""
+    result = apply_followup(_previous(styles=["weijin"]), "明制替换魏晋风")
+    assert result.request.styles == ["ming"]
