@@ -16,6 +16,7 @@ def test_sealed_sets_have_the_registered_shape():
         (PATH.with_name("p1_blind_60_v4.jsonl"), 60, 20),
         (PATH.with_name("p1_blind_60_v5.jsonl"), 60, 20),
         (PATH.with_name("p1_blind_60_v6.jsonl"), 60, 20),
+        (PATH.with_name("p1_blind_60_v7.jsonl"), 60, 20),
     ]
     for path, total, guards in expected:
         rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -48,7 +49,7 @@ def test_every_blind_set_is_disjoint_from_all_earlier_ones():
 
     order = ["p1_blind_60.jsonl", "p1_blind_60_v2.jsonl", "p1_blind_60_v3.jsonl",
              "p1_blind_60_v4.jsonl", "p1_blind_60_v5.jsonl",
-             "p1_blind_60_v6.jsonl"]
+             "p1_blind_60_v6.jsonl", "p1_blind_60_v7.jsonl"]
     seen: set[str] = set()
     for name in order:
         text = PATH.with_name(name).read_text(encoding="utf-8")

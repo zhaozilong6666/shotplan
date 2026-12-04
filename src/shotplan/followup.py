@@ -36,7 +36,9 @@ PRICE_CUES = ("便宜", "贵", "花钱")
 TIME_WORDS = ("时间", "时长")
 # "补两小时" is an addition, not the absolute 2 hours; the same word on money
 # ("补三百") is money added, so it belongs here rather than in a time-only list.
-RAISE_WORDS = ("多", "加", "提高", "宽裕", "宽", "涨", "延长", "再给", "添")
+# "续一小时"/"再增一小时"/"拉长一小时": verbs people actually use for "longer".
+# Bare "长" is deliberately absent: "时长待定" contains it and must not become +1.
+RAISE_WORDS = ("多", "加", "提高", "宽裕", "宽", "涨", "延长", "再给", "添", "续", "增", "拉长", "加长")
 # "补" is an addition only when it precedes a quantity ("补两小时", "补三百").
 # On its own ("时间点以后补") it means "later", not "+1".
 RAISE_COMPOUND_WORDS = (*RAISE_WORDS, "补")
@@ -49,7 +51,9 @@ TO_MARKERS = ("到", "至", "成", "为")
 # "4个小时" and "4 个小时" are the same unit; the classifier must not depend on
 # whether the client typed the optional 个 or a space.
 MONEY_UNIT = re.compile(r"^\s*(?:元|块|人民币)")
-TIME_UNIT = re.compile(r"^\s*个?\s*(?:小时|钟头|h)")
+# "一个钟" is one hour in speech. The number must precede it for this to apply,
+# so "钟楼" (a place) is unaffected.
+TIME_UNIT = re.compile(r"^\s*个?\s*(?:小时|钟头|钟|h)")
 
 RELAX_WORDS = ("松一点", "再松", "轻松", "别太累", "不要太累", "少走", "少转场", "别太赶", "放松")
 QUIET_WORDS = ("人少", "安静", "清净")
@@ -146,6 +150,20 @@ def _same_clause(text: str) -> str:
     return text
 
 
+# Phrases that contain a raise/lower word but mean neither: "差不多" has 多,
+# "不少" has 少. Masking them keeps positions intact so the numeric spans still
+# line up with the original sentence.
+VERB_HEDGES = ("差不多", "不少", "差一点", "多多少少")
+
+
+def _mask_verb_hedges(text: str) -> str:
+    masked = text
+    for phrase in VERB_HEDGES:
+        if phrase in masked:
+            masked = masked.replace(phrase, "○" * len(phrase))
+    return masked
+
+
 def read_amounts(text: str) -> Amounts:
     """Place every number in the sentence on a field, or leave it unread.
 
@@ -158,9 +176,10 @@ def read_amounts(text: str) -> Amounts:
     hours_absolute: float | None = None
     hours_delta: float | None = None
     conflicts: set[str] = set()
+    verbs = _mask_verb_hedges(text)
 
     for quantity in numbers_in(text):
-        raw_before = text[max(0, quantity.start - 12) : quantity.start]
+        raw_before = verbs[max(0, quantity.start - 12) : quantity.start]
         # Field words may look back 12 characters ("预算" can be far), but
         # change verbs must stay inside the number's own clause, or
         # "时间压到五小时，预算一千二" turns the second number into a delta.
@@ -172,7 +191,7 @@ def read_amounts(text: str) -> Amounts:
         # a stated total, so the unit alone must not force an absolute reading.
         unit = _unit_of(after)
         unit_is_delta = any(
-            word in _same_clause(text[quantity.end + 1 : quantity.end + 5])
+            word in _same_clause(verbs[quantity.end + 1 : quantity.end + 5])
             for word in LOWER_WORDS
         )
         if unit == "hours":
@@ -198,11 +217,11 @@ def read_amounts(text: str) -> Amounts:
             else:
                 continue
 
-        near = text[max(0, quantity.start - 4) : quantity.start]
+        near = verbs[max(0, quantity.start - 4) : quantity.start]
         # "三百省掉" puts the verb after the number. Only the few characters
         # right after the number count; a longer window would read "五小时，
         # 预算一千二" and apply the comma's clause to the wrong number.
-        after_short = _same_clause(text[quantity.end : quantity.end + 6])
+        after_short = _same_clause(verbs[quantity.end : quantity.end + 6])
         goes_to_target = any(marker in near for marker in TO_MARKERS)
         near_lowering = any(word in near for word in LOWER_WORDS)
         # "再延一小时" / "添一小时" / "再宽两小时": these raise words sit right
@@ -316,30 +335,32 @@ def _apply_verbal(
 ) -> PlanRequest:
     """Vague adjustments, skipped for any field a number already settled."""
     updated = request
+    # "预算不少" is not a cut: hedge phrases masquerade as verbs.
+    verb_text = _mask_verb_hedges(text)
 
     if not amounts.speaks_about_budget and (
-        any(word in text for word in BUDGET_WORDS)
-        or any(word in text for word in PRICE_CUES)
+        any(word in verb_text for word in BUDGET_WORDS)
+        or any(word in verb_text for word in PRICE_CUES)
     ):
-        if any(word in text for word in LOWER_WORDS):
+        if any(word in verb_text for word in LOWER_WORDS):
             target = max(0, updated.budget_cny - BUDGET_STEP_CNY)
             if target != updated.budget_cny:
                 changes.append(
                     f"预算 {updated.budget_cny} → {target} 元（按一步 {BUDGET_STEP_CNY} 元收）"
                 )
                 updated = replace(updated, budget_cny=target)
-        elif any(word in text for word in RAISE_COMPOUND_WORDS):
+        elif any(word in verb_text for word in RAISE_COMPOUND_WORDS):
             target = updated.budget_cny + BUDGET_STEP_CNY
             changes.append(f"预算 {updated.budget_cny} → {target} 元")
             updated = replace(updated, budget_cny=target)
 
-    if not amounts.speaks_about_hours and any(word in text for word in TIME_WORDS):
-        if any(word in text for word in LOWER_WORDS):
+    if not amounts.speaks_about_hours and any(word in verb_text for word in TIME_WORDS):
+        if any(word in verb_text for word in LOWER_WORDS):
             target_hours = _clamp_hours(updated.hours - HOURS_STEP)
             if target_hours != updated.hours:
                 changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时")
                 updated = replace(updated, hours=target_hours)
-        elif any(word in text for word in TIME_RAISE_WORDS):
+        elif any(word in verb_text for word in TIME_RAISE_WORDS):
             target_hours = _clamp_hours(updated.hours + HOURS_STEP)
             if target_hours != updated.hours:
                 changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时")

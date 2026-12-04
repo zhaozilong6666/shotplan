@@ -347,3 +347,26 @@ def test_style_alias_and_name_do_not_double_count():
     """"魏晋风" also matches its alias "魏晋"; the duplicate must not flip the flags."""
     result = apply_followup(_previous(styles=["weijin"]), "明制替换魏晋风")
     assert result.request.styles == ["ming"]
+
+
+def test_colloquial_hour_words_are_durations():
+    for say in ("再加一个钟", "续一小时", "拉长一小时", "再增一小时"):
+        assert apply_followup(_previous(hours=6), say).request.hours == 7
+
+
+def test_zhong_as_a_place_or_clock_is_not_a_duration():
+    """"钟楼" and "三点钟" contain 钟 but are not lengths of time."""
+    assert apply_followup(_previous(hours=6), "去钟楼拍").recognized is False
+    assert apply_followup(_previous(hours=6), "三点钟").recognized is False
+    assert apply_followup(_previous(hours=6), "时长待定").recognized is False
+
+
+def test_hedge_phrases_are_not_verbs():
+    """"差不多" contains 多 and "不少" contains 少; neither is a change."""
+    result = apply_followup(_previous(budget_cny=1500), "两千三差不多吧")
+    assert result.request.budget_cny == 2300
+    assert apply_followup(_previous(budget_cny=1500), "预算差不多").recognized is False
+    assert apply_followup(_previous(budget_cny=1500), "预算不少").recognized is False
+    # The real verbs must still work.
+    assert apply_followup(_previous(budget_cny=1500), "预算多一点").request.budget_cny == 1800
+    assert apply_followup(_previous(budget_cny=1500), "便宜一点").request.budget_cny == 1200
