@@ -1,4 +1,4 @@
-.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= python
 B ?= evals/out/latest.json
@@ -31,6 +31,7 @@ help:
 	@echo "  graph-dual 60 段多轮在旧快路径与约束图路径上双跑"
 	@echo "  compiler-dual 60 段在旧路径与 provider→编译器路径上双跑"
 	@echo "  policy-decision 汇总 A/B 与 shadow 日志，判断是否该切默认"
+	@echo "  real-probe 真实语料误触发率（CrossWOZ）"
 	@echo "  compare-v7 与 v7 真实模型基线做配对非劣比较（B=...）"
 	@echo "  pipelinedoc 从代码里的状态表重新生成流水线契约文档"
 	@echo "  productlab 产品层测量（一句话理解 / 三策略 / 协商）"
@@ -120,6 +121,10 @@ compiler-dual:
 # 读取已保存的 A/B JSON 或 shadow JSONL；不调用任何 provider。
 policy-decision:
 	$(PYTHON) -m evals.policy_decision --from-ab $(AB_FILES)
+
+# 真实语料误触发率；需要先下载 CrossWOZ（见 evals/real_utterance_probe.py）。
+real-probe:
+	$(PYTHON) -m evals.real_utterance_probe --corpus $(CROSSWOZ)
 
 # Unattended stability run: 30 minutes, 1 worker, batch persistence.
 soak:

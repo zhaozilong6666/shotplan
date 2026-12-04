@@ -27,8 +27,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from shotplan.agents.openai_compatible import OpenAICompatibleProvider
+from shotplan.config import get_settings
 from shotplan.domain.models import PlanRequest
 from shotplan.followup import apply_followup
+from shotplan.followup_policy import apply_policy
+from shotplan.ir.agent import OpenAIProposalProvider
 
 
 def user_utterances(corpus: Path, max_chars: int = 25) -> list[str]:
@@ -44,14 +48,23 @@ def user_utterances(corpus: Path, max_chars: int = 25) -> list[str]:
     return said
 
 
-def probe(utterances: list[str], previous: PlanRequest | None = None) -> dict[str, Any]:
+def probe(
+    utterances: list[str],
+    previous: PlanRequest | None = None,
+    provider=None,
+) -> dict[str, Any]:
     base = previous or PlanRequest(
         city="xian", hours=6, budget_cny=1500, styles=["tang"], preferences=[]
     )
     triggered: list[dict[str, str]] = []
     fields: Counter[str] = Counter()
     for text in utterances:
-        result = apply_followup(base, text)
+        if provider is None:
+            result = apply_followup(base, text)
+        else:
+            # The model path must be judged by the same question: did it change
+            # the brief on an utterance that was not an instruction?
+            result = apply_policy(base, text, policy="model", provider=provider).result.followup
         if not result.recognized:
             continue
         field = result.changes[0].split(" ")[0] if result.changes else "?"
@@ -72,11 +85,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--max-chars", type=int, default=25)
     parser.add_argument("--write", type=Path, default=None)
+    parser.add_argument("--limit", type=int, default=0,
+                        help="probe the first N utterances (a model run costs ~4s each)")
+    parser.add_argument("--provider", choices=("rules", "openai"), default="rules")
     args = parser.parse_args(argv)
     if not args.corpus.exists():
         print(f"corpus not found: {args.corpus}")
         return 2
-    card = probe(user_utterances(args.corpus, args.max_chars))
+    utterances = user_utterances(args.corpus, args.max_chars)
+    if args.limit:
+        utterances = utterances[: args.limit]
+    provider = None
+    if args.provider == "openai":
+        settings = get_settings()
+        if not settings.llm_api_key:
+            print("no API key configured")
+            return 2
+        provider = OpenAIProposalProvider(OpenAICompatibleProvider(settings))
+    card = probe(utterances, provider=provider)
+    card["parser"] = args.provider
     text = json.dumps(card, ensure_ascii=False, indent=2)
     print(text)
     if args.write:

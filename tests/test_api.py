@@ -426,3 +426,14 @@ def test_shadow_policy_keeps_the_rules_answer_when_no_model_is_configured(client
     body = response.json()
     assert body["policy"] == "rules"
     assert any("未配置模型" in note for note in body.get("policy_notes", []))
+
+
+def test_followup_reports_intent_so_the_client_can_route(client_for):
+    with client_for("intent") as api:
+        body = api.post("/api/followup", json={
+            "text": "帮我找一个200-300元的酒店",
+            "previous": {"city": "xian", "hours": 6, "budget_cny": 1500, "styles": ["tang"]},
+        }).json()
+    assert body["recognized"] is False
+    assert body["intent"] == "new_task"
+    assert body["request"]["budget_cny"] == 1500

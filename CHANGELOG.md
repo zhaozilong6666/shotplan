@@ -6,6 +6,10 @@
 
 ### Added
 
+- **追问意图分流（2026-12-04）**：`Followup.intent` = adjust|question|new_task|small_talk，
+  `/api/followup` 响应带 intent；真实语料误触发 1.9% → **0.18%**（4/2265）。
+- **模型路径同口径测量**：60 条真实语料上触发 1 条（1.7%），与规则路径相当。
+
 - **真实语料误触发探针（2026-12-04）**：接入 CrossWOZ 中文旅游对话（2265 条 ≤25 字
   真实用户话术），测出 12.9% 误触发；`evals/real_utterance_probe.py` 可复跑。
   报告 `docs/real-utterance-probe-2026-12-04.md`。

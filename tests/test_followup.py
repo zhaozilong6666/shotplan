@@ -378,3 +378,19 @@ def test_cut_verbs_only_lower_when_attached_to_a_number():
     # "让人少一点" is a comfort request, not a budget cut.
     result = apply_followup(_previous(budget_cny=2000), "让人少一点")
     assert result.request.budget_cny == 2000
+
+
+def test_intent_separates_questions_tasks_and_small_talk():
+    """The follow-up box receives more than instructions; say which is which."""
+    base = _previous()
+    assert apply_followup(base, "四小时").intent == "adjust"
+    assert apply_followup(base, "景点的游玩时间是多少？").intent == "question"
+    assert apply_followup(base, "帮我找一个200-300元的酒店").intent == "new_task"
+    assert apply_followup(base, "886").intent == "small_talk"
+    # A polite tail must not swallow a real request.
+    assert apply_followup(base, "四小时，谢谢").request.hours == 4
+
+
+def test_question_words_without_a_question_mark_still_refuse():
+    assert apply_followup(_previous(), "这里游玩时间是多久。").recognized is False
+    assert apply_followup(_previous(), "门票多钱啊").recognized is False

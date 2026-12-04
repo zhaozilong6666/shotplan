@@ -97,6 +97,10 @@ class Followup:
     # still returns its best answer; callers may hand over to the model.
     uncertain: bool = False
     uncertainty: list[str] = field(default_factory=list)
+    # adjust | question | new_task | none. The follow-up box is not the only
+    # thing users type into it; the corpus probe showed 1.9% of real utterances
+    # are "find me a 200-300 CNY hotel", which a router must send elsewhere.
+    intent: str = "adjust"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -104,6 +108,9 @@ class Followup:
             "recognized": self.recognized,
             "changes": self.changes,
             "message": self.message,
+            "intent": self.intent,
+            "uncertain": self.uncertain,
+            "uncertainty": list(self.uncertainty),
         }
 
 
@@ -156,7 +163,7 @@ def _same_clause(text: str) -> str:
 # Phrases that contain a raise/lower word but mean neither: "差不多" has 多,
 # "不少" has 少. Masking them keeps positions intact so the numeric spans still
 # line up with the original sentence.
-VERB_HEDGES = ("差不多", "不少", "差一点", "多多少少", "多少")
+VERB_HEDGES = ("差不多", "不少", "差一点", "多多少少", "多少", "多钱", "宝贵")
 
 
 def _mask_verb_hedges(text: str) -> str:
@@ -607,7 +614,8 @@ def _uncertainty(text: str, amounts: Amounts) -> list[str]:
 # A question about the plan is not an instruction to change it. "游玩时间是多久？"
 # used to become "+1 hour" because 时间 is a TIME_WORD and 多 a raise word.
 QUESTION_TAILS = ("？", "?", "吗", "呢", "么")
-QUESTION_WORDS = ("多少", "多钱", "什么", "哪", "几", "是否", "有没有", "多久", "什么时候", "怎么")
+QUESTION_WORDS = ("多少", "多钱", "什么", "哪", "几", "是否", "有没有", "多久",
+                  "多长时间", "什么时候", "怎么")
 # "能换成宋制吗" is a question in form but a request in meaning; an explicit
 # change verb keeps it actionable.
 CHANGE_CUES = ("改", "换", "调", "加", "减", "压", "缩", "延", "定", "设", "提到",
@@ -616,8 +624,11 @@ CHANGE_CUES = ("改", "换", "调", "加", "减", "压", "缩", "延", "定", "�
 
 def _is_information_question(text: str) -> bool:
     stripped = text.strip()
-    asks = stripped.endswith(QUESTION_TAILS) or any(
-        word in stripped for word in ("吗", "呢")
+    # "这里游玩时间是多久。" has no question mark but is still a question.
+    asks = (
+        stripped.endswith(QUESTION_TAILS)
+        or any(word in stripped for word in ("吗", "呢"))
+        or any(word in stripped for word in QUESTION_WORDS)
     )
     if not asks:
         return False
@@ -626,6 +637,33 @@ def _is_information_question(text: str) -> bool:
     ):
         return False
     return not any(cue in stripped for cue in CHANGE_CUES)
+
+
+NEW_TASK_CUES = ("帮我找", "帮我推荐", "帮我挑", "帮我选", "帮我看看", "推荐一个",
+                 "推荐一家", "找一个", "找一家", "找家", "给我找", "给我推荐",
+                 "我想要一个", "想找", "我想去", "我想玩", "预约")
+
+
+SMALL_TALK = re.compile(r"(谢谢|多谢|感谢|再见|拜拜|886|辛苦了|没问题了|好的[!！。]*$)")
+
+
+def _is_small_talk(text: str) -> bool:
+    """"换成杭州，谢谢" is a real request with a polite tail, not small talk."""
+    if not SMALL_TALK.search(text):
+        return False
+    if re.search(r"\d+\s*(元|块|小时|个钟)", text):
+        return False
+    # "预算两千，多谢" / "四小时，谢谢" carry a field word or a unit and are real.
+    # Chinese numerals mean the \d+ check above cannot see "四小时".
+    if any(word in text for word in (*BUDGET_WORDS, *TIME_WORDS,
+                                     "小时", "钟头", "个钟", "元", "块")):
+        return False
+    return not any(cue in text for cue in CHANGE_CUES)
+
+
+def _is_new_task(text: str) -> bool:
+    """"帮我找一个 200-300 元的酒店" is a new brief, not an edit of this one."""
+    return any(cue in text for cue in NEW_TASK_CUES)
 
 
 def apply_followup(
@@ -644,6 +682,19 @@ def apply_followup(
             False,
             [],
             "这是一句提问。要改条件请直接说，例如「预算两千」「换成杭州」「四小时」。",
+            intent="question",
+        )
+    if _is_small_talk(text):
+        return Followup(
+            request, False, [], "这像是寒暄，没有需要调整的条件。", intent="small_talk"
+        )
+    if _is_new_task(text):
+        return Followup(
+            request,
+            False,
+            [],
+            "这像一条新的需求。改现有条件请直接说，例如「预算两千」；重新规划请提交新表。",
+            intent="new_task",
         )
 
     changes: list[str] = []
