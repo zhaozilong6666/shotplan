@@ -156,7 +156,7 @@ def _same_clause(text: str) -> str:
 # Phrases that contain a raise/lower word but mean neither: "差不多" has 多,
 # "不少" has 少. Masking them keeps positions intact so the numeric spans still
 # line up with the original sentence.
-VERB_HEDGES = ("差不多", "不少", "差一点", "多多少少")
+VERB_HEDGES = ("差不多", "不少", "差一点", "多多少少", "多少")
 
 
 def _mask_verb_hedges(text: str) -> str:
@@ -546,17 +546,38 @@ def _add_preferences(
     return replace(request, preferences=[*request.preferences, *added])
 
 
+CITY_CUES = ("去", "到", "换", "改", "回", "来", "下一站", "目的地", "城市", "转场", "在")
+CITY_TAIL_OK = ("吧", "好了", "也行", "拍", "玩", "逛", "行程", "拍片")
+
+
+def _city_is_destination(text: str, start: int, end: int) -> bool:
+    """Distinguish "换到杭州" from "北京自然博物馆".
+
+    Real user text is full of place names ("北京布提克精品酒店"), and a substring
+    match there silently moved the whole brief to Beijing.
+    """
+    prefix = text[max(0, start - 3) : start]
+    if any(cue in prefix for cue in CITY_CUES):
+        return True
+    tail = text[end:]
+    if not tail or tail[0] in "，。！？、,.!? 　":
+        return True
+    return any(tail.startswith(word) for word in CITY_TAIL_OK)
+
+
 def _match_city(text: str, tools: KnowledgeTools) -> str | None:
-    """The last mentioned city wins: "换到杭州，再改回西安" ends in 西安."""
+    """The last mentioned *destination* city wins: "换到杭州，再改回西安" ends in 西安."""
     best: str | None = None
     best_pos = -1
     for city_id in tools.city_ids():
         name = str(tools.city(city_id).get("name") or "")
         if not name:
             continue
-        pos = text.rfind(name)
-        if pos > best_pos:
-            best, best_pos = city_id, pos
+        for match in re.finditer(re.escape(name), text):
+            if not _city_is_destination(text, match.start(), match.end()):
+                continue
+            if match.start() > best_pos:
+                best, best_pos = city_id, match.start()
     return best
 
 
@@ -583,6 +604,30 @@ def _uncertainty(text: str, amounts: Amounts) -> list[str]:
     return reasons
 
 
+# A question about the plan is not an instruction to change it. "游玩时间是多久？"
+# used to become "+1 hour" because 时间 is a TIME_WORD and 多 a raise word.
+QUESTION_TAILS = ("？", "?", "吗", "呢", "么")
+QUESTION_WORDS = ("多少", "多钱", "什么", "哪", "几", "是否", "有没有", "多久", "什么时候", "怎么")
+# "能换成宋制吗" is a question in form but a request in meaning; an explicit
+# change verb keeps it actionable.
+CHANGE_CUES = ("改", "换", "调", "加", "减", "压", "缩", "延", "定", "设", "提到",
+               "降到", "涨", "省", "砍")
+
+
+def _is_information_question(text: str) -> bool:
+    stripped = text.strip()
+    asks = stripped.endswith(QUESTION_TAILS) or any(
+        word in stripped for word in ("吗", "呢")
+    )
+    if not asks:
+        return False
+    if not any(word in stripped for word in QUESTION_WORDS) and not stripped.endswith(
+        ("？", "?")
+    ):
+        return False
+    return not any(cue in stripped for cue in CHANGE_CUES)
+
+
 def apply_followup(
     previous: PlanRequest, text: str, *, tools: KnowledgeTools | None = None
 ) -> Followup:
@@ -592,6 +637,14 @@ def apply_followup(
     text = (text or "").strip()
     if not text:
         return Followup(request, False, [], "没有收到调整内容。")
+
+    if _is_information_question(text):
+        return Followup(
+            request,
+            False,
+            [],
+            "这是一句提问。要改条件请直接说，例如「预算两千」「换成杭州」「四小时」。",
+        )
 
     changes: list[str] = []
     refusals: list[str] = []

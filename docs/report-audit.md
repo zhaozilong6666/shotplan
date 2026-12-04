@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 129 份（639 KB） |
+| 扫描报告 | 130 份（641 KB） |
 | 脚本生成 | 64 份，来自 36 个生成器 |
-| 人写报告 | 65 份 |
+| 人写报告 | 66 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 7 个 |
 | 失效引用 | 0 处 |
-| 孤儿报告（无入链） | 20 份 |
-| 人写报告平均边际信息量 | 0.721 |
+| 孤儿报告（无入链） | 21 份 |
+| 人写报告平均边际信息量 | 0.724 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -82,7 +82,7 @@
 | 前缀 | 份数 | 文件 |
 | --- | ---: | --- |
 | soak | 20 | `soak-45m.md`、`soak-5h.md`、`soak-ab.md`、`soak-batch-120.md`、`soak-batch-60.md`、`soak-batch-nokeepalive-30.md`、`soak-high-120-1w.md`、`soak-high-120.md`、`soak-high-60-2w.md`、`soak-high-60.md`、`soak-independent-20m.md`、`soak-index.md`、`soak-off-4w-20m.md`、`soak-partial-4h24.md`、`soak-proxy-30m.md`、`soak-restart-30.md`、`soak-sync-30.md`、`soak-writer-30.md`、`soak-writer-nk-20m.md`、`soak.md` |
-| real | 11 | `real-model-2026-11-27.md`、`real-model-baseline-2026-11-16.md`、`real-model-comparison.md`、`real-model-full-2026-11-16.md`、`real-model-full-2026-11-27.md`、`real-model-iterate-2026-11-27.md`、`real-model-light-fix-2026-11-16.md`、`real-model-repeat3.md`、`real-model-replication.md`、`real-model-smoke-2026-11-16.md`、`real-model.md` |
+| real | 12 | `real-model-2026-11-27.md`、`real-model-baseline-2026-11-16.md`、`real-model-comparison.md`、`real-model-full-2026-11-16.md`、`real-model-full-2026-11-27.md`、`real-model-iterate-2026-11-27.md`、`real-model-light-fix-2026-11-16.md`、`real-model-repeat3.md`、`real-model-replication.md`、`real-model-smoke-2026-11-16.md`、`real-model.md`、`real-utterance-probe-2026-12-04.md` |
 | constraint | 9 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-blind-v5-2026-12-03.md`、`constraint-blind-v6-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
 | p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
@@ -93,20 +93,20 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 63 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 64 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
+| `real-utterance-probe-2026-12-04.md` | 0.912 | `problem-and-metrics.md` | 0.088 |
 | `multi-turn-attribution.md` | 0.903 | `evaluation.md` | 0.097 |
-| `ingest.md` | 0.893 | `knowledge-contract.md` | 0.107 |
+| `ingest.md` | 0.896 | `knowledge-contract.md` | 0.104 |
 | `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
 | `cost-latency-simulation.md` | 0.871 | `real-model-light-fix-2026-11-16.md` | 0.129 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `plan-ir.md` | 0.867 | `FRAMEWORK.md` | 0.133 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
+| `knowledge-contract.md` | 0.857 | `problem-and-metrics.md` | 0.143 |
 | `baseline-compare.md` | 0.856 | `measurement.md` | 0.144 |
-| `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
-| `soak-partial-4h24.md` | 0.849 | `single-writer.md` | 0.151 |
 
 末位（信息量最低）：
 
@@ -122,7 +122,7 @@
 
 ## 6. 孤儿报告：没人链接，等于没人读
 
-**人写但没有入链（12 份，需要处理）**
+**人写但没有入链（13 份，需要处理）**
 
 - `METRICS.md`
 - `constraint-ab-2026-12-02.md`
@@ -134,6 +134,7 @@
 - `constraint-hybrid-v4-2026-12-03.md`
 - `followup-policy.md`
 - `plan-ir.md`
+- `real-utterance-probe-2026-12-04.md`
 - `shadow-replay-2026-12-04.md`
 - `thresholds.md`
 
@@ -164,4 +165,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`98cc08ffde0f23ce`（内容变化时此值必变）_
+_语料指纹：`537cc5f8764a0424`（内容变化时此值必变）_
