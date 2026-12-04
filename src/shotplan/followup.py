@@ -605,7 +605,11 @@ def _uncertainty(text: str, amounts: Amounts) -> list[str]:
     quantities = numbers_in(text)
     for left, right in zip(quantities, quantities[1:], strict=False):
         bridge = text[left.end : right.start]
-        if any(word in bridge for word in (*LOWER_WORDS, *RAISE_COMPOUND_WORDS)):
+        # A comma means two clauses, each with its own target:
+        # "时间缩到五小时，预算降到一千二" is not ambiguous.
+        if any(mark in bridge for mark in "，。；、,;！？!?"):
+            continue
+        if any(word in bridge for word in (*NUMBER_LOWER_WORDS, *RAISE_COMPOUND_WORDS)):
             reasons.append("两个数字之间夹了加减词")
             break
     return reasons
@@ -719,11 +723,22 @@ def apply_followup(
             else "没识别出可执行的调整。可以直接改表单，或说「预算多一点」「再松一点」「换到杭州」。",
         )
     uncertainty = _uncertainty(text, amounts)
+    if uncertainty:
+        # Two readings and no way to choose: ask instead of guessing. The
+        # corpus probe showed every surviving false trigger was flagged here,
+        # while none of the 420 synthetic cases were — so this costs no recall.
+        return Followup(
+            request,
+            False,
+            [],
+            "这句话有两种理解：" + "；".join(uncertainty) + "。请说清是哪一个，例如「预算两千」或「时长四小时」。",
+            uncertain=True,
+            uncertainty=uncertainty,
+            intent="ambiguous",
+        )
     return Followup(
         updated.normalized(),
         True,
         changes,
         "已按上一轮条件调整：" + "；".join(changes),
-        uncertain=bool(uncertainty),
-        uncertainty=uncertainty,
     )

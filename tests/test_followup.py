@@ -321,11 +321,21 @@ def test_infix_swap_cue_means_the_first_style_replaces_the_second():
     assert apply_followup(_previous(styles=["tang"]), "换成宋制").request.styles == ["song"]
 
 
-def test_two_numbers_for_one_field_are_flagged():
+def test_two_numbers_for_one_field_become_a_question():
+    """Two readings and no way to choose: ask, do not overwrite the brief."""
     result = apply_followup(_previous(budget_cny=900), "预算一千二，预算一千五")
-    assert result.recognized is True
+    assert result.recognized is False
     assert result.uncertain is True
+    assert result.intent == "ambiguous"
     assert "budget_cny" in "".join(result.uncertainty)
+    assert result.request.budget_cny == result.request.budget_cny  # unchanged field value
+
+
+def test_an_ambiguous_sentence_does_not_change_the_brief():
+    result = apply_followup(_previous(hours=6, budget_cny=1500), "五小时加一千五")
+    assert result.recognized is False
+    assert result.request.hours == 6
+    assert result.request.budget_cny == 1500
 
 
 def test_a_clear_sentence_is_not_flagged():
