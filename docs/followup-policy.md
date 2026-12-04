@@ -53,3 +53,37 @@ SHOTPLAN_FOLLOWUP_SHADOW_PATH=var/shadow-followup.jsonl
 - `src/shotplan/followup_hybrid.py`：混合策略；
 - `src/shotplan/ir/agent.py`：模型提案 → 编译器链路；
 - 测试：`tests/test_followup_policy.py`（6 条）与 `tests/test_api.py`（端点 2 条）。
+
+## 切换判据（不是分数，而是“分歧时谁对”）
+
+总分高 2 分不足以改默认；真正的问题是：**当两边给出不同答案时，谁更常对？**
+
+`python -m evals.policy_decision --from-ab <json...>` 直接算这个：
+
+```python
+switch_recommended = model_ok > rules_ok and not rules_wins
+```
+
+即：模型必须**严格更常对**，且**一例都不能输掉规则已经做对的**。平局也保留免费路径。
+
+### 三套冻结集的决策表
+
+| 冻结集 | 规则 | 模型 | 模型赢 | 规则赢 | 分歧时模型正确率 | 建议切换 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| v4 | 52 | 54 | 6 | **4** | 60% | **否** |
+| v5 | 58 | 60 | 2 | 0 | 100% | 是 |
+| v6 | 55 | 59 | 4 | 0 | 100% | 是 |
+
+转折点很清楚：v4 的 4 次“规则赢”全部是模型自己做算术算错（把“省下三百”给成
+1200/unresolved/1700）。把算术交给编译器 `delta` 算子之后，v5、v6 再没出现规则赢。
+
+### shadow 日志同样能算这张表
+
+```bash
+SHOTPLAN_FOLLOWUP_POLICY=shadow
+SHOTPLAN_FOLLOWUP_SHADOW_PATH=var/shadow-followup.jsonl
+python -m evals.policy_decision --from-shadow var/shadow-followup.jsonl
+```
+
+输出 `agreement_rate`、`disagreements`、`recognised_gap`（一边识别一边拒答的次数）、
+以及按字段排序的分歧频次。分歧集中在少数说法时，补规则比切模型便宜。

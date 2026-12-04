@@ -6,6 +6,10 @@
 
 ### Added
 
+- **切换判据工具（2026-12-04）**：`evals/policy_decision.py` 从 A/B JSON 或 shadow JSONL
+  计算“分歧时谁对”，判据为「模型严格更常对且一例不输」；三套冻结集据此从 v4 的
+  “不切”翻转为 v5/v6 的“可切”。新增 `make policy-decision` 与 5 条测试。
+
 - **追问策略开关（2026-12-03）**：`SHOTPLAN_FOLLOWUP_POLICY` = rules|hybrid|model|shadow，
   默认 rules；`/api/followup` 返回实际生效的 policy/used_model/policy_notes；
   shadow 记录两边差异到 JSONL，用于切换前收集真实流量证据。
