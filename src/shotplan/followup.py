@@ -45,6 +45,15 @@ RAISE_COMPOUND_WORDS = (*RAISE_WORDS, "补")
 # "长" only means "longer" for time; on a budget it means nothing.
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长一点", "长些", "长点", "更长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
+# "便宜" lowers money, "短" lowers time; sharing one list made "好便宜呀" cut an hour.
+TIME_LOWER_WORDS = ("短", "减", "压", "缩", "砍", "降", "少", "低")
+# Below this a "budget" is almost certainly a price being quoted, not a plan budget.
+MIN_BUDGET_CNY = 200
+# Units that make a number "not a brief field": distances, counts, pages.
+# "个" is deliberately absent: "两个小时" is a duration, and "个" also counts
+# hours ("一个钟"). Only units that can never be ours belong here.
+NON_FIELD_UNITS = ("公里", "千米", "米", "平米", "平方米", "位", "间",
+                   "座", "册", "页", "层", "栋", "台")
 # Verbs that only mean "less" when attached to a number: "割掉两百" / "让两百".
 # They stay out of LOWER_WORDS because "让人少一点" is not a budget cut.
 NUMBER_LOWER_WORDS = (*LOWER_WORDS, "割", "让")
@@ -189,6 +198,18 @@ def read_amounts(text: str) -> Amounts:
     verbs = _mask_verb_hedges(text)
 
     for quantity in numbers_in(text):
+        # Years, dates, ages and minutes can never express budget or hours:
+        # "2014年上映" is not a 2014 CNY budget, "106分钟" is not 106 hours.
+        tail_unit = text[quantity.end : quantity.end + 3]
+        if tail_unit[:1] in ("年", "月", "日", "号", "岁") or tail_unit.startswith("分钟"):
+            continue
+        # Phone numbers and other long digit runs are not budgets. A shoot that
+        # costs 100k is not a brief anyone types here.
+        if quantity.value >= 100000 or "-" in text[quantity.start : quantity.end + 1]:
+            continue
+        if any(text[quantity.end : quantity.end + len(unit)].startswith(unit)
+               for unit in NON_FIELD_UNITS):
+            continue
         raw_before = verbs[max(0, quantity.start - 12) : quantity.start]
         # Field words may look back 12 characters ("预算" can be far), but
         # change verbs must stay inside the number's own clause, or
@@ -278,6 +299,9 @@ def read_amounts(text: str) -> Amounts:
 
         if field == "budget":
             money = int(round(quantity.value))
+            # A 40 CNY *total* is not a brief; a 40 CNY cut is. Only absolutes.
+            if absolute and money < MIN_BUDGET_CNY:
+                continue
             if absolute or not any_change_word:
                 if budget_absolute is not None:
                     conflicts.add("budget_cny")
@@ -352,7 +376,11 @@ def _apply_verbal(
         any(word in verb_text for word in BUDGET_WORDS)
         or any(word in verb_text for word in PRICE_CUES)
     ):
-        if any(word in verb_text for word in LOWER_WORDS):
+        # "好便宜呀" / "一定很贵吧" describe the price; "便宜点" asks to change it.
+        wants_change = any(word in verb_text for word in ("点", "些", "一些", "一点")) or any(
+            cue in verb_text for cue in CHANGE_CUES
+        )
+        if any(word in verb_text for word in LOWER_WORDS) and wants_change:
             target = max(0, updated.budget_cny - BUDGET_STEP_CNY)
             if target != updated.budget_cny:
                 changes.append(
@@ -365,7 +393,7 @@ def _apply_verbal(
             updated = replace(updated, budget_cny=target)
 
     if not amounts.speaks_about_hours and any(word in verb_text for word in TIME_WORDS):
-        if any(word in verb_text for word in LOWER_WORDS):
+        if any(word in verb_text for word in TIME_LOWER_WORDS):
             target_hours = _clamp_hours(updated.hours - HOURS_STEP)
             if target_hours != updated.hours:
                 changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时")
@@ -622,8 +650,9 @@ QUESTION_WORDS = ("多少", "多钱", "什么", "哪", "几", "是否", "有没�
                   "多长时间", "什么时候", "怎么")
 # "能换成宋制吗" is a question in form but a request in meaning; an explicit
 # change verb keeps it actionable.
-CHANGE_CUES = ("改", "换", "调", "加", "减", "压", "缩", "延", "定", "设", "提到",
-               "降到", "涨", "省", "砍")
+# "定" alone is not a cue: 规定/一定/决定 all contain it. Keep the compounds.
+CHANGE_CUES = ("改", "换", "调", "加", "减", "压", "缩", "延", "设", "提到",
+               "降到", "涨", "省", "砍", "定为", "定成", "别太", "别")
 
 
 def _is_information_question(text: str) -> bool:

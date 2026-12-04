@@ -404,3 +404,25 @@ def test_intent_separates_questions_tasks_and_small_talk():
 def test_question_words_without_a_question_mark_still_refuse():
     assert apply_followup(_previous(), "这里游玩时间是多久。").recognized is False
     assert apply_followup(_previous(), "门票多钱啊").recognized is False
+
+
+def test_years_minutes_and_phones_are_never_brief_fields():
+    """Cross-domain corpora made these the top false triggers (7.2% -> 2.7%)."""
+    base = _previous(hours=6, budget_cny=1500)
+    for text in ("这个电影是2014年上映的", "总片长才106分钟", "知道，是010-83288149",
+                 "全长约1794公里"):
+        assert apply_followup(base, text).recognized is False
+
+
+def test_a_quoted_price_is_not_a_budget_but_a_cut_still_works():
+    base = _previous(hours=6, budget_cny=1500)
+    assert apply_followup(base, "门票价格是40元。").recognized is False
+    assert apply_followup(base, "少一百块").request.budget_cny == 1400
+    assert apply_followup(base, "降一百元").request.budget_cny == 1400
+
+
+def test_price_adjectives_describe_and_do_not_change():
+    base = _previous(budget_cny=1500)
+    for text in ("好便宜呀，开放时间有规定吗", "嗯，这里门票一定很贵吧？"):
+        assert apply_followup(base, text).recognized is False
+    assert apply_followup(base, "便宜一点").request.budget_cny == 1200

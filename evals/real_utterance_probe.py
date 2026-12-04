@@ -82,17 +82,32 @@ def probe(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--corpus", type=Path, required=True)
+    parser.add_argument("--corpus", type=Path, default=None,
+                        help="CrossWOZ test.json")
+    parser.add_argument("--text-file", type=Path, default=None,
+                        help="one utterance per line (any other corpus, e.g. KdConv)")
     parser.add_argument("--max-chars", type=int, default=25)
     parser.add_argument("--write", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=0,
                         help="probe the first N utterances (a model run costs ~4s each)")
     parser.add_argument("--provider", choices=("rules", "openai"), default="rules")
     args = parser.parse_args(argv)
-    if not args.corpus.exists():
-        print(f"corpus not found: {args.corpus}")
-        return 2
-    utterances = user_utterances(args.corpus, args.max_chars)
+    if args.text_file:
+        if not args.text_file.exists():
+            print(f"text file not found: {args.text_file}")
+            return 2
+        utterances = [
+            line.strip()
+            for line in args.text_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and len(line.strip()) <= args.max_chars
+        ]
+        if args.limit:
+            utterances = utterances[: args.limit]
+    else:
+        if args.corpus is None or not args.corpus.exists():
+            print("corpus not found; pass --corpus or --text-file")
+            return 2
+        utterances = user_utterances(args.corpus, args.max_chars)
     if args.limit:
         utterances = utterances[: args.limit]
     provider = None
