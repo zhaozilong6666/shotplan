@@ -45,6 +45,9 @@ RAISE_COMPOUND_WORDS = (*RAISE_WORDS, "补")
 # "长" only means "longer" for time; on a budget it means nothing.
 TIME_RAISE_WORDS = (*RAISE_WORDS, "长一点", "长些", "长点", "更长", "延")
 LOWER_WORDS = ("砍", "降", "减", "便宜", "省", "少", "压", "缩", "短", "低", "贵")
+# Verbs that only mean "less" when attached to a number: "割掉两百" / "让两百".
+# They stay out of LOWER_WORDS because "让人少一点" is not a budget cut.
+NUMBER_LOWER_WORDS = (*LOWER_WORDS, "割", "让")
 HEDGE_WORDS = ("一点", "一些", "点", "一下", "些", "点儿")
 # "缩成三小时" / "改为一千八": 成/为 also state a target, not a delta.
 TO_MARKERS = ("到", "至", "成", "为")
@@ -192,7 +195,7 @@ def read_amounts(text: str) -> Amounts:
         unit = _unit_of(after)
         unit_is_delta = any(
             word in _same_clause(verbs[quantity.end + 1 : quantity.end + 5])
-            for word in LOWER_WORDS
+            for word in NUMBER_LOWER_WORDS
         )
         if unit == "hours":
             field = "hours"
@@ -207,7 +210,7 @@ def read_amounts(text: str) -> Amounts:
                 field = "hours"
             elif budget_pos >= 0:
                 field = "budget"
-            elif any(word in raw_before for word in LOWER_WORDS):
+            elif any(word in raw_before for word in NUMBER_LOWER_WORDS):
                 # "便宜 300" -- a bare number after a lowering word is money off.
                 field = "budget"
             elif quantity.value >= 100:
@@ -223,14 +226,14 @@ def read_amounts(text: str) -> Amounts:
         # 预算一千二" and apply the comma's clause to the wrong number.
         after_short = _same_clause(verbs[quantity.end : quantity.end + 6])
         goes_to_target = any(marker in near for marker in TO_MARKERS)
-        near_lowering = any(word in near for word in LOWER_WORDS)
+        near_lowering = any(word in near for word in NUMBER_LOWER_WORDS)
         # "再延一小时" / "添一小时" / "再宽两小时": these raise words sit right
         # before the number, so the near window must know them too.
         near_raising = any(word in near for word in RAISE_COMPOUND_WORDS) or any(
             word in near for word in TIME_RAISE_WORDS
         )
-        lowering = any(word in before for word in LOWER_WORDS) or any(
-            word in after_short for word in LOWER_WORDS
+        lowering = any(word in before for word in NUMBER_LOWER_WORDS) or any(
+            word in after_short for word in NUMBER_LOWER_WORDS
         )
         raising = any(word in before for word in RAISE_WORDS) or any(
             word in after_short for word in RAISE_WORDS
@@ -245,7 +248,7 @@ def read_amounts(text: str) -> Amounts:
         # The number's own unit decides first: "4 个小时" is four hours even
         # when the previous clause said "砍". Only a unit-less number may be a
         # delta, and even then a "到/至" target still wins.
-        before_change = any(word in before for word in (*LOWER_WORDS, *RAISE_COMPOUND_WORDS))
+        before_change = any(word in before for word in (*NUMBER_LOWER_WORDS, *RAISE_COMPOUND_WORDS))
         any_change_word = (
             lowering or raising or compound_raising or near_raising or near_lowering
         )

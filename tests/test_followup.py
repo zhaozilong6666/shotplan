@@ -370,3 +370,11 @@ def test_hedge_phrases_are_not_verbs():
     # The real verbs must still work.
     assert apply_followup(_previous(budget_cny=1500), "预算多一点").request.budget_cny == 1800
     assert apply_followup(_previous(budget_cny=1500), "便宜一点").request.budget_cny == 1200
+
+
+def test_cut_verbs_only_lower_when_attached_to_a_number():
+    assert apply_followup(_previous(budget_cny=2000), "割掉两百").request.budget_cny == 1800
+    assert apply_followup(_previous(budget_cny=2000), "让两百").request.budget_cny == 1800
+    # "让人少一点" is a comfort request, not a budget cut.
+    result = apply_followup(_previous(budget_cny=2000), "让人少一点")
+    assert result.request.budget_cny == 2000
