@@ -15,6 +15,7 @@ from .domain.constraints import RULES
 from .domain.errors import ShotplanError
 from .domain.models import PlanRequest
 from .pipeline import run_plan
+from .robustness import format_report, fragility
 from .storage import RunStore
 from .tracing import trace_to_markdown
 
@@ -121,6 +122,63 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if result.status == "infeasible":
         return 3
     return 0 if result.validation.hard_pass else 2
+
+
+def _request_from_args(args: argparse.Namespace) -> PlanRequest:
+    return PlanRequest(
+        city=args.city,
+        date=args.date,
+        hours=args.hours,
+        budget_cny=args.budget,
+        party_size=args.party,
+        styles=args.style.split(",") if args.style else [],
+        preferences=args.preference.split(",") if args.preference else [],
+        avoid=args.avoid.split(",") if args.avoid else [],
+    )
+
+
+def _print_timeline(plan: Any) -> None:
+    print(f"\n方案 {plan.plan_id}  |  {plan.city}  {plan.date}  |  provider={plan.provider}")
+    print("-" * 88)
+    for slot in plan.slots:
+        print(
+            f"  {slot.start}-{slot.end}  {slot.activity:<7} {slot.label:<18} "
+            f"{slot.location_id:<24} {slot.cost_cny:>5} 元"
+        )
+
+
+def cmd_fragility(args: argparse.Namespace) -> int:
+    """Report how much delay the plan absorbs before a hard rule breaks."""
+    request = _request_from_args(args)
+    settings = get_settings()
+    provider: PlanProvider = (
+        MockProvider(mode=args.mock_mode) if args.mock_mode else build_provider(settings)
+    )
+    result = run_plan(request, provider=provider, settings=settings)
+    if result.status == "infeasible":
+        _print_infeasible(result)
+        return 3
+
+    report = fragility(result.plan, result.request)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "plan": result.plan.to_dict(),
+                    "validation": result.validation.to_dict(),
+                    "fragility": report.to_dict(),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    else:
+        _print_timeline(result.plan)
+        print(format_report(report))
+        print()
+    # Exit 4 means "the radius could not be reproduced by the validator". A
+    # number that cannot produce a failing witness must not pass silently.
+    return 0 if report.verified else 4
 
 
 def cmd_rules(_args: argparse.Namespace) -> int:
@@ -236,6 +294,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("rules", help="列出全部硬/软约束")
     p.set_defaults(func=cmd_rules)
+
+    p = sub.add_parser("fragility", help="鲁棒半径：这份方案还能扛多久延误/多少预算缩水")
+    p.add_argument("--city", default="xian")
+    p.add_argument("--date", default="2026-10-04")
+    p.add_argument("--hours", type=float, default=6.0)
+    p.add_argument("--budget", type=int, default=1500)
+    p.add_argument("--party", type=int, default=1)
+    p.add_argument("--style", default="tang", help="逗号分隔，如 tang,song")
+    p.add_argument("--preference", default="")
+    p.add_argument("--avoid", default="")
+    p.add_argument("--mock-mode", choices=["good", "naive"], help="强制使用离线 mock")
+    p.add_argument("--json", action="store_true", help="输出完整 JSON")
+    p.set_defaults(func=cmd_fragility)
 
     p = sub.add_parser("config", help="显示当前配置（隐藏密钥）")
     p.set_defaults(func=cmd_config)
