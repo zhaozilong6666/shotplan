@@ -395,7 +395,7 @@ def fragility(
     if 0 < spare and radius_minutes <= 0:
         notes.append(
             f"衔接处零容错，但收尾还有 {spare} 分钟余量：把余量搬进衔接处才换得到鲁棒半径，"
-            "而这需要改排布（本轮只测量，不改方案）"
+            "而这要改排布——用 `fragility --frontier` 看代价"
         )
     weakest = min(
         (p for p in points if p.channel == CHANNEL_OVERTIME),
