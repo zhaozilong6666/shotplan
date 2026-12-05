@@ -39,6 +39,7 @@ from .domain.constraints import (
     MAX_OVERRUN_MINUTES,
     MIN_TRANSFER_MINUTES,
     deadline_minutes,
+    min_shoot_block_minutes,
 )
 from .domain.models import Plan, PlanRequest, ValidationReport, fmt_minutes, to_minutes
 from .knowledge.tools import KnowledgeTools
@@ -466,4 +467,277 @@ def format_report(report: FragilityReport) -> str:
     lines.append(f"  见证复核：{verified}/{len(report.points)} 项通过（δ 通过、δ+step 必须失败）")
     for note in report.notes:
         lines.append(f"  注意：{note}")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# Buying robustness: where the minutes come from, and what they cost.
+#
+# Measuring a radius of zero raises the obvious question -- can it be raised?
+# Only two things create slack between two blocks: the earlier block ends
+# earlier, or the later block starts later. The first is free in elapsed time
+# (the day ends where it ended) but costs shooting minutes; the second is free
+# in shooting minutes but spends the booking's grace. Both are applied here and
+# every candidate is re-validated, so the answer is measured, not argued.
+#
+# Deliberately NOT compressed: the styling block. Makeup is the step that
+# statistically overruns, and scheduling it shorter than the style's standard
+# duration is exactly the kind of optimism this module exists to price.
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class RobustOption:
+    """One point on the score/robustness curve."""
+
+    target: int
+    plan: Plan
+    radius_minutes: float
+    score: float
+    shoot_minutes: int
+    hard_pass: bool
+    moves: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "target": self.target,
+            "radius_minutes": _number(self.radius_minutes),
+            "score": round(self.score, RATIO_DECIMALS),
+            "shoot_minutes": self.shoot_minutes,
+            "hard_pass": self.hard_pass,
+            "moves": list(self.moves),
+        }
+
+
+MAX_CLOCK = 24 * 60 - 1
+
+
+def _clock(total: int) -> str | None:
+    """``fmt_minutes`` for a point that might fall outside the day.
+
+    Pushing a late plan further can produce "28:26", which every downstream
+    parser rejects -- and the rejection surfaces as an uncaught ValueError in
+    ``TimeSlot.minutes()`` rather than as a bad plan. A candidate that leaves
+    the clock returns None and is simply not taken.
+    """
+    if not (0 <= total <= MAX_CLOCK):
+        return None
+    return fmt_minutes(total)
+
+
+def _shift_from(plan: Plan, index: int, delta: int) -> Plan | None:
+    """Start every block after ``index`` ``delta`` minutes later."""
+    slots = list(plan.slots)
+    for j in range(index + 1, len(slots)):
+        slot = slots[j]
+        start = _clock(to_minutes(slot.start) + delta)
+        end = _clock(to_minutes(slot.end) + delta)
+        if start is None or end is None:
+            return None
+        slots[j] = replace(slot, start=start, end=end)
+    return replace(plan, slots=slots)
+
+
+def _shorten(plan: Plan, index: int, delta: int, floor: int) -> Plan | None:
+    """End block ``index`` ``delta`` minutes earlier, or None if below the floor."""
+    slot = plan.slots[index]
+    minutes = slot.minutes() - delta
+    if minutes < floor:
+        return None
+    end = _clock(to_minutes(slot.end) - delta)
+    if end is None:
+        return None
+    slots = list(plan.slots)
+    slots[index] = replace(slot, end=end)
+    return replace(plan, slots=slots)
+
+
+def _limits(report: FragilityReport) -> tuple[float, ...]:
+    """Sorted per-boundary limits: the vector a max-min step has to improve.
+
+    Comparing only the minimum cannot work: fixing the tightest boundary one at
+    a time leaves the minimum at zero until the last one is done, so every step
+    would look like no progress. Comparing the sorted vector is the leximin
+    order -- the right definition of "this plan is at least as robust".
+    """
+    return tuple(sorted(p.limit for p in report.points if p.channel == CHANNEL_OVERTIME))
+
+
+def robustify(
+    plan: Plan,
+    request: PlanRequest,
+    target: int,
+    tools: KnowledgeTools | None = None,
+    *,
+    max_steps: int = 40,
+) -> Plan | None:
+    """Raise the radius to ``target`` minutes, or return None if it cannot be done.
+
+    Greedy and monotone: each step fixes the currently weakest boundary and is
+    kept only when the validator still passes and the radius actually improved.
+    A step that cannot be paid for is not taken -- the caller gets None, not a
+    plan that quietly gave up on a rule.
+    """
+    floor = min_shoot_block_minutes(request.hours)
+    work = plan
+    for _ in range(max_steps):
+        report = fragility(work, request, tools, certify=False)
+        if report.radius_minutes >= target:
+            return work
+        weak = report.weakest
+        if weak is None or weak.slot_index is None:
+            return None
+        need = int(round(target - weak.limit))
+        if need <= 0:
+            return None
+
+        # Cheapest first: a shoot that ends earlier frees the gap and does not
+        # move the end of the day at all.
+        candidates = []
+        if work.slots[weak.slot_index].activity == "shoot":
+            shortened = _shorten(work, weak.slot_index, need, floor)
+            if shortened is not None:
+                candidates.append(shortened)
+        shifted = _shift_from(work, weak.slot_index, need)
+        if shifted is not None:
+            candidates.append(shifted)
+        # Third option: pay for the shift out of the last block's length. The
+        # shift spends the booking's grace, which shrinks the last block's own
+        # overrun tolerance; shortening the last block gives it back. Without
+        # this the loop stalls at every boundary whose predecessor is a
+        # transfer -- a 20-minute block that has nothing to give.
+        last = len(work.slots) - 1
+        if shifted is not None and work.slots[last].activity == "shoot":
+            paid = _shorten(shifted, last, need, floor)
+            if paid is not None:
+                candidates.append(paid)
+
+        before = _limits(report)
+        advanced = None
+        for candidate in candidates:
+            if not validate(candidate, request, tools).hard_pass:
+                continue
+            if _limits(fragility(candidate, request, tools, certify=False)) > before:
+                advanced = candidate
+                break
+        if advanced is None:
+            return None
+        work = advanced
+    return None
+
+
+def max_radius(
+    plan: Plan,
+    request: PlanRequest,
+    tools: KnowledgeTools | None = None,
+    *,
+    cap: int = 60,
+) -> int:
+    """Largest radius this booking can be re-arranged to, by binary search.
+
+    The answer is a property of the booking, not of the plan: every minute of
+    headroom has to be paid for out of shooting time, and the shoot blocks have
+    a floor. Reporting the ceiling keeps the curve from looking like a solver
+    that simply gave up.
+    """
+    if robustify(plan, request, cap, tools) is not None:
+        return cap
+    lo, hi = 0, cap
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if robustify(plan, request, mid, tools) is not None:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def frontier(
+    plan: Plan,
+    request: PlanRequest,
+    tools: KnowledgeTools | None = None,
+    *,
+    targets: tuple[int, ...] | None = None,
+) -> list[RobustOption]:
+    """Measured points on the shooting-time / robustness trade-off.
+
+    Deduplicated by achieved radius, and the reachable ceiling is always the
+    last point: when a target cannot be reached the list gets shorter, and that
+    is the finding -- not something to pad.
+    """
+    ceiling = max_radius(plan, request, tools)
+    if targets is None:
+        targets = tuple(t for t in (3, 5, 8, 10, 13, 15) if t < ceiling)
+        targets = targets + ((ceiling,) if ceiling > 0 else ())
+
+    base_score = validate(plan, request, tools).score
+    options = [
+        RobustOption(
+            target=0,
+            plan=plan,
+            radius_minutes=fragility(plan, request, tools, certify=False).radius_minutes,
+            score=base_score,
+            shoot_minutes=_shoot_minutes(plan),
+            hard_pass=True,
+        )
+    ]
+    seen = {options[0].radius_minutes}
+    for target in targets:
+        if target <= 0:
+            continue
+        raised = robustify(plan, request, target, tools)
+        if raised is None:
+            continue
+        report = fragility(raised, request, tools, certify=False)
+        if report.radius_minutes in seen:
+            continue
+        seen.add(report.radius_minutes)
+        validation = validate(raised, request, tools)
+        options.append(
+            RobustOption(
+                target=target,
+                plan=raised,
+                radius_minutes=report.radius_minutes,
+                score=validation.score,
+                shoot_minutes=_shoot_minutes(raised),
+                hard_pass=validation.hard_pass,
+            )
+        )
+    return options
+
+
+def _shoot_minutes(plan: Plan) -> int:
+    total = 0
+    for slot in plan.slots:
+        if slot.activity != "shoot":
+            continue
+        try:
+            total += slot.minutes()
+        except ValueError:  # a malformed block is the validator's problem, not a crash
+            continue
+    return total
+
+
+def format_frontier(options: list[RobustOption]) -> str:
+    """Table for the CLI: the price of every extra minute of headroom."""
+    if not options:
+        return "（没有可比较的方案）"
+    lines = ["", "代价曲线：多一分钟抗延误要付什么", "-" * 88]
+    lines.append(f"  {'半径':>6}  {'得分':>7}  {'拍摄总时长':>10}  {'硬约束':<7} 说明")
+    for option in options:
+        note = "现状" if option.target == 0 else ""
+        lines.append(
+            f"  {option.radius_minutes:>6.0f}  {option.score:>7.3f}  "
+            f"{option.shoot_minutes:>10}  {'通过' if option.hard_pass else '未通过':<7} {note}"
+        )
+    best = max(options, key=lambda o: o.radius_minutes)
+    base = options[0]
+    if best.radius_minutes > base.radius_minutes:
+        lines.append(
+            f"  → 半径 {base.radius_minutes:.0f} → {best.radius_minutes:.0f} 分，"
+            f"拍摄时长 {base.shoot_minutes} → {best.shoot_minutes} 分，"
+            f"得分 {base.score:.3f} → {best.score:.3f}"
+        )
+    else:
+        lines.append("  → 在当前预约时长下，改排布换不到任何额外半径")
     return "\n".join(lines)

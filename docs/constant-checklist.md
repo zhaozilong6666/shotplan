@@ -35,7 +35,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:103`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L166）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L363）
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L166）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L364）
 - 同文件内使用：L264
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
@@ -46,7 +46,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（2 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L115）；`src/shotplan/robustness.py`（L218, L393）
+- 按名绑定（2 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L115）；`src/shotplan/robustness.py`（L219, L394）
 - 同文件内使用：L154, L258
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）
@@ -125,7 +125,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（9 个模块 / 17 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L153, L159）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/robustness.py`（L211）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（9 个模块 / 17 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L153, L159）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/robustness.py`（L212）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L172, L259
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）

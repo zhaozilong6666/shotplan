@@ -15,7 +15,7 @@ from .domain.constraints import RULES
 from .domain.errors import ShotplanError
 from .domain.models import PlanRequest
 from .pipeline import run_plan
-from .robustness import format_report, fragility
+from .robustness import format_frontier, format_report, fragility, frontier
 from .storage import RunStore
 from .tracing import trace_to_markdown
 
@@ -160,6 +160,15 @@ def cmd_fragility(args: argparse.Namespace) -> int:
         return 3
 
     report = fragility(result.plan, result.request)
+    if args.frontier:
+        options = frontier(result.plan, result.request)
+        if args.json:
+            print(json.dumps([option.to_dict() for option in options], ensure_ascii=False, indent=2))
+        else:
+            _print_timeline(result.plan)
+            print(format_frontier(options))
+            print()
+        return 0
     if args.json:
         print(
             json.dumps(
@@ -306,6 +315,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--avoid", default="")
     p.add_argument("--mock-mode", choices=["good", "naive"], help="强制使用离线 mock")
     p.add_argument("--json", action="store_true", help="输出完整 JSON")
+    p.add_argument(
+        "--frontier", action="store_true",
+        help="输出代价曲线：多一分钟抗延误要牺牲多少拍摄时长与分数",
+    )
     p.set_defaults(func=cmd_fragility)
 
     p = sub.add_parser("config", help="显示当前配置（隐藏密钥）")

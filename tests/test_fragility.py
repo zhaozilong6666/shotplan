@@ -26,9 +26,13 @@ from shotplan.robustness import (
     CHANNEL_OVERTIME,
     CHANNEL_PRICE,
     CHANNEL_SHIFT,
+    format_frontier,
     format_report,
     fragility,
+    frontier,
+    max_radius,
     perturb,
+    robustify,
 )
 
 CITIES = ["xian", "luoyang", "hangzhou"]
@@ -181,3 +185,60 @@ def test_formatter_names_the_weakest_slot(valid_plan, brief, tools):
     assert report.weakest is not None
     assert report.weakest.label in text
     assert f"{report.weakest.breaks_at:g}" in text
+
+
+# --------------------------------------------------------------------------- #
+# Buying headroom: the curve has to be measured, monotone and valid.
+# --------------------------------------------------------------------------- #
+def test_robustify_reaches_the_requested_radius_and_stays_valid(tools):
+    request, plan = next(_plans())
+    raised = robustify(plan, request, 5, tools)
+    assert raised is not None
+    assert validate(raised, request, tools).hard_pass
+    assert fragility(raised, request, tools).radius_minutes >= 5
+
+
+def test_robustify_refuses_impossible_targets(tools):
+    """No silent downgrade: an unreachable radius returns None."""
+    request, plan = next(_plans())
+    assert robustify(plan, request, 600, tools) is None
+
+
+def test_frontier_is_monotone_deduplicated_and_every_point_is_certified(tools):
+    request, plan = next(_plans())
+    options = frontier(plan, request, tools)
+    assert len(options) >= 2
+    radii = [option.radius_minutes for option in options]
+    assert radii == sorted(radii)
+    assert len(set(radii)) == len(radii), "one row per achieved radius"
+
+    for option in options:
+        assert option.hard_pass
+        assert validate(option.plan, request, tools).hard_pass
+        # The advertised radius must be the certified one, not the target that
+        # was asked for -- otherwise the curve is a wish list.
+        report = fragility(option.plan, request, tools)
+        assert report.verified
+        assert report.radius_minutes == option.radius_minutes
+        # Headroom is paid for out of shooting time, never invented.
+        assert option.shoot_minutes <= options[0].shoot_minutes
+
+
+def test_frontier_ends_at_the_reachable_ceiling(tools):
+    request, plan = next(_plans())
+    options = frontier(plan, request, tools)
+    assert options[-1].radius_minutes == max_radius(plan, request, tools)
+
+
+def test_robust_plan_is_deterministic(tools):
+    request, plan = next(_plans())
+    first = [option.to_dict() for option in frontier(plan, request, tools)]
+    second = [option.to_dict() for option in frontier(plan, request, tools)]
+    assert first == second
+
+
+def test_frontier_formatter_reports_the_price(tools):
+    request, plan = next(_plans())
+    text = format_frontier(frontier(plan, request, tools))
+    assert "代价曲线" in text
+    assert "拍摄时长" in text
