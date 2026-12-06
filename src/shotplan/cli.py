@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .agents import MockProvider, PlanProvider, build_provider
+from .booking import booking_headroom, format_booking
 from .config import configure_logging, get_settings
 from .domain.constraints import RULES
 from .domain.errors import ShotplanError
@@ -164,6 +165,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
     report = fragility(result.plan, result.request)
     faults = fault_tolerance(result.plan, result.request)
     recovery = recovery_headroom(result.plan, result.request)
+    booking = booking_headroom(result.plan, result.request)
     if args.frontier:
         options = frontier(result.plan, result.request)
         if args.json:
@@ -182,6 +184,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
                     "fragility": report.to_dict(),
                     "faults": faults.to_dict(),
                     "recovery": recovery.to_dict(),
+                    "booking": booking.to_dict(),
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -192,6 +195,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
         print(format_report(report))
         print(format_faults(faults))
         print(format_recovery(recovery))
+        print(format_booking(booking))
         print()
     # Exit 4 means "the radius could not be reproduced by the validator". A
     # number that cannot produce a failing witness must not pass silently.
