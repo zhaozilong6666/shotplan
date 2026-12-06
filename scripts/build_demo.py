@@ -107,6 +107,17 @@ SCENARIOS: list[dict[str, Any]] = [
 ]
 
 
+def _fragility_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Summary only: the per-slot witness list triples the size of data.js."""
+    if not raw:
+        return None
+    keep = (
+        "radius_minutes", "spare_minutes", "radius_cny", "radius_ratio",
+        "zero_slack_count", "verified", "hard_pass", "weakest",
+    )
+    return {key: raw.get(key) for key in keep}
+
+
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
@@ -132,6 +143,10 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
             "source_refs": plan.get("source_refs") or [],
         },
         "feasibility": data.get("feasibility"),
+        # Certified headroom (robustness.py). Kept in the demo because "how long
+        # can it slip before it breaks" is the question the static page could
+        # not answer at all, and the number is verified by the same validator.
+        "fragility": _fragility_summary(data.get("fragility")),
     }
 
 

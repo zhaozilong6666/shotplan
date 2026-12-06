@@ -122,7 +122,28 @@ window.SHOTPLAN_DEMO = {
               "locations.json#guangren_temple"
             ]
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 15.0,
+            "radius_cny": 750.0,
+            "radius_ratio": 1.0,
+            "zero_slack_count": 4,
+            "verified": true,
+            "hard_pass": true,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "12:26-14:32 唐制妆造",
+              "location_id": "indoor_studio",
+              "verified": true
+            }
+          }
         },
         "naive": {
           "status": "ok",
@@ -283,7 +304,28 @@ window.SHOTPLAN_DEMO = {
             "assumptions": [],
             "source_refs": []
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 0.0,
+            "radius_cny": 0.0,
+            "radius_ratio": 0.0,
+            "zero_slack_count": 7,
+            "verified": false,
+            "hard_pass": false,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "08:00-08:30 快速妆造",
+              "location_id": "indoor_studio",
+              "verified": false
+            }
+          }
         }
       }
     },
@@ -381,7 +423,28 @@ window.SHOTPLAN_DEMO = {
               "locations.json#guangren_temple"
             ]
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 15.0,
+            "radius_cny": 800.0,
+            "radius_ratio": 1.1429,
+            "zero_slack_count": 2,
+            "verified": true,
+            "hard_pass": true,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "15:26-16:29 宋制妆造",
+              "location_id": "indoor_studio",
+              "verified": true
+            }
+          }
         },
         "naive": {
           "status": "ok",
@@ -551,7 +614,28 @@ window.SHOTPLAN_DEMO = {
             "assumptions": [],
             "source_refs": []
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 0.0,
+            "radius_cny": 0.0,
+            "radius_ratio": 0.0,
+            "zero_slack_count": 7,
+            "verified": false,
+            "hard_pass": false,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "08:00-08:30 快速妆造",
+              "location_id": "indoor_studio",
+              "verified": false
+            }
+          }
         }
       }
     },
@@ -673,7 +757,28 @@ window.SHOTPLAN_DEMO = {
               "locations.json#guangren_temple"
             ]
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 15.0,
+            "radius_cny": 150.0,
+            "radius_ratio": 0.2308,
+            "zero_slack_count": 4,
+            "verified": true,
+            "hard_pass": true,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "12:26-13:51 民国旗装妆造",
+              "location_id": "indoor_studio",
+              "verified": true
+            }
+          }
         },
         "naive": {
           "status": "ok",
@@ -843,7 +948,28 @@ window.SHOTPLAN_DEMO = {
             "assumptions": [],
             "source_refs": []
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 0.0,
+            "radius_cny": 0.0,
+            "radius_ratio": 0.0,
+            "zero_slack_count": 7,
+            "verified": false,
+            "hard_pass": false,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "08:00-08:30 快速妆造",
+              "location_id": "indoor_studio",
+              "verified": false
+            }
+          }
         }
       }
     },
@@ -969,7 +1095,28 @@ window.SHOTPLAN_DEMO = {
               "locations.json#guangren_temple"
             ]
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 15.0,
+            "radius_cny": 750.0,
+            "radius_ratio": 1.0,
+            "zero_slack_count": 4,
+            "verified": true,
+            "hard_pass": true,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "12:26-14:32 唐制妆造",
+              "location_id": "indoor_studio",
+              "verified": true
+            }
+          }
         },
         "naive": {
           "status": "ok",
@@ -1151,7 +1298,28 @@ window.SHOTPLAN_DEMO = {
             "assumptions": [],
             "source_refs": []
           },
-          "feasibility": null
+          "feasibility": null,
+          "fragility": {
+            "radius_minutes": 0.0,
+            "spare_minutes": 0.0,
+            "radius_cny": 0.0,
+            "radius_ratio": 0.0,
+            "zero_slack_count": 7,
+            "verified": false,
+            "hard_pass": false,
+            "weakest": {
+              "channel": "overtime",
+              "unit": "min",
+              "limit": 0.0,
+              "breaks_at": 1.0,
+              "rule_code": "TIME_OVERLAP",
+              "observed_code": "TIME_OVERLAP",
+              "slot_index": 0,
+              "label": "08:00-08:30 快速妆造",
+              "location_id": "indoor_studio",
+              "verified": false
+            }
+          }
         }
       }
     },
@@ -1226,7 +1394,8 @@ window.SHOTPLAN_DEMO = {
                 "xian"
               ]
             }
-          }
+          },
+          "fragility": null
         }
       }
     }

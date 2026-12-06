@@ -98,9 +98,41 @@
       '<div class="sub">' + esc(costSub) + "</div></div>" +
       '<div class="stat"><div class="label">问题</div>' +
       '<div class="value ' + (hard ? "bad" : "good") + '">' + issues.length + "</div>" +
-      '<div class="sub">' + esc(issueSub) + "</div></div>";
+      '<div class="sub">' + esc(issueSub) + "</div></div>" + fragilityCard(item);
 
     return slots;
+  }
+
+  // The radius is a diagnosis, not a grade: the offline planner packs every
+  // block back-to-back, so 0 is the expected answer until someone spends
+  // shooting time on headroom.
+  function fragilityCard(item) {
+    var f = item.fragility;
+    if (!f || !f.hard_pass) return "";
+    var radius = f.radius_minutes == null ? "∞" : f.radius_minutes;
+    var sub = f.weakest ? "再晚 " + f.weakest.breaks_at + " 分破 " + f.weakest.rule_code : "无环节受时间约束";
+    return '<div class="stat"><div class="label">鲁棒半径</div>' +
+      '<div class="value ' + (f.radius_minutes > 0 ? "good" : "warn") + '">' + esc(radius) + " 分</div>" +
+      '<div class="sub">' + esc(sub) + "</div></div>";
+  }
+
+  function renderFragility(item) {
+    var f = item.fragility;
+    if (!f || !f.hard_pass) return "";
+    var lines = [];
+    lines.push("<p>任一时间块延时超过 <b>" + esc(f.radius_minutes) +
+      " 分钟</b>，就会有一条硬约束被击穿。结构上限 " + esc(f.spare_minutes) +
+      " 分钟（预约本身还剩的可分配时间），零容错衔接 " + esc(f.zero_slack_count) + " 处。</p>");
+    if (f.weakest) {
+      lines.push("<p>最脆弱环节：<b>" + esc(f.weakest.label) + "</b>，再晚 " +
+        esc(f.weakest.breaks_at) + " 分钟即触发 <code>" + esc(f.weakest.rule_code) + "</code>。</p>");
+    }
+    lines.push("<p class=\"hint\">" + (f.verified
+      ? "每个 δ 都在真校验器上复核过：δ 通过、δ+1 必须失败。"
+      : "证书未复核，这个数只能当参考。") + "</p>");
+    return '<div class="section-title"><h3>鲁棒半径</h3><span>' +
+      (f.verified ? "见证已复核" : "未复核") + "</span></div><div class=\"issues\">" +
+      lines.join("") + "</div>";
   }
 
   function renderTimeline(item) {
@@ -196,6 +228,7 @@
     renderControls();
     var slots = renderSummary(item);
     var html = item.status === "infeasible" ? renderInfeasible(item) : renderTimeline(item) + renderIssues(item);
+    html += renderFragility(item);
     html += renderPlanMeta(item);
     el("view").innerHTML = html || (slots.length ? "" : '<p class="hint">这份结果没有时间块。</p>');
   }
