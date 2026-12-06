@@ -21,6 +21,7 @@ from math import fsum
 from typing import Any
 
 from shotplan.pipeline import PlanResult
+from shotplan.robustness import fragility
 
 
 def _percentile(values: list[float], q: float) -> float:
@@ -60,6 +61,13 @@ class CaseOutcome:
     # pass is indistinguishable from a clean one when you ask "what does the
     # repair loop actually fix?"
     initial_hard_codes: list[str] = field(default_factory=list)
+    # Robustness of the delivered plan (see robustness.py). None means there was
+    # no plan to measure -- an infeasible brief, a parse failure, or a plan that
+    # already violates hard rules, where "headroom" has no meaning.
+    radius_minutes: float | None = None
+    radius_verified: bool = False
+    zero_slack: int = 0
+    spare_minutes: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -116,6 +124,7 @@ def evaluate_case(case: dict[str, Any], result: PlanResult) -> CaseOutcome:
 
     expected_hard = bool(case.get("expect_hard_pass", True))
     expected_score = float(case.get("expect_min_score", 0.0))
+    robustness = _robustness_row(result)
     hard_ok = result.validation.hard_pass == expected_hard
     score_ok = result.validation.score >= expected_score
     return CaseOutcome(
@@ -129,7 +138,28 @@ def evaluate_case(case: dict[str, Any], result: PlanResult) -> CaseOutcome:
         expected_hard_pass=expected_hard,
         expected_min_score=expected_score,
         passed=bool(hard_ok and score_ok),
+        **robustness,
     )
+
+
+def _robustness_row(result: PlanResult) -> dict[str, Any]:
+    """Radius of the delivered plan, or an empty row when there is nothing to measure.
+
+    Empty rather than zero: a plan that is already invalid has no meaningful
+    headroom, and reporting 0.0 would let it look like a merely fragile plan.
+    """
+    plan = getattr(result, "plan", None)
+    if getattr(result, "status", "ok") != "ok" or plan is None or not plan.slots:
+        return {}
+    if not result.validation.hard_pass:
+        return {}
+    report = fragility(plan, result.request)
+    return {
+        "radius_minutes": round(report.radius_minutes, 2) if report.radius_minutes != float("inf") else None,
+        "radius_verified": report.verified,
+        "zero_slack": len(report.zero_slack),
+        "spare_minutes": round(report.spare_minutes, 2),
+    }
 
 
 def failed_case(case: dict[str, Any], provider: str, error: str) -> CaseOutcome:
@@ -175,6 +205,8 @@ def aggregate(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         }
 
     durations = [o.duration_ms for o in outcomes]
+    radii = [o.radius_minutes for o in outcomes if o.radius_minutes is not None]
+    spares = [o.spare_minutes for o in outcomes if o.spare_minutes is not None]
     return {
         "case_count": total,
         "hard_pass_rate": round(fsum(o.hard_pass for o in outcomes) / total, 4),
@@ -194,6 +226,23 @@ def aggregate(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         },
         "issue_frequency": dict(issue_counter.most_common()),
         "by_group": by_group,
+        # Robustness is reported next to quality, not folded into it: the score
+        # says whether the plan is executable, this says how long it stays that
+        # way under a delay.
+        "robustness": {
+            "plans_measured": len(radii),
+            "radius_median": _percentile(radii, 0.50) if radii else None,
+            "radius_mean": round(fsum(radii) / len(radii), 2) if radii else None,
+            "zero_radius_share": (
+                round(sum(1 for r in radii if r <= 0) / len(radii), 4) if radii else None
+            ),
+            "spare_median": _percentile(spares, 0.50) if spares else None,
+            "verified_share": (
+                round(sum(o.radius_verified for o in outcomes) / len(radii), 4)
+                if radii
+                else None
+            ),
+        },
     }
 
 

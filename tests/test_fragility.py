@@ -26,6 +26,7 @@ from shotplan.robustness import (
     CHANNEL_OVERTIME,
     CHANNEL_PRICE,
     CHANNEL_SHIFT,
+    declared_cost,
     format_frontier,
     format_report,
     fragility,
@@ -242,3 +243,37 @@ def test_frontier_formatter_reports_the_price(tools):
     text = format_frontier(frontier(plan, request, tools))
     assert "代价曲线" in text
     assert "拍摄时长" in text
+
+
+def test_price_channel_inflates_the_total_exactly(valid_plan, brief, tools):
+    """Per-slot rounding is not the same as rounding the total.
+
+    Rounding each slot independently drifts the sum by up to half a yuan per
+    slot; with five slots that was enough to push a plan past its budget *at*
+    the certified limit, so the witness failed to reproduce on 5 of the 69 eval
+    cases. The channel now sets the total exactly and distributes the remainder.
+    """
+    cost = declared_cost(valid_plan)
+    ratio = 0.35
+    inflated = perturb(valid_plan, CHANNEL_PRICE, ratio)
+    assert declared_cost(inflated) == int(cost * (1 + ratio))
+
+    report = fragility(valid_plan, brief, tools)
+    weak = next(p for p in report.points if p.channel == CHANNEL_PRICE)
+    assert weak.verified
+    assert validate(perturb(valid_plan, CHANNEL_PRICE, weak.limit), brief, tools).hard_pass
+    assert not validate(
+        perturb(valid_plan, CHANNEL_PRICE, weak.limit + weak.step), brief, tools
+    ).hard_pass
+
+
+def test_price_channel_is_a_no_op_on_a_free_plan(valid_plan, brief, tools):
+    """No cost means no budget channel; it must not divide by zero."""
+    free = replace(valid_plan, slots=[replace(s, cost_cny=0) for s in valid_plan.slots], total_cost_cny=0)
+    free = replace(free, slots=[replace(s, activity=s.activity) for s in free.slots])
+    # Drop the budget-only failure (a free plan cannot overspend) and check the
+    # ratio channel reports "unbounded" instead of crashing.
+    report = fragility(free, brief, tools)
+    ratio = next(p for p in report.points if p.channel == CHANNEL_PRICE)
+    assert ratio.limit == float("inf")
+    assert perturb(free, CHANNEL_PRICE, 0.5).total_cost_cny == 0

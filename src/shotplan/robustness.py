@@ -263,7 +263,25 @@ def perturb(
             for s in slots
         ]
     elif channel == CHANNEL_PRICE:
-        slots = [replace(s, cost_cny=int(round(s.cost_cny * (1.0 + amount)))) for s in slots]
+        # Inflating each slot independently then summing is not the same as
+        # inflating the total: five roundings can drift the sum past the
+        # budget on their own, which made the certificate fail on 5 of 69
+        # cases. The total is the quantity the rule watches, so it is the
+        # quantity that is set exactly here.
+        costs = [max(0, s.cost_cny) for s in slots]
+        total = max(plan.total_cost_cny, sum(costs))
+        target = int(total * (1.0 + amount))
+        base = [int(c * (1.0 + amount)) for c in costs]
+        shortfall = target - sum(base)
+        for index in sorted(range(len(base)), key=lambda i: (-costs[i], i)):
+            if shortfall <= 0:
+                break
+            if costs[index] <= 0:
+                continue
+            base[index] += 1
+            shortfall -= 1
+        slots = [replace(s, cost_cny=base[i]) for i, s in enumerate(slots)]
+        plan = replace(plan, total_cost_cny=target)
     elif channel != CHANNEL_BUDGET:
         raise ValueError(f"unknown channel {channel!r}")
     return replace(plan, slots=slots)

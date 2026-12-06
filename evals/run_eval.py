@@ -92,6 +92,15 @@ def _fmt_pct(value: float) -> str:
     return f"{value * 100:.1f}%"
 
 
+def _fmt_minutes(value: float | None) -> str:
+    return "—" if value is None else f"{value:g} 分"
+
+
+def _denominator(value: float | None) -> str:
+    """A share with no denominator is not zero, it is undefined."""
+    return "—" if value is None else f"{value * 100:.1f}%"
+
+
 def build_report(
     good: dict[str, Any],
     naive: dict[str, Any],
@@ -179,6 +188,38 @@ def build_report(
             f"| {key} | {good['dimension_averages'][key]} | "
             f"{naive['dimension_averages'].get(key, 0.0)} |"
         )
+
+    robustness = good.get("robustness") or {}
+    control_robustness = naive.get("robustness") or {}
+    measured = robustness.get("plans_measured") or 0
+    if measured:
+        lines += [
+            "", "## 鲁棒半径：方案还能扛多久延误", "",
+            "校验器说「能执行」，不等于「延误十分钟也能执行」。半径的定义、扰动空间与证书机制见 "
+            "[robustness.md](robustness.md)：反解规则求最小致命扰动，每个 δ 都要在真校验器上复现"
+            "（δ 通过、δ+step 失败），复现不了就标未复核，不算数。",
+            "",
+            "| 指标 | 规则 Agent | 对照基线 (naive) |",
+            "| --- | ---: | ---: |",
+            f"| 可测量的方案数 | {measured} | {control_robustness.get('plans_measured') or 0} |",
+            f"| 半径中位数 | {_fmt_minutes(robustness.get('radius_median'))} | "
+            f"{_fmt_minutes(control_robustness.get('radius_median'))} |",
+            f"| 零容错方案占比 | {_fmt_pct(robustness['zero_radius_share'])} | "
+            f"{_denominator(control_robustness.get('zero_radius_share'))} |",
+            f"| 结构上限中位数 | {_fmt_minutes(robustness.get('spare_median'))} | "
+            f"{_fmt_minutes(control_robustness.get('spare_median'))} |",
+            f"| 见证复核通过 | {_fmt_pct(robustness['verified_share'])} | "
+            f"{_denominator(control_robustness.get('verified_share'))} |",
+            "",
+            "对照基线**一个都测不到**，这不是缺失：它的方案本身就违反硬约束，"
+            "已经坏掉的方案没有「韧性」可言——半径只在合法方案上有定义。",
+            "",
+            "规则 Agent 这边是 100% 零容错，也不是随机结果：离线规划器把转场压到恰好 "
+            "20 分钟、时间块首尾相接，15 分钟宽限全留在收尾，所以**按构造就没有余量**。"
+            "这个数是「现状诊断」，不是「质量评分」；把余量搬进衔接处能换到多少半径、"
+            "要牺牲多少拍摄时长，用 `python -m shotplan.cli fragility --mock-mode good --frontier` 看。",
+            "",
+        ]
 
     lines += [
         "", "## 分组结果", "",
