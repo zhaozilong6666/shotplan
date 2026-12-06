@@ -196,6 +196,57 @@ window.SHOTPLAN_DEMO = {
               "shoot_minutes_lost": 0,
               "score_delta": 0.0
             }
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 30,
+            "points": [
+              {
+                "target": 5,
+                "achievable": true,
+                "required_hours": 6.5,
+                "added_minutes": 30,
+                "score": 0.9625,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 10,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.95,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 15,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.9375,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 20,
+                "achievable": true,
+                "required_hours": 7.5,
+                "added_minutes": 90,
+                "score": 0.925,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 30,
+                "achievable": true,
+                "required_hours": 8.0,
+                "added_minutes": 120,
+                "score": 0.9287,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              }
+            ]
           }
         },
         "naive": {
@@ -394,6 +445,11 @@ window.SHOTPLAN_DEMO = {
             "gain_median": 0.0,
             "point_count": 0,
             "worst": null
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 0,
+            "points": []
           }
         }
       }
@@ -557,6 +613,57 @@ window.SHOTPLAN_DEMO = {
               "shoot_minutes_lost": 0,
               "score_delta": 0.0
             }
+          },
+          "booking": {
+            "current_hours": 3.0,
+            "max_target": 30,
+            "points": [
+              {
+                "target": 5,
+                "achievable": true,
+                "required_hours": 3.5,
+                "added_minutes": 30,
+                "score": 0.9587,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 10,
+                "achievable": true,
+                "required_hours": 3.5,
+                "added_minutes": 30,
+                "score": 0.9463,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 15,
+                "achievable": true,
+                "required_hours": 3.5,
+                "added_minutes": 30,
+                "score": 0.9337,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 20,
+                "achievable": true,
+                "required_hours": 4.0,
+                "added_minutes": 60,
+                "score": 0.9213,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 30,
+                "achievable": true,
+                "required_hours": 4.0,
+                "added_minutes": 60,
+                "score": 0.8962,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              }
+            ]
           }
         },
         "naive": {
@@ -764,6 +871,11 @@ window.SHOTPLAN_DEMO = {
             "gain_median": 0.0,
             "point_count": 0,
             "worst": null
+          },
+          "booking": {
+            "current_hours": 3.0,
+            "max_target": 0,
+            "points": []
           }
         }
       }
@@ -960,6 +1072,57 @@ window.SHOTPLAN_DEMO = {
               "shoot_minutes_lost": 0,
               "score_delta": 0.0
             }
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 30,
+            "points": [
+              {
+                "target": 5,
+                "achievable": true,
+                "required_hours": 6.5,
+                "added_minutes": 30,
+                "score": 0.9725,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 10,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.95,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 15,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.9375,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 20,
+                "achievable": true,
+                "required_hours": 7.5,
+                "added_minutes": 90,
+                "score": 0.925,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 30,
+                "achievable": true,
+                "required_hours": 8.0,
+                "added_minutes": 120,
+                "score": 0.9025,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              }
+            ]
           }
         },
         "naive": {
@@ -1167,6 +1330,11 @@ window.SHOTPLAN_DEMO = {
             "gain_median": 0.0,
             "point_count": 0,
             "worst": null
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 0,
+            "points": []
           }
         }
       }
@@ -1367,6 +1535,57 @@ window.SHOTPLAN_DEMO = {
               "shoot_minutes_lost": 0,
               "score_delta": 0.0
             }
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 30,
+            "points": [
+              {
+                "target": 5,
+                "achievable": true,
+                "required_hours": 6.5,
+                "added_minutes": 30,
+                "score": 0.9625,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 10,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.95,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 15,
+                "achievable": true,
+                "required_hours": 7.0,
+                "added_minutes": 60,
+                "score": 0.9375,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 20,
+                "achievable": true,
+                "required_hours": 7.5,
+                "added_minutes": 90,
+                "score": 0.925,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              },
+              {
+                "target": 30,
+                "achievable": true,
+                "required_hours": 8.0,
+                "added_minutes": 120,
+                "score": 0.9287,
+                "hard_pass": true,
+                "note": "延长预约即可，不用砍拍摄"
+              }
+            ]
           }
         },
         "naive": {
@@ -1586,6 +1805,11 @@ window.SHOTPLAN_DEMO = {
             "gain_median": 0.0,
             "point_count": 0,
             "worst": null
+          },
+          "booking": {
+            "current_hours": 6.0,
+            "max_target": 0,
+            "points": []
           }
         }
       }
@@ -1664,7 +1888,8 @@ window.SHOTPLAN_DEMO = {
           },
           "fragility": null,
           "faults": null,
-          "recovery": null
+          "recovery": null,
+          "booking": null
         }
       }
     }

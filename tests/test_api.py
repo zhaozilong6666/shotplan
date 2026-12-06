@@ -89,6 +89,14 @@ def test_plan_endpoint_reports_certified_fragility(client):
         if not point["single_point"]:
             assert point["substitute"] and point["substitute"] != point["location_id"]
 
+    booking = body["booking"]
+    assert booking["points"], "an executable plan always has a time quote"
+    assert booking["max_target"] >= 0
+    for option in booking["points"]:
+        if option["achievable"]:
+            assert option["required_hours"] >= body["request"]["hours"]
+            assert option["hard_pass"] is True
+
     recovery = body["recovery"]
     assert recovery["hard_pass"] is True
     assert recovery["repairable_radius"] >= recovery["radius"]

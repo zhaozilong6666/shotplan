@@ -157,6 +157,16 @@ def _recovery_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _booking_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not raw:
+        return None
+    return {
+        "current_hours": raw.get("current_hours"),
+        "max_target": raw.get("max_target"),
+        "points": raw.get("points") or [],
+    }
+
+
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
@@ -188,6 +198,7 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
         "fragility": _fragility_summary(data.get("fragility")),
         "faults": _faults_summary(data.get("faults")),
         "recovery": _recovery_summary(data.get("recovery")),
+        "booking": _booking_summary(data.get("booking")),
     }
 
 

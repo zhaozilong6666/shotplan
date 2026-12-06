@@ -32,6 +32,7 @@ except ImportError as exc:  # pragma: no cover
 
 from . import __version__
 from .agents import MockProvider, build_provider
+from .booking import booking_headroom
 from .brief import understand
 from .compare import compare_strategies
 from .config import Settings, configure_logging, get_settings
@@ -664,6 +665,7 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
         fragility_payload = None
         faults_payload = None
         recovery_payload = None
+        booking_payload = None
         if result.status == "ok" and result.plan.slots:
             fragility_payload = plan_fragility(result.plan, result.request).to_dict()
             # 0.3ms: cheap enough to answer "and what if the venue is closed?"
@@ -672,6 +674,7 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
             # ~13ms: the most human-readable number of the three ("a 20-minute
             # overrun is survivable if you cut 20 minutes of shooting").
             recovery_payload = recovery_headroom(result.plan, result.request).to_dict()
+            booking_payload = booking_headroom(result.plan, result.request).to_dict()
         queue_ms = (thread_started - endpoint_started) * 1000
         pipeline_ms = result.trace.wall_duration_ms or result.trace.total_duration_ms
         persist_ms = timed_sink.last_ms if timed_sink is not None else 0.0
@@ -683,6 +686,8 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
             body["faults"] = faults_payload
         if recovery_payload is not None:
             body["recovery"] = recovery_payload
+        if booking_payload is not None:
+            body["booking"] = booking_payload
         response = JSONResponse(
             body,
             headers={

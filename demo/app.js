@@ -150,6 +150,20 @@
       '<p class="hint">代价记的是拍摄时长：多扛一分钟，就少拍一分钟。</p></div>';
   }
 
+  function renderBooking(item) {
+    var b = item.booking;
+    if (!b || !b.points.length) return "";
+    var rows = b.points.map(function (option) {
+      if (!option.achievable) return "<p>✗ " + esc(option.target) + " 分钟：" + esc(option.note) + "</p>";
+      var paid = option.added_minutes ? "多订 " + esc(option.added_minutes) + " 分钟" : "当前预约内就有";
+      return "<p>✓ " + esc(option.target) + " 分钟容错 → 订 " + esc(option.required_hours) +
+        " 小时（" + paid + "），得分 " + esc(Number(option.score).toFixed(3)) + "</p>";
+    }).join("");
+    return '<div class="section-title"><h3>时间报价</h3><span>不砍拍摄，纯靠多订</span></div>' +
+      '<div class="issues"><p>当前预约 ' + esc(b.current_hours) + ' 小时。容错有两种付法：' +
+      "少拍，或者多订。这里的价格只算时间。</p>" + rows + "</div>";
+  }
+
   function renderFragility(item) {
     var f = item.fragility;
     if (!f || !f.hard_pass) return "";
@@ -265,6 +279,7 @@
     html += renderFragility(item);
     html += renderFaults(item);
     html += renderRecovery(item);
+    html += renderBooking(item);
     html += renderPlanMeta(item);
     el("view").innerHTML = html || (slots.length ? "" : '<p class="hint">这份结果没有时间块。</p>');
   }

@@ -423,6 +423,25 @@
           detail + "）</div>";
       });
     }
+    if (r.booking && r.booking.points.length && r.booking.max_target > 0) {
+      var bk = r.booking;
+      html += "<h4 style='margin:22px 0 12px;font-size:13px'>容错的另外两种付法：少拍，或多订</h4>";
+      html += '<div class="summary">' +
+        '<div class="stat"><b>' + esc(bk.current_hours) + ' 小时</b><span>当前预约</span></div>' +
+        '<div class="stat"><b>' + esc(bk.max_target) + ' 分</b><span>纯靠多订能买到的上限</span></div>' +
+        "</div>";
+      bk.points.forEach(function (option) {
+        if (!option.achievable) {
+          html += '<div class="issue hard"><code>[买不到] ' + esc(option.target) +
+            " 分钟</code> · " + esc(option.note) + "</div>";
+          return;
+        }
+        var paid = option.added_minutes ? "多订 " + option.added_minutes + " 分钟" : "当前预约内就有";
+        html += '<div class="issue soft"><code>' + esc(option.target) + " 分钟容错</code> · 订 " +
+          esc(option.required_hours) + " 小时（" + esc(paid) + "），得分 " +
+          esc(option.score.toFixed(3)) + "</div>";
+      });
+    }
     html += "<h4 style='margin:22px 0 12px;font-size:13px'>校验明细</h4>";
     if (!v.issues.length) {
       html += '<div class="issue soft" style="background:var(--good-soft);border-color:var(--good)">全部约束通过，没有发现问题。</div>';
