@@ -46,7 +46,7 @@ help:
 	@echo "  sample    重新生成 README 里的示例输出"
 	@echo "  thresholds 重新生成阈值来源表（哪个数是量出来的）"
 	@echo "  analysis  重新生成四份分析（转场模型、按城市、敏感性、余量）"
-	@echo "  robustlab 69 例上把半径抬到 5 分钟，量代价（scripts 见 evals/robustness_lab.py）"
+	@echo "  robustlab 69 例上把半径抬到 5 分钟，量代价（已进 gates）"
 	@echo "  showcase  重新生成展示页数据块"
 	@echo "  plan      用离线 mock 生成一份示例方案"
 	@echo "  serve     启动 Web / API (需要 install)"
@@ -188,6 +188,7 @@ gates:
 	$(PYTHON) scripts/build_constant_checklist.py --check
 	$(PYTHON) scripts/check_deploy_config.py --check
 	$(PYTHON) -m evals.batch_lab --check
+	$(PYTHON) -m evals.robustness_lab --check
 
 kb:
 	$(PYTHON) scripts/kb.py --write
