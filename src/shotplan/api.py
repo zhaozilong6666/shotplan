@@ -55,6 +55,7 @@ from .knowledge.tools import get_tools
 from .negotiation import headroom, negotiate
 from .pipeline import run_plan
 from .remote import RemoteRunSink
+from .robustness import fragility as plan_fragility
 from .storage import (
     RunSink,
     RunStore,
@@ -655,12 +656,21 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
             )
 
         result = await run_in_threadpool(_work)
+        # Attached at the boundary, not inside `to_dict()`: the radius costs ~16
+        # extra validations, and putting it in the stored payload would make the
+        # pipeline benchmark measure this module instead of the pipeline.
+        fragility_payload = None
+        if result.status == "ok" and result.plan.slots:
+            fragility_payload = plan_fragility(result.plan, result.request).to_dict()
         queue_ms = (thread_started - endpoint_started) * 1000
         pipeline_ms = result.trace.wall_duration_ms or result.trace.total_duration_ms
         persist_ms = timed_sink.last_ms if timed_sink is not None else 0.0
         post_started = time.perf_counter()
+        body = result.to_dict()
+        if fragility_payload is not None:
+            body["fragility"] = fragility_payload
         response = JSONResponse(
-            result.to_dict(),
+            body,
             headers={
                 "X-Pipeline-Duration-Ms": f"{pipeline_ms:.1f}",
                 "X-Persist-Duration-Ms": f"{persist_ms:.1f}",

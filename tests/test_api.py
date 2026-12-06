@@ -67,6 +67,21 @@ def test_plan_endpoint_good(client):
     )
 
 
+def test_plan_endpoint_reports_certified_fragility(client):
+    """The radius must reach the product surface, with its witness verified."""
+    response = client.post("/api/plan", json={"hours": 6, "budget_cny": 1500,
+                                              "styles": ["tang"], "mock_mode": "good"})
+    body = response.json()
+    fragility = body["fragility"]
+    assert fragility["verified"] is True
+    assert fragility["radius_minutes"] >= 0
+    assert fragility["hard_pass"] is True
+    assert fragility["weakest"]["rule_code"]
+    # Round(inf) is inf, and json.dumps writes `Infinity`, which no browser
+    # parser accepts -- an unbounded channel must serialise as null.
+    assert "Infinity" not in response.text
+
+
 def test_plan_endpoint_naive_exposes_failures(client):
     response = client.post("/api/plan", json={"hours": 6, "budget_cny": 1500,
                                               "mock_mode": "naive"})

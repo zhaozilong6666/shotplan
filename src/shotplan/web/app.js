@@ -363,6 +363,22 @@
         '<div class="bar"><i style="width:' + Math.round(value * 100) + '%"></i></div>' +
         "<b>" + esc(value.toFixed(3)) + "</b></div>";
     });
+    if (r.fragility && r.fragility.hard_pass) {
+      var f = r.fragility;
+      var radius = f.radius_minutes === null ? "∞" : f.radius_minutes;
+      html += "<h4 style='margin:22px 0 12px;font-size:13px'>鲁棒半径：还能扛多久延误</h4>";
+      html += '<div class="summary">' +
+        '<div class="stat ' + (f.radius_minutes > 0 ? "ok" : "fail") + '"><b>' +
+        esc(radius) + ' 分</b><span>任一环节可延时</span></div>' +
+        '<div class="stat"><b>' + esc(f.zero_slack_count) + '</b><span>零容错衔接</span></div>' +
+        '<div class="stat"><b>' + esc(f.spare_minutes) + ' 分</b><span>结构上限</span></div></div>';
+      if (f.weakest) {
+        html += '<div class="issue hard"><code>[最脆弱] ' + esc(f.weakest.rule_code) +
+          '</code> · ' + esc(f.weakest.label) + " 再晚 " + esc(f.weakest.breaks_at) +
+          " 分钟就破规则<p>" + (f.verified ? "见证已在真校验器上复核：δ 通过、δ+1 失败。" :
+          "证书未复核，这个数只能当参考。") + "</p></div>";
+      }
+    }
     html += "<h4 style='margin:22px 0 12px;font-size:13px'>校验明细</h4>";
     if (!v.issues.length) {
       html += '<div class="issue soft" style="background:var(--good-soft);border-color:var(--good)">全部约束通过，没有发现问题。</div>';
