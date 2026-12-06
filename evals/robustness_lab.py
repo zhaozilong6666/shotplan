@@ -68,6 +68,55 @@ def _median(values: list[float]) -> float:
     return round((ordered[middle - 1] + ordered[middle]) / 2, 4)
 
 
+# 第三问，同样先写结论再跑：把预约从 4 小时加到 10 小时，规划器会不会自动变稳？
+# 预测：不会。离线规划器把预约填满，加时长等于加内容，不是加留白；半径应恒为 0，
+# 结构上限应恒等于 MAX_OVERRUN_MINUTES。这条如果被推翻，说明「订久点」是个免费杠杆。
+HOURS_GRID = (4, 6, 8, 10)
+
+
+def hours_curve() -> dict[str, Any]:
+    provider = MockProvider(mode="good")
+    rows: list[dict[str, Any]] = []
+    for city in ("xian", "hangzhou", "luoyang", "suzhou", "nanjing"):
+        for hours in HOURS_GRID:
+            request = PlanRequest(city=city, date="2026-10-04", hours=hours, budget_cny=2000, styles=["tang"])
+            result = run_plan(request, provider=provider, max_repairs=1)
+            if result.status != "ok" or not result.validation.hard_pass:
+                rows.append({"city": city, "hours": hours, "status": result.status, "radius": None})
+                continue
+            report = frontier(result.plan, request)
+            base = report[0]
+            rows.append(
+                {
+                    "city": city,
+                    "hours": hours,
+                    "status": "ok",
+                    "radius": base.radius_minutes,
+                    "shoot_minutes": base.shoot_minutes,
+                    "locations": len({s.location_id for s in result.plan.slots}),
+                    "charged_hours": (max(_minutes(s.end) for s in result.plan.slots)
+                                      - min(_minutes(s.start) for s in result.plan.slots)) / 60,
+                }
+            )
+    measured = [r for r in rows if r["status"] == "ok"]
+    return {
+        "rows": rows,
+        "radius_all_zero": all(r["radius"] == 0 for r in measured),
+        "filled_share": round(
+            fsum(1 for r in measured if r["charged_hours"] >= r["hours"] - 1e-9) / len(measured), 4
+        ) if measured else 0.0,
+        "shoot_minutes_by_hours": {
+            str(hours): _median([float(r["shoot_minutes"]) for r in measured if r["hours"] == hours])
+            for hours in HOURS_GRID
+        },
+    }
+
+
+def _minutes(hhmm: str) -> int:
+    hour, minute = hhmm.split(":")
+    return int(hour) * 60 + int(minute)
+
+
 def run_lab() -> dict[str, Any]:
     provider = MockProvider(mode="good")
     rows: list[dict[str, Any]] = []
@@ -139,6 +188,7 @@ def run_lab() -> dict[str, Any]:
         "repairable_median": _median([r["repairable_radius"] for r in rows]),
         "recovery_gain_median": _median([r["recovery_gain_median"] for r in rows]),
         "recovery_cost_median": _median([r["recovery_cost_median"] for r in rows]),
+        "hours": hours_curve(),
         "worst_is_tail_share": (
             round(sum(1 for r in rows if r["worst_is_tail"]) / measured, 4) if measured else 0.0
         ),
@@ -183,6 +233,12 @@ def problems(data: dict[str, Any]) -> list[str]:
         out.append(
             f"median repair cost {data['recovery_cost_median']:g} shooting minutes exceeds "
             f"{MAX_REPAIR_COST_MEDIAN}"
+        )
+    hours = data["hours"]
+    if not hours["radius_all_zero"]:
+        out.append(
+            "some plan reached a non-zero radius without being asked to: the "
+            "'booking more does not help' expectation is refuted"
         )
     if data["score_delta_worst"] < -MAX_SINGLE_SCORE_LOSS:
         worst = min(data["rows"], key=lambda r: r["score_delta"])
@@ -257,6 +313,30 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "**最弱环节几乎总是收尾块**，而收尾块恰恰没有修复空间：能缩短的只有它自己，"
         "而那就等于把延误抹掉。所以「可修复半径」的保证值被 `MAX_OVERRUN_MINUTES` 顶住——"
         "这不是修复算子不够，是结构。要更强的保证，只能让最后一段不排在最后，或者提前留缓冲。",
+        "",
+        "## 订更久会不会自动变稳",
+        "",
+        "直觉上「多订两小时就稳了」。这一节把预约从 4 小时加到 10 小时，看半径怎么变。",
+        "",
+        "| 预约 | 拍摄时长中位 | 跨度是否被填满 | 半径中位 |",
+        "| ---: | ---: | ---: | ---: |",
+    ]
+    for hours, shoot in data["hours"]["shoot_minutes_by_hours"].items():
+        radii = [
+            r["radius"] for r in data["hours"]["rows"]
+            if r["status"] == "ok" and str(r["hours"]) == hours
+        ]
+        median_radius = _median([float(v) for v in radii]) if radii else 0.0
+        lines.append(
+            f"| {hours} 小时 | {shoot:g} 分 | "
+            f"{data['hours']['filled_share']:.0%} 的城市被填满 | {median_radius:g} 分 |"
+        )
+    lines += [
+        "",
+        "结论：**订更久不等于更稳**。规划器会把预约填满——加两小时等于多排内容，不是多留白，"
+        "半径恒为 0，结构上限恒等于宽限。想用时间买容错，必须明确说「这几十分钟不要排东西」，"
+        "也就是 `booking.py` 做的事。这条结论如果哪天被推翻（某个时长下半径不再为 0），"
+        "说明规划器的填充策略变了，应该先查那里，而不是先改指标。",
         "",
         "## 这说明什么，不说明什么",
         "",

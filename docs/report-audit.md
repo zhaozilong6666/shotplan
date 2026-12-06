@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 133 份（670 KB） |
+| 扫描报告 | 133 份（671 KB） |
 | 脚本生成 | 65 份，来自 37 个生成器 |
 | 人写报告 | 68 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -110,8 +110,8 @@
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.465，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.535）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.465，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.535）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.466，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.534）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.466，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.534）
 - `real-model-baseline-2026-11-16.md` — 0.341，最近邻 `real-model-light-fix-2026-11-16.md`（0.659）
 - `real-model-light-fix-2026-11-16.md` — 0.328，最近邻 `real-model-smoke-2026-11-16.md`（0.672）
 - `real-model-smoke-2026-11-16.md` — 0.328，最近邻 `real-model-light-fix-2026-11-16.md`（0.672）
@@ -166,4 +166,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`a927cdfcb83d804d`（内容变化时此值必变）_
+_语料指纹：`0099846a2bbf7e18`（内容变化时此值必变）_
