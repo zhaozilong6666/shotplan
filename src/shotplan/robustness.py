@@ -556,7 +556,7 @@ def shift_from(plan: Plan, index: int, delta: int) -> Plan | None:
     return replace(plan, slots=slots)
 
 
-def _shorten(plan: Plan, index: int, delta: int, floor: int) -> Plan | None:
+def shorten_block(plan: Plan, index: int, delta: int, floor: int) -> Plan | None:
     """End block ``index`` ``delta`` minutes earlier, or None if below the floor."""
     slot = plan.slots[index]
     minutes = slot.minutes() - delta
@@ -613,7 +613,7 @@ def robustify(
         # move the end of the day at all.
         candidates = []
         if work.slots[weak.slot_index].activity == "shoot":
-            shortened = _shorten(work, weak.slot_index, need, floor)
+            shortened = shorten_block(work, weak.slot_index, need, floor)
             if shortened is not None:
                 candidates.append(shortened)
         shifted = shift_from(work, weak.slot_index, need)
@@ -626,7 +626,7 @@ def robustify(
         # transfer -- a 20-minute block that has nothing to give.
         last = len(work.slots) - 1
         if shifted is not None and work.slots[last].activity == "shoot":
-            paid = _shorten(shifted, last, need, floor)
+            paid = shorten_block(shifted, last, need, floor)
             if paid is not None:
                 candidates.append(paid)
 

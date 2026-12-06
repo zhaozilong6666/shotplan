@@ -89,6 +89,12 @@ def test_plan_endpoint_reports_certified_fragility(client):
         if not point["single_point"]:
             assert point["substitute"] and point["substitute"] != point["location_id"]
 
+    recovery = body["recovery"]
+    assert recovery["hard_pass"] is True
+    assert recovery["repairable_radius"] >= recovery["radius"]
+    assert recovery["improved_count"] <= recovery["point_count"]
+    assert "Infinity" not in response.text
+
 
 def test_plan_endpoint_naive_exposes_failures(client):
     response = client.post("/api/plan", json={"hours": 6, "budget_cny": 1500,

@@ -402,6 +402,27 @@
           "</code> · " + esc(note) + "</div>";
       });
     }
+    if (r.recovery && r.recovery.hard_pass && r.recovery.points.length) {
+      var rc = r.recovery;
+      html += "<h4 style='margin:22px 0 12px;font-size:13px'>可修复余量：延误之后还能不能救回来</h4>";
+      html += '<div class="summary">' +
+        '<div class="stat"><b>' + esc(rc.radius) + ' 分</b><span>不重排</span></div>' +
+        '<div class="stat"><b>' + esc(rc.repairable_radius) + ' 分</b><span>允许重排</span></div>' +
+        '<div class="stat"><b>' + esc(rc.improved_count) + '/' + esc(rc.points.length) +
+        '</b><span>可改善环节</span></div></div>';
+      rc.points.forEach(function (point) {
+        if (!point.gain) {
+          html += '<div class="issue soft"><code>[无修复空间] ' + esc(point.label) +
+            "</code> · 已延误的这一块不能靠缩短自救</div>";
+          return;
+        }
+        var detail = esc(point.frozen) + " 分 → " + esc(point.repairable) + " 分（" +
+          esc(point.action || "重排");
+        if (point.shoot_minutes_lost) detail += "，少拍 " + esc(point.shoot_minutes_lost) + " 分";
+        html += '<div class="issue soft"><code>[可修复] ' + esc(point.label) + "</code> · " +
+          detail + "）</div>";
+      });
+    }
     html += "<h4 style='margin:22px 0 12px;font-size:13px'>校验明细</h4>";
     if (!v.issues.length) {
       html += '<div class="issue soft" style="background:var(--good-soft);border-color:var(--good)">全部约束通过，没有发现问题。</div>';

@@ -142,6 +142,21 @@ def _faults_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _recovery_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Summary plus the worst point: the per-slot list belongs in the CLI."""
+    if not raw:
+        return None
+    return {
+        "hard_pass": raw.get("hard_pass"),
+        "radius": raw.get("radius"),
+        "repairable_radius": raw.get("repairable_radius"),
+        "improved_count": raw.get("improved_count"),
+        "gain_median": raw.get("gain_median"),
+        "point_count": len(raw.get("points") or []),
+        "worst": raw.get("worst"),
+    }
+
+
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
@@ -172,6 +187,7 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
         # not answer at all, and the number is verified by the same validator.
         "fragility": _fragility_summary(data.get("fragility")),
         "faults": _faults_summary(data.get("faults")),
+        "recovery": _recovery_summary(data.get("recovery")),
     }
 
 

@@ -178,6 +178,24 @@ window.SHOTPLAN_DEMO = {
                 "single_point": false
               }
             ]
+          },
+          "recovery": {
+            "hard_pass": true,
+            "radius": 0,
+            "repairable_radius": 15,
+            "improved_count": 4,
+            "gain_median": 37.0,
+            "point_count": 5,
+            "worst": {
+              "slot_index": 4,
+              "label": "16:49-18:26 广仁寺拍摄",
+              "frozen": 15,
+              "repairable": 15,
+              "gain": 0.0,
+              "action": "",
+              "shoot_minutes_lost": 0,
+              "score_delta": 0.0
+            }
           }
         },
         "naive": {
@@ -367,6 +385,15 @@ window.SHOTPLAN_DEMO = {
             "same_match_count": 0,
             "weak_match_count": 0,
             "points": []
+          },
+          "recovery": {
+            "hard_pass": false,
+            "radius": 0.0,
+            "repairable_radius": 0.0,
+            "improved_count": 0,
+            "gain_median": 0.0,
+            "point_count": 0,
+            "worst": null
           }
         }
       }
@@ -512,6 +539,24 @@ window.SHOTPLAN_DEMO = {
                 "single_point": false
               }
             ]
+          },
+          "recovery": {
+            "hard_pass": true,
+            "radius": 0,
+            "repairable_radius": 15,
+            "improved_count": 2,
+            "gain_median": 45.0,
+            "point_count": 3,
+            "worst": {
+              "slot_index": 2,
+              "label": "16:49-18:26 广仁寺拍摄",
+              "frozen": 15,
+              "repairable": 15,
+              "gain": 0.0,
+              "action": "",
+              "shoot_minutes_lost": 0,
+              "score_delta": 0.0
+            }
           }
         },
         "naive": {
@@ -710,6 +755,15 @@ window.SHOTPLAN_DEMO = {
             "same_match_count": 0,
             "weak_match_count": 0,
             "points": []
+          },
+          "recovery": {
+            "hard_pass": false,
+            "radius": 0.0,
+            "repairable_radius": 0.0,
+            "improved_count": 0,
+            "gain_median": 0.0,
+            "point_count": 0,
+            "worst": null
           }
         }
       }
@@ -888,6 +942,24 @@ window.SHOTPLAN_DEMO = {
                 "single_point": false
               }
             ]
+          },
+          "recovery": {
+            "hard_pass": true,
+            "radius": 0,
+            "repairable_radius": 15,
+            "improved_count": 4,
+            "gain_median": 45.0,
+            "point_count": 5,
+            "worst": {
+              "slot_index": 4,
+              "label": "16:28-18:26 广仁寺拍摄",
+              "frozen": 15,
+              "repairable": 15,
+              "gain": 0.0,
+              "action": "",
+              "shoot_minutes_lost": 0,
+              "score_delta": 0.0
+            }
           }
         },
         "naive": {
@@ -1086,6 +1158,15 @@ window.SHOTPLAN_DEMO = {
             "same_match_count": 0,
             "weak_match_count": 0,
             "points": []
+          },
+          "recovery": {
+            "hard_pass": false,
+            "radius": 0.0,
+            "repairable_radius": 0.0,
+            "improved_count": 0,
+            "gain_median": 0.0,
+            "point_count": 0,
+            "worst": null
           }
         }
       }
@@ -1268,6 +1349,24 @@ window.SHOTPLAN_DEMO = {
                 "single_point": false
               }
             ]
+          },
+          "recovery": {
+            "hard_pass": true,
+            "radius": 0,
+            "repairable_radius": 15,
+            "improved_count": 4,
+            "gain_median": 37.0,
+            "point_count": 5,
+            "worst": {
+              "slot_index": 4,
+              "label": "16:49-18:26 广仁寺拍摄",
+              "frozen": 15,
+              "repairable": 15,
+              "gain": 0.0,
+              "action": "",
+              "shoot_minutes_lost": 0,
+              "score_delta": 0.0
+            }
           }
         },
         "naive": {
@@ -1478,6 +1577,15 @@ window.SHOTPLAN_DEMO = {
             "same_match_count": 0,
             "weak_match_count": 0,
             "points": []
+          },
+          "recovery": {
+            "hard_pass": false,
+            "radius": 0.0,
+            "repairable_radius": 0.0,
+            "improved_count": 0,
+            "gain_median": 0.0,
+            "point_count": 0,
+            "worst": null
           }
         }
       }
@@ -1555,7 +1663,8 @@ window.SHOTPLAN_DEMO = {
             }
           },
           "fragility": null,
-          "faults": null
+          "faults": null,
+          "recovery": null
         }
       }
     }

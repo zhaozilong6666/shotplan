@@ -136,6 +136,20 @@
       esc(f.weak_match_count) + "</p>" + rows + "</div>";
   }
 
+  function renderRecovery(item) {
+    var r = item.recovery;
+    if (!r || !r.hard_pass || !r.point_count) return "";
+    var worst = r.worst || {};
+    return '<div class="section-title"><h3>可修复余量</h3><span>不重排 ' +
+      esc(r.radius) + " → 重排 " + esc(r.repairable_radius) + " 分</span></div>" +
+      '<div class="issues"><p>「延误几分钟就崩」是悲观的数：允许重排时 ' +
+      esc(r.improved_count) + "/" + esc(r.point_count) + " 处衔接能改善，提升中位 " +
+      esc(r.gain_median) + ' 分钟。</p>' +
+      '<p>最弱环节 <b>' + esc(worst.label || "—") + "</b>：不重排 " + esc(worst.frozen) +
+      " 分，重排后 " + esc(worst.repairable) + " 分。收尾块没有修复空间——能缩短的只有它自己。</p>" +
+      '<p class="hint">代价记的是拍摄时长：多扛一分钟，就少拍一分钟。</p></div>';
+  }
+
   function renderFragility(item) {
     var f = item.fragility;
     if (!f || !f.hard_pass) return "";
@@ -250,6 +264,7 @@
     var html = item.status === "infeasible" ? renderInfeasible(item) : renderTimeline(item) + renderIssues(item);
     html += renderFragility(item);
     html += renderFaults(item);
+    html += renderRecovery(item);
     html += renderPlanMeta(item);
     el("view").innerHTML = html || (slots.length ? "" : '<p class="hint">这份结果没有时间块。</p>');
   }

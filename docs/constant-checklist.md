@@ -18,7 +18,7 @@
 | 常量 | 值 | 依据 | 按名绑定 | 规则 | 探针 | 变异 | 函数测试 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `BUDGET_TOLERANCE_CNY` | 0 | 设计选择 | 3 src | `—` | budget | validator/budget-tolerance | — |
-| `MAX_OVERRUN_MINUTES` | 15 | 设计选择 | 2 src | `hard:TIME_OVERRUN` | time | validator/no-time-limit | — |
+| `MAX_OVERRUN_MINUTES` | 15 | 设计选择 | 2 src / 1 evals | `hard:TIME_OVERRUN` | time | validator/no-time-limit | — |
 | `MIN_ALTERNATIVES` | 1 | 设计选择 | 1 src | `soft:NO_ALTERNATIVE` | alternatives | — | — |
 | `MIN_FEASIBLE_HOURS` | 1.5 | 设计选择 | 1 src | `gate:feasibility` | hours-floor | feasibility/no-min-hours | — |
 | `MIN_SHOOT_BLOCK_FLOOR` | 30 | 实测 | 0 | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
@@ -46,7 +46,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（2 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L115）；`src/shotplan/robustness.py`（L219, L412）
+- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/validator.py`（L115）；`src/shotplan/robustness.py`（L219, L412）；`evals/robustness_lab.py`（L56）
 - 同文件内使用：L154, L258
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）

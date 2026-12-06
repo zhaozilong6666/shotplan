@@ -16,6 +16,7 @@ from .domain.errors import ShotplanError
 from .domain.models import PlanRequest
 from .faults import fault_tolerance, format_faults
 from .pipeline import run_plan
+from .recovery import format_recovery, recovery_headroom
 from .robustness import format_frontier, format_report, fragility, frontier
 from .storage import RunStore
 from .tracing import trace_to_markdown
@@ -162,6 +163,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
 
     report = fragility(result.plan, result.request)
     faults = fault_tolerance(result.plan, result.request)
+    recovery = recovery_headroom(result.plan, result.request)
     if args.frontier:
         options = frontier(result.plan, result.request)
         if args.json:
@@ -179,6 +181,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
                     "validation": result.validation.to_dict(),
                     "fragility": report.to_dict(),
                     "faults": faults.to_dict(),
+                    "recovery": recovery.to_dict(),
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -188,6 +191,7 @@ def cmd_fragility(args: argparse.Namespace) -> int:
         _print_timeline(result.plan)
         print(format_report(report))
         print(format_faults(faults))
+        print(format_recovery(recovery))
         print()
     # Exit 4 means "the radius could not be reproduced by the validator". A
     # number that cannot produce a failing witness must not pass silently.
