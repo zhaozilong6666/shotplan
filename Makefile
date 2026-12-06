@@ -1,4 +1,4 @@
-.PHONY: help install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help robustlab install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= python
 B ?= evals/out/latest.json
@@ -46,6 +46,7 @@ help:
 	@echo "  sample    重新生成 README 里的示例输出"
 	@echo "  thresholds 重新生成阈值来源表（哪个数是量出来的）"
 	@echo "  analysis  重新生成四份分析（转场模型、按城市、敏感性、余量）"
+	@echo "  robustlab 69 例上把半径抬到 5 分钟，量代价（scripts 见 evals/robustness_lab.py）"
 	@echo "  showcase  重新生成展示页数据块"
 	@echo "  plan      用离线 mock 生成一份示例方案"
 	@echo "  serve     启动 Web / API (需要 install)"
@@ -98,6 +99,9 @@ workerlab:
 persistlab:
 	$(PYTHON) -m evals.persist_lab --write
 	$(PYTHON) -m evals.persist_lab --check
+
+robustlab:
+	$(PYTHON) -m evals.robustness_lab --write
 
 # Rebuild the static interactive demo from the offline pipeline.
 demo:
