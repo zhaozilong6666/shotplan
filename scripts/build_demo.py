@@ -118,6 +118,30 @@ def _fragility_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     return {key: raw.get(key) for key in keep}
 
 
+def _faults_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Same reasoning as the radius: the demo needs the verdict, not the evidence."""
+    if not raw:
+        return None
+    return {
+        "hard_pass": raw.get("hard_pass"),
+        "single_point_count": raw.get("single_point_count"),
+        "same_match_count": raw.get("same_match_count"),
+        "weak_match_count": raw.get("weak_match_count"),
+        "points": [
+            {
+                "location_id": point.get("location_id"),
+                "substitute": point.get("substitute"),
+                "match": point.get("match"),
+                "extra_cost_cny": point.get("extra_cost_cny"),
+                "shift_minutes": point.get("shift_minutes"),
+                "reason": point.get("reason"),
+                "single_point": point.get("single_point"),
+            }
+            for point in (raw.get("points") or [])
+        ],
+    }
+
+
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
@@ -147,6 +171,7 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
         # can it slip before it breaks" is the question the static page could
         # not answer at all, and the number is verified by the same validator.
         "fragility": _fragility_summary(data.get("fragility")),
+        "faults": _faults_summary(data.get("faults")),
     }
 
 

@@ -379,6 +379,29 @@
           "证书未复核，这个数只能当参考。") + "</p></div>";
       }
     }
+    if (r.faults && r.faults.hard_pass && r.faults.points.length) {
+      var fs = r.faults;
+      html += "<h4 style='margin:22px 0 12px;font-size:13px'>单点故障：关掉一个地点还有没有救</h4>";
+      html += '<div class="summary">' +
+        '<div class="stat ' + (fs.single_point_count ? "fail" : "ok") + '"><b>' +
+        esc(fs.single_point_count) + '</b><span>无替代地点</span></div>' +
+        '<div class="stat"><b>' + esc(fs.same_match_count) + '</b><span>同用途替代</span></div>' +
+        '<div class="stat"><b>' + esc(fs.weak_match_count) + '</b><span>仅属性相近</span></div></div>';
+      fs.points.forEach(function (point) {
+        if (point.single_point) {
+          html += '<div class="issue hard"><code>[无替代] ' + esc(point.location_id) +
+            "</code> · " + esc(point.reason) + "</div>";
+          return;
+        }
+        var mark = point.match === "same" ? "✓" : "⚠";
+        var note = "→ " + point.substitute;
+        if (point.shift_minutes) note += "，顺延 " + point.shift_minutes + " 分";
+        if (point.extra_cost_cny) note += "，" + (point.extra_cost_cny > 0 ? "多花 " : "省下 ") +
+          Math.abs(point.extra_cost_cny) + " 元";
+        html += '<div class="issue soft"><code>[' + mark + "] " + esc(point.location_id) +
+          "</code> · " + esc(note) + "</div>";
+      });
+    }
     html += "<h4 style='margin:22px 0 12px;font-size:13px'>校验明细</h4>";
     if (!v.issues.length) {
       html += '<div class="issue soft" style="background:var(--good-soft);border-color:var(--good)">全部约束通过，没有发现问题。</div>';

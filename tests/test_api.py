@@ -81,6 +81,14 @@ def test_plan_endpoint_reports_certified_fragility(client):
     # parser accepts -- an unbounded channel must serialise as null.
     assert "Infinity" not in response.text
 
+    faults = body["faults"]
+    assert faults["hard_pass"] is True
+    counted = faults["single_point_count"] + faults["same_match_count"] + faults["weak_match_count"]
+    assert counted == len(faults["points"])
+    for point in faults["points"]:
+        if not point["single_point"]:
+            assert point["substitute"] and point["substitute"] != point["location_id"]
+
 
 def test_plan_endpoint_naive_exposes_failures(client):
     response = client.post("/api/plan", json={"hours": 6, "budget_cny": 1500,

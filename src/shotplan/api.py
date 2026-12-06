@@ -47,6 +47,7 @@ from .domain.errors import (
 )
 from .domain.feasibility import check_feasibility
 from .domain.models import PlanRequest
+from .faults import fault_tolerance
 from .followup_policy import apply_policy
 from .ir.constraints import ConstraintGraph
 from .ir.travel_conflicts import find_travel_conflicts
@@ -660,8 +661,12 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
         # extra validations, and putting it in the stored payload would make the
         # pipeline benchmark measure this module instead of the pipeline.
         fragility_payload = None
+        faults_payload = None
         if result.status == "ok" and result.plan.slots:
             fragility_payload = plan_fragility(result.plan, result.request).to_dict()
+            # 0.3ms: cheap enough to answer "and what if the venue is closed?"
+            # in the same response as "how much delay does it absorb?".
+            faults_payload = fault_tolerance(result.plan, result.request).to_dict()
         queue_ms = (thread_started - endpoint_started) * 1000
         pipeline_ms = result.trace.wall_duration_ms or result.trace.total_duration_ms
         persist_ms = timed_sink.last_ms if timed_sink is not None else 0.0
@@ -669,6 +674,8 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
         body = result.to_dict()
         if fragility_payload is not None:
             body["fragility"] = fragility_payload
+        if faults_payload is not None:
+            body["faults"] = faults_payload
         response = JSONResponse(
             body,
             headers={

@@ -116,6 +116,26 @@
       '<div class="sub">' + esc(sub) + "</div></div>";
   }
 
+  function renderFaults(item) {
+    var f = item.faults;
+    if (!f || !f.hard_pass || !f.points.length) return "";
+    var rows = f.points.map(function (point) {
+      if (point.single_point) {
+        return "<p><b>" + esc(point.location_id) + "</b> 无替代：" + esc(point.reason) + "</p>";
+      }
+      var note = "→ " + esc(point.substitute);
+      if (point.shift_minutes) note += "，顺延 " + esc(point.shift_minutes) + " 分";
+      if (point.extra_cost_cny) note += "，" + (point.extra_cost_cny > 0 ? "多花 " : "省下 ") +
+        Math.abs(point.extra_cost_cny) + " 元";
+      return "<p>" + (point.match === "same" ? "✓ " : "⚠ ") + "<b>" + esc(point.location_id) +
+        "</b> " + note + "</p>";
+    }).join("");
+    return '<div class="section-title"><h3>单点故障</h3><span>无替代 ' +
+      esc(f.single_point_count) + " 处</span></div><div class=\"issues\"><p>关掉一个地点，" +
+      "这份方案还有没有救：同用途替代 " + esc(f.same_match_count) + " ｜ 仅属性相近 " +
+      esc(f.weak_match_count) + "</p>" + rows + "</div>";
+  }
+
   function renderFragility(item) {
     var f = item.fragility;
     if (!f || !f.hard_pass) return "";
@@ -229,6 +249,7 @@
     var slots = renderSummary(item);
     var html = item.status === "infeasible" ? renderInfeasible(item) : renderTimeline(item) + renderIssues(item);
     html += renderFragility(item);
+    html += renderFaults(item);
     html += renderPlanMeta(item);
     el("view").innerHTML = html || (slots.length ? "" : '<p class="hint">这份结果没有时间块。</p>');
   }

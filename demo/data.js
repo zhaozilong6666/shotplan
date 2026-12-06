@@ -143,6 +143,41 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": true
             }
+          },
+          "faults": {
+            "hard_pass": true,
+            "single_point_count": 1,
+            "same_match_count": 2,
+            "weak_match_count": 0,
+            "points": [
+              {
+                "location_id": "indoor_studio",
+                "substitute": null,
+                "match": "",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "该城市没有用途相同的室内棚（标签无重合，闭馆即无解）",
+                "single_point": true
+              },
+              {
+                "location_id": "qinglong_temple",
+                "substitute": "guangren_temple",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              },
+              {
+                "location_id": "guangren_temple",
+                "substitute": "big_wild_goose_pagoda",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              }
+            ]
           }
         },
         "naive": {
@@ -325,6 +360,13 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": false
             }
+          },
+          "faults": {
+            "hard_pass": false,
+            "single_point_count": 0,
+            "same_match_count": 0,
+            "weak_match_count": 0,
+            "points": []
           }
         }
       }
@@ -444,6 +486,32 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": true
             }
+          },
+          "faults": {
+            "hard_pass": true,
+            "single_point_count": 1,
+            "same_match_count": 1,
+            "weak_match_count": 0,
+            "points": [
+              {
+                "location_id": "indoor_studio",
+                "substitute": null,
+                "match": "",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "该城市没有用途相同的室内棚（标签无重合，闭馆即无解）",
+                "single_point": true
+              },
+              {
+                "location_id": "guangren_temple",
+                "substitute": "big_wild_goose_pagoda",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              }
+            ]
           }
         },
         "naive": {
@@ -635,6 +703,13 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": false
             }
+          },
+          "faults": {
+            "hard_pass": false,
+            "single_point_count": 0,
+            "same_match_count": 0,
+            "weak_match_count": 0,
+            "points": []
           }
         }
       }
@@ -778,6 +853,41 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": true
             }
+          },
+          "faults": {
+            "hard_pass": true,
+            "single_point_count": 1,
+            "same_match_count": 2,
+            "weak_match_count": 0,
+            "points": [
+              {
+                "location_id": "indoor_studio",
+                "substitute": null,
+                "match": "",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "该城市没有用途相同的室内棚（标签无重合，闭馆即无解）",
+                "single_point": true
+              },
+              {
+                "location_id": "qinglong_temple",
+                "substitute": "guangren_temple",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              },
+              {
+                "location_id": "guangren_temple",
+                "substitute": "big_wild_goose_pagoda",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              }
+            ]
           }
         },
         "naive": {
@@ -969,6 +1079,13 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": false
             }
+          },
+          "faults": {
+            "hard_pass": false,
+            "single_point_count": 0,
+            "same_match_count": 0,
+            "weak_match_count": 0,
+            "points": []
           }
         }
       }
@@ -1116,6 +1233,41 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": true
             }
+          },
+          "faults": {
+            "hard_pass": true,
+            "single_point_count": 1,
+            "same_match_count": 2,
+            "weak_match_count": 0,
+            "points": [
+              {
+                "location_id": "indoor_studio",
+                "substitute": null,
+                "match": "",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "该城市没有用途相同的室内棚（标签无重合，闭馆即无解）",
+                "single_point": true
+              },
+              {
+                "location_id": "qinglong_temple",
+                "substitute": "guangren_temple",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              },
+              {
+                "location_id": "guangren_temple",
+                "substitute": "qinglong_temple",
+                "match": "same",
+                "extra_cost_cny": 0,
+                "shift_minutes": 0,
+                "reason": "可替代",
+                "single_point": false
+              }
+            ]
           }
         },
         "naive": {
@@ -1319,6 +1471,13 @@ window.SHOTPLAN_DEMO = {
               "location_id": "indoor_studio",
               "verified": false
             }
+          },
+          "faults": {
+            "hard_pass": false,
+            "single_point_count": 0,
+            "same_match_count": 0,
+            "weak_match_count": 0,
+            "points": []
           }
         }
       }
@@ -1395,7 +1554,8 @@ window.SHOTPLAN_DEMO = {
               ]
             }
           },
-          "fragility": null
+          "fragility": null,
+          "faults": null
         }
       }
     }

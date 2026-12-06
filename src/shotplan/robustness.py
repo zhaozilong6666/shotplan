@@ -543,7 +543,7 @@ def _clock(total: int) -> str | None:
     return fmt_minutes(total)
 
 
-def _shift_from(plan: Plan, index: int, delta: int) -> Plan | None:
+def shift_from(plan: Plan, index: int, delta: int) -> Plan | None:
     """Start every block after ``index`` ``delta`` minutes later."""
     slots = list(plan.slots)
     for j in range(index + 1, len(slots)):
@@ -616,7 +616,7 @@ def robustify(
             shortened = _shorten(work, weak.slot_index, need, floor)
             if shortened is not None:
                 candidates.append(shortened)
-        shifted = _shift_from(work, weak.slot_index, need)
+        shifted = shift_from(work, weak.slot_index, need)
         if shifted is not None:
             candidates.append(shifted)
         # Third option: pay for the shift out of the last block's length. The
