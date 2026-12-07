@@ -29,7 +29,7 @@ from shotplan.agents import build_provider
 from shotplan.booking import booking_headroom
 from shotplan.config import get_settings
 from shotplan.domain.models import Plan, PlanRequest
-from shotplan.execution import POLICIES, execute
+from shotplan.execution import EXEC_WORLDS, POLICIES, WORLD_LABELS, execute
 from shotplan.faults import fault_tolerance
 from shotplan.pipeline import run_plan
 from shotplan.quote import recommend
@@ -41,6 +41,7 @@ DEFAULT_REPORT = ROOT / "docs" / "real-robustness.md"
 CACHE = ROOT / "evals" / "out" / "real_plans.json"
 
 POLICY_TRIALS = 40
+EXEC_WORLDS_IN_ORDER = list(EXEC_WORLDS)
 QUOTE_TRIALS = 80
 
 
@@ -63,6 +64,8 @@ class Row:
     # 执行策略与报价的逐例结果
     policies: dict[str, float] = field(default_factory=dict)
     quote: dict[str, float] = field(default_factory=dict)
+    # 四个世界下四条路的交付率：用来检验「建议是条件的」是不是在真实方案上也成立
+    quote_worlds: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 def _median(values: list[float]) -> float:
@@ -97,6 +100,9 @@ def _analyse(row: Row, plan: Plan, request: PlanRequest) -> Row:
 
     options = recommend(plan, request, trials=QUOTE_TRIALS)
     row.quote = {option.name: option.p_delivered for option in options}
+    for world in EXEC_WORLDS:
+        swept = recommend(plan, request, trials=QUOTE_TRIALS, world=world)
+        row.quote_worlds[world] = {option.name: option.p_delivered for option in swept}
     return row
 
 
@@ -221,6 +227,57 @@ def build_report(rows: list[Row], offline_radius: float = 0.0) -> str:
         "两条关键结论在真实模型上依然成立：改应对方式是最便宜的杠杆（不动方案、不花钱），",
         "砍拍摄换容错则被它支配——花的正是修复要用的余量。",
         ]
+    if ok and ok[0].quote_worlds:
+        lines += [
+            "",
+            "## 换世界，推荐会不会翻（真实方案）",
+            "",
+            "同一批真实方案，放进四个世界各算一遍四条路的交付率（均值）。",
+            "如果每次都推荐同一条路，那「建议是条件的」就是句空话。",
+            "",
+            "| 世界 | 不动 | 只改应对 | 砍拍摄 | 多订留白 | 赢家 |",
+            "| --- | ---: | ---: | ---: | ---: | --- |",
+        ]
+        gaps: dict[str, float] = {}
+        winners: dict[str, str] = {}
+        for world in EXEC_WORLDS:
+            means: dict[str, float] = {}
+            for name in ok[0].quote_worlds[world]:
+                values = [r.quote_worlds.get(world, {}).get(name, 0.0) for r in ok]
+                means[name] = sum(values) / len(values)
+            ranked = sorted(means.items(), key=lambda kv: kv[1], reverse=True)
+            best, best_p = ranked[0]
+            runner, runner_p = ranked[1]
+            gaps[world] = best_p - runner_p
+            winners[world] = best
+            lines.append(
+                f"| {WORLD_LABELS[world]} | "
+                + " | ".join(f"{means[name]:.1%}" for name in means)
+                + f" | **{best}**（领先 {best_p - runner_p:+.1%}） |"
+            )
+        smallest = min(gaps, key=lambda w: gaps[w])
+        same = len(set(winners.values())) == 1
+        if same:
+            lines += [
+                "",
+                "四个世界的概率冠军是同一条路，变的是**领先幅度**："
+                f"最小的是{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
+                "所以这张表该这么读：冠军稳定，但**值不值得买是条件的**——",
+                "领先 1 个点时多订 30 分钟就是白花钱。概率排序和价格排序不是一回事。",
+            ]
+        else:
+            flips = "、".join(
+                f"{WORLD_LABELS[w]}→{winners[w]}" for w in EXEC_WORLDS if winners[w] != winners[EXEC_WORLDS_IN_ORDER[0]]
+            )
+            lines += [
+                "",
+                "**冠军会翻。** 默认世界里是"
+                f"「{winners[EXEC_WORLDS_IN_ORDER[0]]}」，但 {flips}。",
+                f"最小领先幅度在{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
+                "",
+                "这正好把「建议是条件的」变成了可核对的断言：同一个客户、同一份方案，",
+                "换一组世界假设，最优解就换了。所以 `quote --world` 不是一个装饰参数。",
+            ]
     lines += [
         "",
         "## 逐用例",
