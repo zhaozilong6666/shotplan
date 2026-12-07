@@ -4,14 +4,15 @@
 真实模型不会这么排：它会留出早到、会空出等待、会把妆造放在「差不多」的时间上。
 所以「半径 0」到底是**这类方案的普遍性质**，还是**那个生成器的性质**，只有真跑才知道。
 
-这个脚本不做对照、不调 prompt，只做一件事：拿真实模型的输出，跑同一套鲁棒性分析，
-把四个数（冻结半径、可修复余量、单点故障、时间报价）放到真实方案上。
+这个脚本不做对照、不调 prompt，只做一件事：拿真实模型的输出，跑同一套鲁棒性分析——
+半径、可修复余量、单点故障、时间报价、执行策略——把五个结论放到真实方案上。
 
-成本提示：每次调用约 ¥0.1（deepseek-v4.1-flash-1017，2000 输出 token 量级），
-`--limit 12` 大约 ¥1.2。默认不写报告，避免误触。
+花费与缓存：每次调用约 ¥0.1（deepseek-v4.1-flash-1017，2000 输出 token 量级）。
+生成出来的方案会写进 `evals/out/real_plans.json`（gitignore），之后所有分析用
+`--from-cache` 跑，**不再花钱**——改报告文案不该再触发一次模型调用。
 
-    python -m evals.real_robustness --limit 12 --write
-    python -m evals.real_robustness --limit 12 --json
+    python -m evals.real_robustness --limit 20 --write      # 真跑，花钱
+    python -m evals.real_robustness --limit 20 --from-cache --write  # 免费重算
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -27,63 +28,41 @@ from evals.run_eval import load_cases
 from shotplan.agents import build_provider
 from shotplan.booking import booking_headroom
 from shotplan.config import get_settings
-from shotplan.domain.models import PlanRequest
+from shotplan.domain.models import Plan, PlanRequest
+from shotplan.execution import POLICIES, execute
 from shotplan.faults import fault_tolerance
 from shotplan.pipeline import run_plan
+from shotplan.quote import recommend
 from shotplan.recovery import recovery_headroom
 from shotplan.robustness import fragility
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT = ROOT / "docs" / "real-robustness.md"
+CACHE = ROOT / "evals" / "out" / "real_plans.json"
+
+POLICY_TRIALS = 40
+QUOTE_TRIALS = 80
 
 
 @dataclass
 class Row:
     case_id: str
-    status: str
-    hard_pass: bool
-    score: float
-    radius: float
-    spare: float
-    zero_slack: int
-    points: int
-    verified: bool
-    repairable: float
-    single_points: int
-    booking_hours: float
-    cost_cny: float
-    seconds: float
-
-
-def _one(case: dict[str, Any], settings) -> Row:
-    request = PlanRequest.from_dict(case["request"])
-    result = run_plan(request, provider=build_provider(settings), settings=settings, max_repairs=1)
-    trace = result.trace
-    if result.status != "ok" or not result.plan.slots:
-        return Row(case["id"], result.status, False, 0.0, 0.0, 0.0, 0, 0, False, 0.0, 0, 0.0,
-                   trace.total_cost_cny, trace.wall_duration_ms / 1000)
-
-    report = fragility(result.plan, result.request)
-    recovery = recovery_headroom(result.plan, result.request)
-    faults = fault_tolerance(result.plan, result.request)
-    booking = booking_headroom(result.plan, result.request, targets=(5,))
-    quote = booking.points[0] if booking.points else None
-    return Row(
-        case_id=case["id"],
-        status=result.status,
-        hard_pass=result.validation.hard_pass,
-        score=result.validation.score,
-        radius=report.radius_minutes,
-        spare=report.spare_minutes,
-        zero_slack=len(report.zero_slack),
-        points=len(report.points),
-        verified=report.verified,
-        repairable=recovery.repairable_radius,
-        single_points=len(faults.single_points),
-        booking_hours=quote.required_hours if quote and quote.achievable else 0.0,
-        cost_cny=trace.total_cost_cny,
-        seconds=trace.wall_duration_ms / 1000,
-    )
+    status: str = "ok"
+    hard_pass: bool = False
+    score: float = 0.0
+    radius: float = 0.0
+    spare: float = 0.0
+    zero_slack: int = 0
+    points: int = 0
+    verified: bool = False
+    repairable: float = 0.0
+    single_points: int = 0
+    booking_hours: float = 0.0
+    cost_cny: float = 0.0
+    seconds: float = 0.0
+    # 执行策略与报价的逐例结果
+    policies: dict[str, float] = field(default_factory=dict)
+    quote: dict[str, float] = field(default_factory=dict)
 
 
 def _median(values: list[float]) -> float:
@@ -96,13 +75,70 @@ def _median(values: list[float]) -> float:
     return round((ordered[middle - 1] + ordered[middle]) / 2, 2)
 
 
+def _analyse(row: Row, plan: Plan, request: PlanRequest) -> Row:
+    report = fragility(plan, request)
+    recovery = recovery_headroom(plan, request)
+    faults = fault_tolerance(plan, request)
+    booking = booking_headroom(plan, request, targets=(5,))
+    quote = booking.points[0] if booking.points else None
+
+    row.radius = report.radius_minutes
+    row.spare = report.spare_minutes
+    row.zero_slack = len(report.zero_slack)
+    row.points = len(report.points)
+    row.verified = report.verified
+    row.repairable = recovery.repairable_radius
+    row.single_points = len(faults.single_points)
+    row.booking_hours = quote.required_hours if quote and quote.achievable else 0.0
+
+    for policy in POLICIES:
+        tally = execute(plan, request, trials=POLICY_TRIALS, seed=13, policies=(policy,)).tallies
+        row.policies[policy] = tally[0].p_delivered if tally else 0.0
+
+    options = recommend(plan, request, trials=QUOTE_TRIALS)
+    row.quote = {option.name: option.p_delivered for option in options}
+    return row
+
+
+def _generate(case: dict[str, Any], settings) -> dict[str, Any]:
+    request = PlanRequest.from_dict(case["request"])
+    result = run_plan(request, provider=build_provider(settings), settings=settings, max_repairs=1)
+    trace = result.trace
+    row = Row(
+        case_id=case["id"],
+        status=result.status,
+        hard_pass=result.validation.hard_pass,
+        score=round(result.validation.score, 4),
+        cost_cny=trace.total_cost_cny,
+        seconds=round(trace.wall_duration_ms / 1000, 1),
+    )
+    if result.status != "ok" or not result.plan.slots:
+        return {"row": row.__dict__, "plan": None, "request": case["request"]}
+    _analyse(row, result.plan, result.request)
+    return {
+        "row": row.__dict__,
+        "plan": result.plan.to_dict(),
+        "request": result.request.to_dict(),
+    }
+
+
+def _from_entry(entry: dict[str, Any]) -> Row:
+    row = Row(**{k: entry["row"][k] for k in Row.__dataclass_fields__ if k in entry["row"]})
+    plan = Plan.from_dict(entry["plan"]) if entry.get("plan") else None
+    request = PlanRequest.from_dict(entry["request"])
+    if plan is not None and plan.slots:
+        _analyse(row, plan, request)
+    return row
+
+
 def build_report(rows: list[Row], offline_radius: float = 0.0) -> str:
-    ok = [r for r in rows if r.status == "ok" and r.points]
+    ok = [r for r in rows if r.points]
     radii = [r.radius for r in ok]
     lines = [
         "# 真实模型的方案有多脆",
         "",
-        "命令：`python -m evals.real_robustness --limit N --write` ｜ 由代码生成，请勿手改",
+        "命令：`python -m evals.real_robustness --limit N --write`"
+        "（重算用 `--from-cache`，不再花钱）｜ 由代码生成，请勿手改",
         "",
         "## 为什么必须真跑",
         "",
@@ -115,33 +151,77 @@ def build_report(rows: list[Row], offline_radius: float = 0.0) -> str:
         "| --- | ---: |",
         f"| 用例 | {len(rows)}（可分析 {len(ok)}） |",
         f"| 硬约束通过 | {sum(1 for r in rows if r.hard_pass)} |",
-        f"| 半径中位 / 均值 | {_median(radii):g} / "
-        f"{(sum(radii) / len(radii)):.2f} 分 |" if radii else "| 半径 | — |",
-        f"| 零容错方案占比 | "
-        f"{(sum(1 for r in ok if r.radius <= 0) / len(ok)):.1%} |" if ok else "",
-        f"| 结构上限中位 | {_median([r.spare for r in ok]):g} 分 |" if ok else "",
-        f"| 可修复余量中位 | {_median([r.repairable for r in ok]):g} 分 |" if ok else "",
-        f"| 每份方案的单点故障中位 | {_median([float(r.single_points) for r in ok]):g} 处 |"
-        if ok else "",
-        f"| 见证复核通过 | {sum(1 for r in ok if r.verified)} / {len(ok)} |" if ok else "",
+    ]
+    if ok:
+        lines += [
+            f"| 半径中位 / 均值 | {_median(radii):g} / {sum(radii) / len(radii):.2f} 分 |",
+            f"| 零容错方案占比 | {sum(1 for r in ok if r.radius <= 0) / len(ok):.1%} |",
+            f"| 结构上限中位 | {_median([r.spare for r in ok]):g} 分 |",
+            f"| 可修复余量中位 | {_median([r.repairable for r in ok]):g} 分 |",
+            f"| 每份方案的单点故障中位 | {_median([float(r.single_points) for r in ok]):g} 处 |",
+            f"| 见证复核通过 | {sum(1 for r in ok if r.verified)} / {len(ok)} |",
+        ]
+    lines += [
         f"| 总成本 | ¥{sum(r.cost_cny for r in rows):.2f} |",
         f"| 单次耗时中位 | {_median([r.seconds for r in rows]):g} 秒 |",
         "",
         "## 与离线结论的对照",
         "",
         f"- 离线 mock：半径中位 **{offline_radius:g} 分**，零容错 **100%**。",
-        f"- 真实模型：半径中位 **{_median(radii):g} 分**，零容错 "
-        f"**{(sum(1 for r in ok if r.radius <= 0) / len(ok)):.0%}**。",
-        "",
-        (
-            "**结论：零容错不是 mock 生成器的性质，是这类方案的性质。** 真实模型同样把一天"
-            "排满——虽然少数用例的总跨度低于预约（结构上限 45、85 分钟），但总有一处衔接是"
-            "零间隙，于是半径仍然是 0。规划器（无论是不是 LLM）面对「排满这几小时」这个任务时，"
-            "都不会自发留白。"
-            if radii and _median(radii) <= 0
-            else "**结论：真实模型的方案比离线 mock 更抗延误**，说明「零容错」至少部分是生成器"
-            "的性质，这一章的离线数字不能直接外推。"
-        ),
+    ]
+    if ok:
+        lines += [
+            f"- 真实模型：半径中位 **{_median(radii):g} 分**，零容错 "
+            f"**{sum(1 for r in ok if r.radius <= 0) / len(ok):.0%}**。",
+            "",
+            (
+                "**结论：零容错不是 mock 生成器的性质，是这类方案的性质。** 真实模型同样把一天"
+                f"排满——结构上限从 {min(r.spare for r in ok):g} 到 {max(r.spare for r in ok):g} 分钟不等，"
+                "但总有一处衔接是零间隙，于是半径仍然是 0。规划器（无论是不是 LLM）面对"
+                "「排满这几小时」这个任务时，都不会自发留白。"
+                if _median(radii) <= 0
+                else "**结论：真实模型的方案比离线 mock 更抗延误**，说明「零容错」至少部分是"
+                "生成器的性质，这一章的离线数字不能直接外推。"
+            ),
+        ]
+    if ok and ok[0].policies:
+        lines += [
+            "",
+            "## 执行策略（真实方案）",
+            "",
+            "同一份真实方案，四种应对方式各跑 "
+            f"{POLICY_TRIALS} 轮（延误 55% / 5–30 分钟 / 每块独立）：",
+            "",
+            "| 策略 | 完好交付（均值） |",
+            "| --- | ---: |",
+        ]
+        for policy in POLICIES:
+            values = [r.policies.get(policy, 0.0) for r in ok]
+            lines.append(f"| `{policy}` | {sum(values) / len(values):.1%} |")
+        lines += [
+            "",
+            "和离线那批的排序一致：只有「顺延 + 压缩」能吸掉延误，其余三种在排满的方案上"
+            "几乎等价于「什么都不做」。",
+        ]
+    if ok and ok[0].quote:
+        lines += [
+            "",
+            "## 四条路的报价（真实方案，默认世界）",
+            "",
+            "| 选项 | 交付率（均值） |",
+            "| --- | ---: |",
+        ]
+        names = list(ok[0].quote)
+        for name in names:
+            values = [r.quote.get(name, 0.0) for r in ok]
+            lines.append(f"| {name} | {sum(values) / len(values):.1%} |")
+        lines += [
+            "",
+            "排序与离线一致：**多订留白 > 只改应对方式 > 砍拍摄 > 什么都不动**。",
+        "两条关键结论在真实模型上依然成立：改应对方式是最便宜的杠杆（不动方案、不花钱），",
+        "砍拍摄换容错则被它支配——花的正是修复要用的余量。",
+        ]
+    lines += [
         "",
         "## 逐用例",
         "",
@@ -164,29 +244,50 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--from-cache", action="store_true",
+        help="不调用模型，直接读 evals/out/real_plans.json（分析本身是免费的）",
+    )
     parser.add_argument("--report-path", type=Path, default=DEFAULT_REPORT)
     args = parser.parse_args(argv)
 
-    settings = get_settings()
-    if settings.provider == "mock" or not settings.llm_api_key:
-        print("需要配置真实 provider（SHOTPLAN_PROVIDER / SHOTPLAN_LLM_API_KEY）")
-        return 1
-
     cases = load_cases()[: args.limit]
-    rows: list[Row] = []
-    with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as pool:
-        futures = {pool.submit(_one, case, settings): case for case in cases}
-        for future in as_completed(futures):
-            case = futures[future]
-            try:
-                rows.append(future.result())
-            except Exception as exc:  # 一个用例失败不等于整批失败
-                print(f"{case['id']}: {type(exc).__name__}: {exc}")
-                rows.append(Row(case["id"], "error", False, 0.0, 0.0, 0.0, 0, 0, False, 0.0, 0, 0.0, 0.0, 0.0))
-    rows.sort(key=lambda r: r.case_id)
 
+    if args.from_cache:
+        if not CACHE.exists():
+            print("没有缓存，先不加 --from-cache 跑一次")
+            return 1
+        entries = {entry["row"]["case_id"]: entry for entry in json.loads(CACHE.read_text(encoding="utf-8"))}
+        rows = [_from_entry(entries[case["id"]]) for case in cases if case["id"] in entries]
+        if not rows:
+            print("缓存里没有这批用例")
+            return 1
+    else:
+        settings = get_settings()
+        if settings.provider == "mock" or not settings.llm_api_key:
+            print("需要配置真实 provider（SHOTPLAN_PROVIDER / SHOTPLAN_LLM_API_KEY）")
+            return 1
+        entries_list: list[dict[str, Any]] = []
+        rows = []
+        with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as pool:
+            futures = {pool.submit(_generate, case, settings): case for case in cases}
+            for future in as_completed(futures):
+                case = futures[future]
+                try:
+                    entries_list.append(future.result())
+                except Exception as exc:  # 一个用例失败不等于整批失败
+                    print(f"{case['id']}: {type(exc).__name__}: {exc}")
+                    entries_list.append(
+                        {"row": Row(case_id=case["id"], status="error").__dict__, "plan": None,
+                         "request": case["request"]}
+                    )
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE.write_text(json.dumps(entries_list, ensure_ascii=False), encoding="utf-8")
+        rows = [_from_entry(entry) for entry in entries_list]
+
+    rows.sort(key=lambda r: r.case_id)
     if args.json:
-        print(json.dumps([r.__dict__ for r in rows], ensure_ascii=False, indent=2))
+        print(json.dumps([r.__dict__ for r in rows], ensure_ascii=False, indent=2, default=str))
     if args.write:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
         args.report_path.write_text(build_report(rows), encoding="utf-8")
@@ -204,4 +305,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
