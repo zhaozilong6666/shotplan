@@ -86,12 +86,26 @@ def _bounds(plan: Plan) -> list[tuple[int, int]]:
     return out
 
 
-def pad_gaps(plan: Plan, delta: int) -> Plan:
+LAST_MINUTE = 23 * 60 + 59
+
+
+def pad_gaps(plan: Plan, delta: int) -> Plan | None:
     """把每个衔接处的空隙补到至少 ``delta``，后面的块整体顺延。
 
     纯函数：只在时间上留白，不动地点、费用与引用。硬约束若因此被破，
     那是「这个 δ 买不到」，不是「顺手改坏」。
+
+    返回 ``None`` 的情况有两种，都必须由调用方处理而不是静默降级：
+
+    - 时间读不出来（方案本身已经畸形）；
+    - 补完之后越过了午夜——这个承诺在这一天里做不到。
     """
+    for slot in plan.slots:
+        try:
+            to_minutes(slot.start)
+            to_minutes(slot.end)
+        except ValueError:
+            return None
     slots = list(plan.slots)
     for index in range(len(slots) - 1):
         gap = to_minutes(slots[index + 1].start) - to_minutes(slots[index].end)
@@ -100,9 +114,11 @@ def pad_gaps(plan: Plan, delta: int) -> Plan:
             continue
         for later in range(index + 1, len(slots)):
             slot = slots[later]
-            start = fmt_minutes(to_minutes(slot.start) + need)
-            end = fmt_minutes(to_minutes(slot.end) + need)
-            slots[later] = replace(slot, start=start, end=end)
+            start_total = to_minutes(slot.start) + need
+            end_total = to_minutes(slot.end) + need
+            if end_total > LAST_MINUTE:
+                return None
+            slots[later] = replace(slot, start=fmt_minutes(start_total), end=fmt_minutes(end_total))
     return replace(plan, slots=slots)
 
 
@@ -164,7 +180,13 @@ def booking_headroom(
         if not option.achievable:
             report.points.append(option)
             continue
-        validation = validate(pad_gaps(plan, target), replace(request, hours=option.required_hours), tools)
+        padded = pad_gaps(plan, target)
+        if padded is None:
+            report.points.append(
+                replace(option, achievable=False, hard_pass=False, note="留白会跨过午夜，这一天装不下")
+            )
+            continue
+        validation = validate(padded, replace(request, hours=option.required_hours), tools)
         report.points.append(
             replace(
                 option,

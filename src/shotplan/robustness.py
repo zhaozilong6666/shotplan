@@ -157,6 +157,22 @@ class FragilityReport:
         return payload
 
 
+def parseable(plan: Plan) -> bool:
+    """Every slot must carry a real clock before any radius means anything.
+
+    The analysers do arithmetic on times; on junk they would raise, and a
+    traceback is the one answer this project refuses to give. Callers get a
+    report with a reason instead.
+    """
+    for slot in plan.slots:
+        try:
+            to_minutes(slot.start)
+            to_minutes(slot.end)
+        except ValueError:
+            return False
+    return True
+
+
 def _bounds(plan: Plan) -> list[tuple[int, int]]:
     """Slot bounds in minutes; unparseable times collapse to (0, 0).
 
@@ -343,6 +359,11 @@ def fragility(
     if not plan.slots:
         notes.append("空方案：没有可扰动的环节")
         return FragilityReport(plan_id=plan.plan_id, hard_pass=hard_pass, notes=notes)
+    if not parseable(plan):
+        notes.append("时间格式非法：无法做扰动分析（校验器已按 TIME_OVERLAP 报告）")
+        return FragilityReport(
+            plan_id=plan.plan_id, hard_pass=False, radius_minutes=0.0, spare_minutes=0.0, notes=notes
+        )
     if certify and not hard_pass:
         notes.append("基线方案本身未通过硬约束：鲁棒半径按 0 计，先修好再谈韧性")
 

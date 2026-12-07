@@ -189,6 +189,7 @@ gates:
 	$(PYTHON) scripts/check_deploy_config.py --check
 	$(PYTHON) -m evals.batch_lab --check
 	$(PYTHON) -m evals.robustness_lab --check
+	$(PYTHON) -m evals.robustness_fuzz --check
 
 kb:
 	$(PYTHON) scripts/kb.py --write

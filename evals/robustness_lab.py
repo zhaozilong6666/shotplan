@@ -150,7 +150,11 @@ def levers() -> dict[str, Any]:
             # is exactly what booking_for computes. Using pad/60 here made the
             # padded plan longer than its own booking and the control failed.
             quote = booking_for(plan, request, pad)
-            plan = pad_gaps(plan, pad)
+            padded = pad_gaps(plan, pad)
+            if padded is None:
+                rows.append({"lever": name, "city": city, "radius": None, "score": None})
+                return
+            plan = padded
             request = _replace(request, hours=quote.required_hours)
         report = fragility(plan, request, certify=False)
         rows.append(

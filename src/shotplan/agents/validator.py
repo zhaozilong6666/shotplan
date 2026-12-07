@@ -149,7 +149,10 @@ def validate(
         a, b = slots[left], slots[right]
         if a.location_id == b.location_id:
             continue
-        gap = to_minutes(b.start) - to_minutes(a.end)
+        # Read the already-parsed bounds: re-parsing here raised on a malformed
+        # clock, which turned a reported TIME_OVERLAP into a traceback. The
+        # parse loop above is the single place that decides what a bad time means.
+        gap = parsed[right][0] - parsed[left][1]
         if gap < MIN_TRANSFER_MINUTES:
             add(
                 "TRANSFER_BUFFER", "hard",
@@ -240,10 +243,17 @@ def validate(
     for idx in shoot_indices:
         # The floor scales with the booking: a 1.5h session cannot hold 60 minutes.
         block_floor = min_shoot_block_minutes(request.hours)
-        if slots[idx].minutes() < block_floor:
+        # `minutes()` raises on a malformed clock, and this loop used to call it
+        # unguarded: a plan with `"25:00"` got TIME_OVERLAP *and* a traceback.
+        # The malformed slot is already reported above, so it is skipped here.
+        try:
+            block_minutes = slots[idx].minutes()
+        except ValueError:
+            continue
+        if block_minutes < block_floor:
             add(
                 "SHOOT_TOO_SHORT", "soft",
-                f"拍摄块 {idx} 只有 {slots[idx].minutes()} 分钟"
+                f"拍摄块 {idx} 只有 {block_minutes} 分钟"
                 f"（预约 {request.hours:g} 小时的门槛是 {block_floor} 分钟）",
                 slot_index=idx,
                 expected=f">= {block_floor} min",

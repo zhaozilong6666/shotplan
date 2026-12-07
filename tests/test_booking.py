@@ -20,7 +20,7 @@ from shotplan.booking import (
     format_booking,
     pad_gaps,
 )
-from shotplan.domain.models import Plan, PlanRequest, to_minutes
+from shotplan.domain.models import Plan, PlanRequest, TimeSlot, to_minutes
 from shotplan.pipeline import run_plan
 
 CITIES = ["xian", "hangzhou"]
@@ -39,6 +39,18 @@ def test_pad_gaps_leaves_every_seam_at_least_delta(delta, tools):
     padded = pad_gaps(plan, delta)
     for left, right in zip(padded.slots, padded.slots[1:], strict=False):
         assert to_minutes(right.start) - to_minutes(left.end) >= delta
+
+
+def test_padding_past_midnight_is_refused_not_clamped(tools):
+    """补到 26:13 不是「尽力而为」，是这一天装不下，必须说出来。"""
+    request, plan = _plan()
+    assert pad_gaps(plan, 600) is None
+    assert pad_gaps(plan, 10) is not None
+
+
+def test_padding_refuses_an_unparseable_plan(tools):
+    broken = Plan(slots=[TimeSlot("25:00", "10:00", "shoot", "qinglong_temple", "x")])
+    assert pad_gaps(broken, 5) is None
 
 
 def test_padding_does_not_change_what_the_plan_contains(tools):
