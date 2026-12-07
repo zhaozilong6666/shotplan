@@ -192,6 +192,7 @@ gates:
 	$(PYTHON) -m evals.robustness_fuzz --check
 	$(PYTHON) -m evals.simulation_lab --check
 	$(PYTHON) -m evals.policy_lab --check
+	$(PYTHON) -m evals.generality_lab --check
 
 kb:
 	$(PYTHON) scripts/kb.py --write
