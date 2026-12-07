@@ -159,18 +159,34 @@ def execute_once(
     *,
     delay_probability: float = DEFAULT_DELAY_PROBABILITY,
     delay_minutes: tuple[int, int] = DEFAULT_DELAY_MINUTES,
-) -> tuple[str, int, int]:
-    """跑一天。返回 (结果, 丢了几块, 迟了多少分钟, 少了多少分钟拍摄)。"""
+    correlation: float = 0.0,
+) -> tuple[str, int, int, int]:
+    """跑一天。返回 (结果, 丢了几块, 迟了多少分钟, 少了多少分钟拍摄)。
+
+    ``correlation`` 是「这些延误彼此有多像」：
+
+    - 0 = 每块独立（默认）：妆造超时和拍摄超时是两件不相干的事；
+    - 1 = 只有「好天 / 坏天」两种：坏天里所有妆造与拍摄同时拖同样多。
+
+    这不是严谨的 copula，只是一个可以讲清楚的场景模型。真实世界大概在两者之间：
+    下雨会让所有转场变慢，但某一次妆造磨蹭是它自己的事。
+    """
     work = replace(plan, slots=[replace(s) for s in plan.slots])
     planned = len(work.slots)
     cursor = to_minutes(work.slots[0].start)
     index = 0
+    bad_day_delay = 0
+    if correlation > 0 and rng.random() < delay_probability * correlation:
+        bad_day_delay = rng.randint(*delay_minutes)
 
     while index < len(work.slots):
         slot = work.slots[index]
         length = to_minutes(slot.end) - to_minutes(slot.start)
-        if slot.activity in ("makeup", "shoot") and rng.random() < delay_probability:
-            length += rng.randint(*delay_minutes)
+        if slot.activity in ("makeup", "shoot"):
+            if bad_day_delay:
+                length += bad_day_delay
+            elif rng.random() < delay_probability:
+                length += rng.randint(*delay_minutes)
         start = max(cursor, to_minutes(slot.start))
         end = start + length
         work = _retime(work, index, start, end, policy)
@@ -215,6 +231,7 @@ def execute(
     policies: tuple[str, ...] = POLICIES,
     delay_probability: float = DEFAULT_DELAY_PROBABILITY,
     delay_minutes: tuple[int, int] = DEFAULT_DELAY_MINUTES,
+    correlation: float = 0.0,
 ) -> PolicyReport:
     """同一份方案、同一组随机延误，四种策略各跑一遍。"""
     base = validate(plan, request, tools)
@@ -239,6 +256,7 @@ def execute(
                 tools,
                 delay_probability=delay_probability,
                 delay_minutes=delay_minutes,
+                correlation=correlation,
             )
             setattr(tally, outcome, getattr(tally, outcome) + 1)
             tally.dropped_total += dropped

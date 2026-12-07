@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT = ROOT / "docs" / "execution-policy.md"
 
 TRIALS = 60
+CORRELATIONS = (0.0, 0.5, 1.0)
 
 MIN_ABSORB_OVER_REACT = 0.20
 MIN_SACRIFICE_ANY = 0.95
@@ -48,6 +49,16 @@ def run_lab() -> dict[str, Any]:
             continue
         report = execute(result.plan, request, trials=TRIALS)
         row: dict[str, Any] = {"case_id": case["id"]}
+        for correlation in CORRELATIONS:
+            if correlation == 0.0:
+                continue  # 上面那组就是 c=0
+            sweep = execute(
+                result.plan, request, trials=TRIALS,
+                policies=("absorb", "sacrifice"), correlation=correlation,
+            )
+            for tally in sweep.tallies:
+                row[f"{tally.policy}_c{correlation:g}"] = tally.p_delivered
+                row[f"{tally.policy}_any_c{correlation:g}"] = tally.p_any
         for tally in report.tallies:
             row[tally.policy] = tally.p_delivered
             row[f"{tally.policy}_any"] = tally.p_any
@@ -70,8 +81,32 @@ def run_lab() -> dict[str, Any]:
                 else 0.0
             ),
         }
+    sweep: dict[str, Any] = {}
+    for correlation in CORRELATIONS:
+        key = f"c{correlation:g}"
+        absorb_key = "absorb" if correlation == 0.0 else f"absorb_{key}"
+        any_key = "absorb_any" if correlation == 0.0 else f"absorb_any_{key}"
+        sac_any_key = "sacrifice_any" if correlation == 0.0 else f"sacrifice_any_{key}"
+        absorb_values = [row[absorb_key] for row in rows]
+        # 中位数在这里会被 1.0 顶住（多数用例本来就 100%），所以用均值 + 受影响用例数：
+        # 一个「所有人都很好」的中位数会把相关性这个变量藏起来。
+        sweep[key] = {
+            "absorb_mean": round(sum(absorb_values) / len(absorb_values), 4),
+            "absorb_any_mean": round(
+                sum(row[any_key] for row in rows) / len(rows), 4
+            ),
+            "sacrifice_any_mean": round(
+                sum(row[sac_any_key] for row in rows) / len(rows), 4
+            ),
+            "absorb_below_full": sum(1 for v in absorb_values if v < 1.0),
+            "absorb_worse_than_c0": sum(
+                1 for row in rows if row[absorb_key] < row["absorb"]
+            ) if correlation else 0,
+            "cases": len(absorb_values),
+        }
     return {
         "cases_total": len(rows) + len(skipped),
+        "sweep": sweep,
         "cases_measured": len(rows),
         "cases_skipped": skipped,
         "summary": summary,
@@ -162,6 +197,35 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "- **不说明**：这些数字不能和 `simulation` 的交付率横向比。那边一天只安排一次延误，",
         "  这边每块独立延误；两个世界不同，横向比就是把两个世界当成一个。",
         "- 不说明：真实客户会按这四种策略之一行动。它是一组可比较的参照系。",
+        "",
+        "## 延误相关时，结论会变吗",
+        "",
+        "上面假设每块独立延误。现实里延误是相关的：下雨会让所有转场变慢。加一个可以讲清楚",
+        "的极端：`c=1` 时只有「好天 / 坏天」，坏天里所有妆造与拍摄同时拖同样多。",
+        "",
+        "| 相关性 | absorb 完好交付（均值） | 未满分的用例 | absorb 还能用 | sacrifice 还能用 |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for key, stats in data["sweep"].items():
+        lines.append(
+            f"| {key} | {stats['absorb_mean']:.1%} | {stats['absorb_below_full']}/{stats['cases']} | "
+            f"{stats['absorb_any_mean']:.1%} | {stats['sacrifice_any_mean']:.1%} |"
+        )
+    lines += [
+        "",
+        "预测是「相关延误下 absorb 的优势会缩小」。实测**方向对、幅度小**：完好交付均值从 "
+        f"{data['sweep']['c0']['absorb_mean']:.1%} 掉到 {data['sweep']['c1']['absorb_mean']:.1%}；"
+        f"`sacrifice` 的「还能用」从 {data['sweep']['c0']['sacrifice_any_mean']:.1%} 掉到 "
+        f"{data['sweep']['c1']['sacrifice_any_mean']:.1%}——它也吃不住一场坏天，只是掉得更少。",
+        f"逐例看只有 {data['sweep']['c1']['absorb_worse_than_c0']}/{data['sweep']['c1']['cases']} "
+        "个用例变差——大多数方案的排布简单到一场坏天也吃得下。所以这条记 partial，不记 confirmed：",
+        "方向成立，但没有我预期的那么值钱。",
+        "",
+        "这也顺带说明一件事：**中位数在这里会被 1.0 顶住**（多数用例本来就满分），所以这一节",
+        "报的是均值与「未满分用例数」。如果只看中位数，相关性这个变量会被完全藏起来。",
+        "",
+        "**注意**：`c=1` 是极端设定，不是对真实天气的估计。它只说明一件事——",
+        "「压缩几乎免费」这个结论有前提：延误不要挤在同一天。",
         "",
         "## 逐用例（完好交付率）",
         "",

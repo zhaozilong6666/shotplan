@@ -235,6 +235,10 @@ python -m shotplan.cli fragility --mock-mode good --frontier
 不能把这组数字和 `simulation` 的交付率横向比：那边一天一次延误，这边每块独立延误，
 是两个世界。详见 [execution-policy.md](execution-policy.md)（[E47](experiments.md)）。
 
+再往前一步：延误其实是**相关**的（下雨会让所有转场变慢）。加一个「好天 / 坏天」的极端设定后，
+`absorb` 的完好交付均值从 96.0% 掉到 92.8%，`sacrifice` 的「还能用」也从 97.5% 掉到 96.3%
+（[E48](experiments.md)）。方向对、幅度小——「压缩几乎免费」有前提：**延误别挤在同一天**。
+
 ## 客户只问一句：我该怎么办
 
 四个分析器各自回答一个问题，客户不会一个个看。所以有一个 `quote`：

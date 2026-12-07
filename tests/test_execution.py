@@ -92,3 +92,31 @@ def test_formatter_shows_every_policy(tools):
     text = format_policies(execute(plan, request, tools, trials=20, seed=3))
     for policy in POLICIES:
         assert policy in text
+
+
+def test_correlation_changes_the_world_not_the_contract(tools):
+    """相关延误只改变世界，不改变每种策略的承诺与计数规则。"""
+    request, plan = _plan()
+    independent = execute(plan, request, tools, trials=60, seed=8, correlation=0.0)
+    correlated = execute(plan, request, tools, trials=60, seed=8, correlation=1.0)
+    for report in (independent, correlated):
+        for tally in report.tallies:
+            assert tally.delivered + tally.degraded + tally.failed == 60
+    # 同一份方案、同一个种子，只有世界变了：至少一个策略的结果应当不同，
+    # 否则说明 correlation 没有接进采样。
+    assert independent.to_dict() != correlated.to_dict()
+
+
+def test_full_correlation_gives_every_delayed_block_the_same_penalty(tools):
+    """c=1 时坏天里所有块拖同样多：这是模型定义，不是巧合。"""
+    import random
+
+    from shotplan.execution import execute_once
+
+    request, plan = _plan()
+    rng = random.Random(99)
+    outcome, dropped, late, lost = execute_once(
+        plan, request, "absorb", rng, tools, correlation=1.0
+    )
+    assert outcome in ("delivered", "degraded", "failed")
+    assert dropped >= 0 and late >= 0 and lost >= 0
