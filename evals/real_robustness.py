@@ -210,74 +210,75 @@ def build_report(rows: list[Row], offline_radius: float = 0.0) -> str:
             "几乎等价于「什么都不做」。",
         ]
     if ok and ok[0].quote:
+        # 不同方案能选的路不一样（有的已满足目标半径，就没有「砍拍摄」那条）。
+        # 所以所有比较都在**四路齐全**的同一子集上做——否则是拿不同分母比均值。
+        names = sorted({name for r in ok for name in r.quote})
+        fair = [r for r in ok if all(name in r.quote for name in names)] or ok
         lines += [
             "",
-            "## 四条路的报价（真实方案，默认世界）",
+            "## 四条路的报价（真实方案）",
+            "",
+            f"在四条路都齐全的 **{len(fair)}/{len(ok)}** 个用例上比较（同分母）：",
             "",
             "| 选项 | 交付率（均值） |",
             "| --- | ---: |",
         ]
-        names = list(ok[0].quote)
         for name in names:
-            values = [r.quote.get(name, 0.0) for r in ok]
+            values = [r.quote[name] for r in fair]
             lines.append(f"| {name} | {sum(values) / len(values):.1%} |")
         lines += [
             "",
             "排序与离线一致：**多订留白 > 只改应对方式 > 砍拍摄 > 什么都不动**。",
-        "两条关键结论在真实模型上依然成立：改应对方式是最便宜的杠杆（不动方案、不花钱），",
-        "砍拍摄换容错则被它支配——花的正是修复要用的余量。",
-        ]
-    if ok and ok[0].quote_worlds:
-        lines += [
+            "改应对方式是最便宜的杠杆（不动方案、不花钱）；砍拍摄换容错被它支配——",
+            "花的正是修复要用的余量。",
             "",
             "## 换世界，推荐会不会翻（真实方案）",
             "",
-            "同一批真实方案，放进四个世界各算一遍四条路的交付率（均值）。",
-            "如果每次都推荐同一条路，那「建议是条件的」就是句空话。",
+            "同一批方案放进四个世界。如果每次都推荐同一条路，那「建议是条件的」就是句空话。",
             "",
-            "| 世界 | 不动 | 只改应对 | 砍拍摄 | 多订留白 | 赢家 |",
-            "| --- | ---: | ---: | ---: | ---: | --- |",
+            "| 世界 | " + " | ".join(names) + " | 赢家 |",
+            "| --- | " + " | ".join("---:" for _ in names) + " | --- |",
         ]
         gaps: dict[str, float] = {}
         winners: dict[str, str] = {}
         for world in EXEC_WORLDS:
-            means: dict[str, float] = {}
-            for name in ok[0].quote_worlds[world]:
-                values = [r.quote_worlds.get(world, {}).get(name, 0.0) for r in ok]
-                means[name] = sum(values) / len(values)
+            means = {
+                name: sum(r.quote_worlds[world][name] for r in fair) / len(fair)
+                for name in names
+                if all(name in r.quote_worlds.get(world, {}) for r in fair)
+            }
+            if len(means) != len(names):
+                continue
             ranked = sorted(means.items(), key=lambda kv: kv[1], reverse=True)
             best, best_p = ranked[0]
-            runner, runner_p = ranked[1]
-            gaps[world] = best_p - runner_p
+            gaps[world] = best_p - ranked[1][1]
             winners[world] = best
             lines.append(
                 f"| {WORLD_LABELS[world]} | "
-                + " | ".join(f"{means[name]:.1%}" for name in means)
-                + f" | **{best}**（领先 {best_p - runner_p:+.1%}） |"
+                + " | ".join(f"{means[name]:.1%}" for name in names)
+                + f" | **{best}**（领先 {best_p - ranked[1][1]:+.1%}） |"
             )
-        smallest = min(gaps, key=lambda w: gaps[w])
-        same = len(set(winners.values())) == 1
-        if same:
-            lines += [
-                "",
-                "四个世界的概率冠军是同一条路，变的是**领先幅度**："
-                f"最小的是{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
-                "所以这张表该这么读：冠军稳定，但**值不值得买是条件的**——",
-                "领先 1 个点时多订 30 分钟就是白花钱。概率排序和价格排序不是一回事。",
-            ]
-        else:
-            flips = "、".join(
-                f"{WORLD_LABELS[w]}→{winners[w]}" for w in EXEC_WORLDS if winners[w] != winners[EXEC_WORLDS_IN_ORDER[0]]
-            )
-            lines += [
-                "",
-                "**冠军会翻。** 默认世界里是"
-                f"「{winners[EXEC_WORLDS_IN_ORDER[0]]}」，但 {flips}。",
-                f"最小领先幅度在{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
-                "",
-                "这正好把「建议是条件的」变成了可核对的断言：同一个客户、同一份方案，",
-                "换一组世界假设，最优解就换了。所以 `quote --world` 不是一个装饰参数。",
-            ]
+        if gaps:
+            smallest = min(gaps, key=lambda w: gaps[w])
+            if len(set(winners.values())) == 1:
+                lines += [
+                    "",
+                    "四个世界的概率冠军是同一条路，变的是**领先幅度**："
+                    f"最小的是{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
+                    "冠军稳定，但**值不值得买是条件的**：领先 1 个点时多订 30 分钟就是白花钱。",
+                ]
+            else:
+                base = EXEC_WORLDS_IN_ORDER[0]
+                flips = "、".join(
+                    f"{WORLD_LABELS[w]}→{winners[w]}" for w in winners if winners[w] != winners[base]
+                )
+                lines += [
+                    "",
+                    f"**冠军会翻。** 默认世界里是「{winners[base]}」，但 {flips}。",
+                    f"最小领先幅度在{WORLD_LABELS[smallest]}（{gaps[smallest]:+.1%}）。",
+                    "同一个客户、同一份方案，换一组世界假设最优解就换了——`quote --world`",
+                    "不是一个装饰参数。",
+                ]
     lines += [
         "",
         "## 逐用例",
