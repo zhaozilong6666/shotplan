@@ -19,6 +19,7 @@ let the schedule "recover" from a delay it never actually absorbed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from dataclasses import replace as _replace
 from math import inf
 from typing import Any
 
@@ -30,7 +31,12 @@ from .robustness import CHANNEL_OVERTIME, fragility, perturb, shift_from, shorte
 
 # Above this the question stops being "can we recover" and becomes "write a new
 # plan". Reported as a cap rather than silently treated as unrecoverable.
-DEFAULT_HORIZON = 45
+#
+# 60 -> 120 when the repair set learned to *give something up*: sliding and
+# trimming keep every block, dropping one does not, and only dropping gets you
+# past roughly an hour. A horizon that stops before the last repair is available
+# would report "unrecoverable" for a case that has an answer.
+DEFAULT_HORIZON = 120
 
 
 @dataclass(frozen=True)
@@ -124,6 +130,19 @@ def _next_shoot(plan: Plan, index: int) -> int | None:
     )
 
 
+def _drop(plan: Plan, index: int) -> Plan | None:
+    """放弃一块拍摄：保大放小，是延误超出时间手段之后的最后一招。
+
+    只在还有别的拍摄块时可用——把最后一块拍摄也删掉，方案就不再是方案了。
+    必去地点由校验器把关：删掉了它，MISSING_REQUIRED_LOCATION 会直接拒绝。
+    """
+    shoots = [i for i, s in enumerate(plan.slots) if s.activity == "shoot"]
+    if index not in shoots or len(shoots) <= 1:
+        return None
+    slots = [slot for position, slot in enumerate(plan.slots) if position != index]
+    return _replace(plan, slots=slots)
+
+
 def _repairs(
     plan: Plan,
     request: PlanRequest,
@@ -160,6 +179,15 @@ def _repairs(
         paid = shorten_block(shifted, last, delta, floor)
         if paid is not None:
             out.append(("顺延并压缩收尾拍摄", paid))
+
+    # Last resort, and the most expensive: give up a shoot. Tried only after the
+    # time-based repairs fail, because "we kept the schedule together" is worth
+    # more than "we kept both locations" -- until it isn't.
+    target = _next_shoot(plan, index) if nxt is not None else None
+    if target is not None:
+        dropped = _drop(shifted if shifted is not None else plan, target)
+        if dropped is not None:
+            out.append(("放弃后一段拍摄", dropped))
     return out
 
 
@@ -236,6 +264,14 @@ def recovery_headroom(
         )
     if any(p.shoot_minutes_lost > 0 for p in report.points):
         report.notes.append("修复的代价是拍摄时长，不是放宽规则——每一次恢复都记了少了多少分钟")
+    if any("放弃" in p.action for p in report.points):
+        # 这条不是修复的胜利，是评分器的缺口：丢掉一个拍摄点几乎没有分数代价，
+        # 所以「放弃」在分数上看起来比「压缩」还划算。必须写出来，否则报表会
+        # 暗示「少去一个地方」是个免费的好主意。
+        report.notes.append(
+            "有一档修复是「放弃拍摄」：分数模型几乎不惩罚少拍一个地点，"
+            "所以它在得分上看起来比压缩更划算——这是打分器的已知缺口，不是修复的胜利"
+        )
     return report
 
 

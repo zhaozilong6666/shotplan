@@ -55,6 +55,8 @@ MAX_SINGLE_SCORE_LOSS = 0.10
 MIN_CASES_WITH_RECOVERY = 0.90
 MIN_REPAIRABLE_MEDIAN = MAX_OVERRUN_MINUTES
 MIN_GAIN_MEDIAN = 10
+# 只约束「时间类」修复（顺延 / 压缩）的代价。放弃内容的代价单独报：那一种付的是
+# 内容，不是时长，把两者混进一个中位数会让「代价」这个词失去意义。
 MAX_REPAIR_COST_MEDIAN = 60
 
 
@@ -234,7 +236,24 @@ def run_lab() -> dict[str, Any]:
                 "recovery_points": len(recovery.points),
                 "recovery_gain_median": recovery.gain_median,
                 "recovery_cost_median": _median(
-                    [float(p.shoot_minutes_lost) for p in recovery.improved]
+                    [
+                        float(p.shoot_minutes_lost)
+                        for p in recovery.improved
+                        if "放弃" not in p.action
+                    ]
+                ),
+                # 放弃内容与压缩时长不是同一种代价，混在一个中位数里会让两者都失真
+                "drop_cost_median": _median(
+                    [float(p.shoot_minutes_lost) for p in recovery.improved if "放弃" in p.action]
+                ),
+                "drop_share": (
+                    round(
+                        sum(1 for p in recovery.improved if "放弃" in p.action)
+                        / max(1, len(recovery.improved)),
+                        4,
+                    )
+                    if recovery.improved
+                    else 0.0
                 ),
                 "worst_is_tail": bool(
                     recovery.worst and recovery.worst.slot_index == len(result.plan.slots) - 1
@@ -269,6 +288,8 @@ def run_lab() -> dict[str, Any]:
         "repairable_median": _median([r["repairable_radius"] for r in rows]),
         "recovery_gain_median": _median([r["recovery_gain_median"] for r in rows]),
         "recovery_cost_median": _median([r["recovery_cost_median"] for r in rows]),
+        "drop_cost_median": _median([r["drop_cost_median"] for r in rows]),
+        "drop_share": round(fsum(r["drop_share"] for r in rows) / measured, 4) if measured else 0.0,
         "hours": hours_curve(),
         "levers": levers(),
         "worst_is_tail_share": (
@@ -313,7 +334,7 @@ def problems(data: dict[str, Any]) -> list[str]:
         )
     if data["recovery_cost_median"] > MAX_REPAIR_COST_MEDIAN:
         out.append(
-            f"median repair cost {data['recovery_cost_median']:g} shooting minutes exceeds "
+            f"median time-repair cost {data['recovery_cost_median']:g} shooting minutes exceeds "
             f"{MAX_REPAIR_COST_MEDIAN}"
         )
     levers_summary = data["levers"]["summary"]
@@ -385,7 +406,8 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "",
         "「不重排能扛几分钟」是悲观的数：打包得紧的方案在这里全是 0，但允许重排它可能还有救。",
         "两个数必须分开报，否则「稳」是含糊的。这一节问：同一个扰动下，是否存在一种修复"
-        "（顺延后续 / 压缩下一段 / 顺延并压缩收尾）能让方案重新通过硬约束。",
+        "能让方案重新通过硬约束。修复分三档，从便宜到昂贵：顺延后续（花留白）、"
+        "压缩拍摄（花时长）、放弃后一段拍摄（花内容）。",
         "",
         "| 指标 | 值 |",
         "| --- | ---: |",
@@ -393,7 +415,9 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         f"（{data['recovery_share']:.1%}） |",
         f"| 可修复半径中位数 | {data['repairable_median']:g} 分 |",
         f"| 单环节提升中位数 | {data['recovery_gain_median']:g} 分 |",
-        f"| 修复代价中位数（少拍多少分钟） | {data['recovery_cost_median']:g} 分 |",
+        f"| 时间类修复的代价中位 | {data['recovery_cost_median']:g} 分 |",
+        f"| 放弃内容类的代价中位 | {data['drop_cost_median']:g} 分 |",
+        f"| 需要放弃内容才能修复的环节占比 | {data['drop_share']:.1%} |",
         f"| 最弱环节落在收尾块的用例 | {data['worst_is_tail_share']:.1%} |",
         "",
         "修复永远不会去缩短「已经延误的那一块」：妆造超时了，妆造不是旋钮。"

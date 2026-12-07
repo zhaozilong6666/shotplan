@@ -70,6 +70,21 @@ def test_repair_never_shortens_the_block_that_overran(tools):
     assert after == before + int(makeup.repairable)  # it overran, it was not trimmed back
 
 
+def test_giving_up_content_is_flagged_as_a_scoring_gap(tools):
+    """「放弃一段拍摄」是最后一档修复，但它不该被当成免费的胜利。
+
+    分数模型不惩罚少拍一个地点，于是放弃在得分上可能比压缩更划算。报表必须
+    明说这是打分器的缺口，否则工具会暗示「少去一个地方」是个好主意。
+    """
+    request, plan = _plan("xian")
+    report = recovery_headroom(plan, request, tools)
+    dropped = [p for p in report.points if "放弃" in p.action]
+    assert dropped, "drop repair should be reachable within the 120-minute horizon"
+    assert any("打分器的已知缺口" in note for note in report.notes)
+    for point in dropped:
+        assert point.shoot_minutes_lost > 0
+
+
 def test_repair_cost_is_measured_against_the_delayed_schedule(tools):
     request, plan = _plan("xian")
     report = recovery_headroom(plan, request, tools)
