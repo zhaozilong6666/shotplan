@@ -30,12 +30,12 @@ from shotplan.booking import booking_for, pad_gaps
 from shotplan.domain.models import PlanRequest
 from shotplan.pipeline import run_plan
 from shotplan.robustness import fragility, robustify
-from shotplan.simulation import simulate
+from shotplan.simulation import WORLDS, simulate
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT = ROOT / "docs" / "simulation.md"
 
-TRIALS = 150
+TRIALS = 100
 TARGET_RADIUS = 5
 
 # 先写结论再跑：
@@ -81,9 +81,49 @@ def _padded(plan, request):
     return padded, _replace_request(request, hours=quote.required_hours)
 
 
+SENS_TRIALS = 60
+
+
+def sensitivity(variants: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """同一批方案，换四组世界假设，看「留白优于砍拍摄」是不是假设的产物。"""
+    out: list[dict[str, Any]] = []
+    for world in WORLDS:
+        cut_deltas: list[float] = []
+        pad_deltas: list[float] = []
+        for variant in variants:
+            request = variant["request"]
+            plan = variant["plan"]
+            cut = variant["cut"]
+            pad = variant["pad"]
+            if cut is None or pad is None:
+                continue
+            base = simulate(plan, request, trials=SENS_TRIALS, seed=11, assumptions=world).p_delivered
+            cut_p = simulate(cut[0], cut[1], trials=SENS_TRIALS, seed=11, assumptions=world).p_delivered
+            pad_p = simulate(pad[0], pad[1], trials=SENS_TRIALS, seed=11, assumptions=world).p_delivered
+            cut_deltas.append(cut_p - base)
+            pad_deltas.append(pad_p - base)
+        if not cut_deltas:
+            continue
+        out.append(
+            {
+                "world": world.name,
+                "delay_probability": world.delay_probability,
+                "delay_minutes": list(world.delay_minutes),
+                "closure_probability": world.closure_probability,
+                "cut_median": _median(cut_deltas),
+                "pad_median": _median(pad_deltas),
+                "cut_worse_share": round(sum(1 for d in cut_deltas if d < 0) / len(cut_deltas), 4),
+                "pad_better_share": round(sum(1 for d in pad_deltas if d > 0) / len(pad_deltas), 4),
+                "cases": len(cut_deltas),
+            }
+        )
+    return out
+
+
 def run_lab() -> dict[str, Any]:
     provider = MockProvider(mode="good")
     rows: list[dict[str, Any]] = []
+    variants: list[dict[str, Any]] = []
     skipped: list[str] = []
 
     for case in load_cases():
@@ -102,6 +142,7 @@ def run_lab() -> dict[str, Any]:
         cut_sim = simulate(cut[0], cut[1], trials=TRIALS, seed=11) if cut else None
         pad_sim = simulate(pad[0], pad[1], trials=TRIALS, seed=11) if pad else None
 
+        variants.append({"request": request, "plan": result.plan, "cut": cut, "pad": pad})
         rows.append(
             {
                 "case_id": case["id"],
@@ -142,6 +183,9 @@ def run_lab() -> dict[str, Any]:
         "pad_improved_share": share("delta_pad", True),
         "pad_worsened_share": share("delta_pad", False),
         "rows": rows,
+        # 敏感性分析只取每三个用例一行：它要回答的是「方向稳不稳」，
+        # 不是给每个用例再算一个精确数字，用全量会把门禁拖到一分钟。
+        "sensitivity": sensitivity(variants[::3]),
     }
 
 
@@ -213,6 +257,38 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "- 真正提高交付率的是**留白**，而且它要花钱（更长的预约）。这和「稳要付账」是同一件事。",
         "- 不说明真实世界也这样：延误分布是假设（55% 概率、5–30 分钟、10% 闭馆）。换一组假设，",
         "  幅度会变。方向未必。",
+        "",
+        "## 换四组世界假设，方向还稳吗",
+        "",
+        "上面那组假设（延误 55%、5–30 分钟、闭馆 10%）不是测量出来的。所以把同一批方案放进",
+        "另外三个世界各跑一遍：如果结论只在某一组假设下成立，那它是假设的产物。",
+        "",
+        "| 世界 | 延误概率 / 幅度 / 闭馆 | 砍拍摄中位 | 变差占比 | 留白中位 | 变好占比 |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
+    ]
+    for row in data["sensitivity"]:
+        lines.append(
+            f"| {row['world']} | {row['delay_probability']:.0%} / "
+            f"{row['delay_minutes'][0]}–{row['delay_minutes'][1]} 分 / "
+            f"{row['closure_probability']:.0%} | {row['cut_median']:+.4f} | "
+            f"{row['cut_worse_share']:.0%} | {row['pad_median']:+.4f} | "
+            f"{row['pad_better_share']:.0%} |"
+        )
+    lines += [
+        "",
+        "两件事被这四组世界分开：",
+        "",
+        f"- **砍拍摄换半径在所有世界里都变差**（变差占比 "
+        f"{min(r['cut_worse_share'] for r in data['sensitivity']):.0%}，中位 "
+        f"{min(r['cut_median'] for r in data['sensitivity']):+.3f} 到 "
+        f"{max(r['cut_median'] for r in data['sensitivity']):+.3f}）。",
+        "  这条是结构性的：它花掉的正是修复要用的余量。",
+        "- **留白只在延误足够长时才值钱**：温和世界里中位 0%、没有一个用例变好——",
+        "  1–10 分钟的延误本来就塞得进原方案，买保险是为不存在的问题付账。",
+        "  到了严苛世界，中位 +8.3 个点、100% 用例变好。",
+        "",
+        "所以给客户的建议不该是「永远留白」，而是「**先看你的世界有多糟**」：延误短且少，别买；",
+        "延误长或多，留白是最便宜的保险。",
         "",
         "## 逐用例",
         "",

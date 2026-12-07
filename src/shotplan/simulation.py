@@ -28,11 +28,24 @@ from .knowledge.tools import KnowledgeTools
 from .recovery import _repairs
 from .robustness import CHANNEL_OVERTIME, perturb
 
-# 假设，不是测量。每一行都可以被质疑，这正是它们被写成常量的原因：
-# 只要改一个数，世界就变了，所以结论只允许用来比较两个方案，不允许外推。
-DELAY_PROBABILITY = 0.55
-DELAY_MINUTES = (5, 30)
-CLOSURE_PROBABILITY = 0.10
+
+@dataclass(frozen=True)
+class Assumptions:
+    """一组关于「世界有多糟」的假设。不是测量，改一个数世界就换了。"""
+
+    delay_probability: float = 0.55
+    delay_minutes: tuple[int, int] = (5, 30)
+    closure_probability: float = 0.10
+    name: str = "默认"
+
+
+# 四种世界，用来检验结论对假设是否稳健：如果「留白优于砍拍摄」只在某组假设下成立，
+# 那它就是这组假设的产物，而不是这个系统的性质。
+DEFAULT_WORLD = Assumptions()
+MILD = Assumptions(0.30, (1, 10), 0.05, "温和（延误少且短）")
+SEVERE = Assumptions(0.70, (10, 45), 0.20, "严苛（延误多且长）")
+FICKLE = Assumptions(0.55, (5, 30), 0.35, "场地不稳（闭馆 35%）")
+WORLDS = (DEFAULT_WORLD, MILD, SEVERE, FICKLE)
 
 # 一次模拟最多试几次修复。修复算子本身是确定性的，这个上限只防死循环。
 MAX_REPAIR_ATTEMPTS = 4
@@ -59,6 +72,7 @@ class SimulationReport:
     failed: int = 0
     notes: list[str] = field(default_factory=list)
     samples: list[Trial] = field(default_factory=list)
+    assumptions: Assumptions = DEFAULT_WORLD
 
     @property
     def p_delivered(self) -> float:
@@ -86,9 +100,10 @@ class SimulationReport:
             "p_any": self.p_any,
             "notes": list(self.notes),
             "assumptions": {
-                "delay_probability": DELAY_PROBABILITY,
-                "delay_minutes": list(DELAY_MINUTES),
-                "closure_probability": CLOSURE_PROBABILITY,
+                "delay_probability": self.assumptions.delay_probability,
+                "delay_minutes": list(self.assumptions.delay_minutes),
+                "closure_probability": self.assumptions.closure_probability,
+                "name": self.assumptions.name,
             },
         }
 
@@ -108,10 +123,11 @@ def simulate(
     *,
     trials: int = 200,
     seed: int = 7,
+    assumptions: Assumptions = DEFAULT_WORLD,
 ) -> SimulationReport:
     """在声明的世界里跑 ``trials`` 次，统计交付结果。"""
     base = validate(plan, request, tools)
-    report = SimulationReport(plan_id=plan.plan_id)
+    report = SimulationReport(plan_id=plan.plan_id, assumptions=assumptions)
     if not base.hard_pass:
         report.notes.append("基线方案本身未通过硬约束：先修好再模拟")
         return report
@@ -132,13 +148,13 @@ def simulate(
         block = -1
         venue = ""
 
-        if trial_rng.random() < DELAY_PROBABILITY and shoot_indices:
+        if trial_rng.random() < assumptions.delay_probability and shoot_indices:
             block = trial_rng.choice(shoot_indices)
-            minutes = trial_rng.randint(*DELAY_MINUTES)
+            minutes = trial_rng.randint(*assumptions.delay_minutes)
             delayed = perturb(delayed, CHANNEL_OVERTIME, minutes, block)
             kinds.append("delay")
 
-        if trial_rng.random() < CLOSURE_PROBABILITY and venues:
+        if trial_rng.random() < assumptions.closure_probability and venues:
             venue = trial_rng.choice(venues)
             point = substitutions.get(venue)
             swapped = substitute_plan(plan, request, point, tools) if point else None
