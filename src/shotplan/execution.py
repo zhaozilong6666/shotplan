@@ -33,6 +33,21 @@ from .robustness import shift_from, shorten_block
 
 POLICIES = ("rigid", "react", "absorb", "sacrifice")
 
+# 「世界」在这里指延误的分布与相关性，和执行策略正交。
+# 客户面对的是哪一种世界，决定了哪一种策略最划算。
+EXEC_WORLDS: dict[str, dict[str, Any]] = {
+    "default": {"delay_probability": 0.55, "delay_minutes": (5, 30), "correlation": 0.0},
+    "mild": {"delay_probability": 0.30, "delay_minutes": (1, 10), "correlation": 0.0},
+    "severe": {"delay_probability": 0.70, "delay_minutes": (10, 45), "correlation": 0.5},
+    "stormy": {"delay_probability": 0.55, "delay_minutes": (5, 30), "correlation": 1.0},
+}
+WORLD_LABELS = {
+    "default": "默认（55% / 5–30 分 / 独立）",
+    "mild": "温和（30% / 1–10 分 / 独立）",
+    "severe": "严苛（70% / 10–45 分 / 半相关）",
+    "stormy": "坏天（55% / 5–30 分 / 全相关）",
+}
+
 # 与 simulation 保持同一组默认假设：两个模块比的是同一类世界，否则数字没法互相参照。
 DEFAULT_DELAY_PROBABILITY = 0.55
 DEFAULT_DELAY_MINUTES = (5, 30)
