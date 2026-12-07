@@ -190,6 +190,7 @@ gates:
 	$(PYTHON) -m evals.batch_lab --check
 	$(PYTHON) -m evals.robustness_lab --check
 	$(PYTHON) -m evals.robustness_fuzz --check
+	$(PYTHON) -m evals.simulation_lab --check
 
 kb:
 	$(PYTHON) scripts/kb.py --write
