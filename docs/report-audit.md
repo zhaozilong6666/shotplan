@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 133 份（675 KB） |
+| 扫描报告 | 134 份（678 KB） |
 | 脚本生成 | 65 份，来自 37 个生成器 |
-| 人写报告 | 68 份 |
+| 人写报告 | 69 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
-| 同名前缀家族（≥ 3 份） | 7 个 |
+| 同名前缀家族（≥ 3 份） | 8 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 22 份 |
-| 人写报告平均边际信息量 | 0.722 |
+| 人写报告平均边际信息量 | 0.724 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -86,6 +86,7 @@
 | constraint | 9 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-blind-v5-2026-12-03.md`、`constraint-blind-v6-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
 | p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
+| robustness | 3 | `robustness-fuzz.md`、`robustness-lift.md`、`robustness.md` |
 | router | 3 | `router-holdout-off.md`、`router-holdout-on.md`、`router-validation.md` |
 | transfer | 3 | `transfer-budget.md`、`transfer-by-city.md`、`transfer-model.md` |
 
@@ -93,20 +94,20 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 66 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 67 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.904 | `evaluation.md` | 0.096 |
 | `ingest.md` | 0.899 | `knowledge-contract.md` | 0.101 |
-| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
+| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
 | `intelligence-roadmap.md` | 0.871 | `architecture.md` | 0.129 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
-| `plan-ir.md` | 0.868 | `FRAMEWORK.md` | 0.132 |
+| `plan-ir.md` | 0.869 | `FRAMEWORK.md` | 0.131 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
 | `knowledge-contract.md` | 0.858 | `problem-and-metrics.md` | 0.142 |
 | `baseline-compare.md` | 0.856 | `measurement.md` | 0.144 |
-| `soak-partial-4h24.md` | 0.849 | `single-writer.md` | 0.151 |
+| `soak-partial-4h24.md` | 0.848 | `single-writer.md` | 0.152 |
 
 末位（信息量最低）：
 
@@ -166,4 +167,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`0387a4024f906548`（内容变化时此值必变）_
+_语料指纹：`4a5f8bae25b759c9`（内容变化时此值必变）_
