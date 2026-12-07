@@ -25,7 +25,7 @@
 | `MIN_SHOOT_BLOCK_MINUTES` | 60 | 设计选择 | 2 src | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
 | `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
-| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 7 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
+| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 8 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
 | `STYLING_FLOOR_MINUTES` | 60 | 设计选择 | 1 src | `indirect` | — | — | test_timeline.py |
 | `STYLING_SHARE` | 0.35 | 实测 | 0 | `indirect` | — | — | test_timeline.py |
 
@@ -125,7 +125,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（9 个模块 / 17 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L156, L162）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/robustness.py`（L228）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（10 个模块 / 18 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L156, L162）；`src/shotplan/domain/feasibility.py`（L173）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/recovery.py`（L334）；`src/shotplan/robustness.py`（L228）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L172, L259
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）

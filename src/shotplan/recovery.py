@@ -25,7 +25,7 @@ from typing import Any
 
 from .agents.validator import validate
 from .domain.constraints import min_shoot_block_minutes
-from .domain.models import Plan, PlanRequest
+from .domain.models import Plan, PlanRequest, to_minutes
 from .knowledge.tools import KnowledgeTools
 from .robustness import CHANNEL_OVERTIME, fragility, perturb, shift_from, shorten_block
 
@@ -50,6 +50,8 @@ class Recovery:
     action: str = ""
     shoot_minutes_lost: int = 0
     score_delta: float = 0.0
+    # 上界：允许任意删减后续环节时，这块延误最多能救到多久。见 repair_upper_bound。
+    bound: float = 0.0
 
     @property
     def gain(self) -> float:
@@ -67,6 +69,7 @@ class Recovery:
             "action": self.action,
             "shoot_minutes_lost": self.shoot_minutes_lost,
             "score_delta": round(self.score_delta, 4),
+            "bound": round(self.bound, 1),
         }
 
 
@@ -251,6 +254,7 @@ def recovery_headroom(
             action=action,
             shoot_minutes_lost=cost,
             score_delta=delta_score,
+            bound=repair_upper_bound(plan, request, index, tools),
         )
         report.points.append(record)
         if best_overall is None or record.repairable < best_overall.repairable:
@@ -264,6 +268,13 @@ def recovery_headroom(
         )
     if any(p.shoot_minutes_lost > 0 for p in report.points):
         report.notes.append("修复的代价是拍摄时长，不是放宽规则——每一次恢复都记了少了多少分钟")
+    structural = [p for p in report.points if p.bound > p.repairable]
+    if structural:
+        worst = min(structural, key=lambda p: (p.repairable / p.bound) if p.bound else 1.0)
+        report.notes.append(
+            f"结构的价格：{worst.label} 保住行程能扛 {worst.repairable:g} 分钟，"
+            f"允许删掉后半段则能扛 {worst.bound:g} 分钟——差额买的是「行程不被改写」"
+        )
     if any("放弃" in p.action for p in report.points):
         # 这条不是修复的胜利，是评分器的缺口：丢掉一个拍摄点几乎没有分数代价，
         # 所以「放弃」在分数上看起来比「压缩」还划算。必须写出来，否则报表会
@@ -273,6 +284,80 @@ def recovery_headroom(
             "所以它在得分上看起来比压缩更划算——这是打分器的已知缺口，不是修复的胜利"
         )
     return report
+
+
+def repair_upper_bound(
+    plan: Plan,
+    request: PlanRequest,
+    index: int,
+    tools: KnowledgeTools | None = None,
+) -> float:
+    """这一块延误，**理论上**最远能救到多少分钟。
+
+    修复算子只有三档，任何「我们的修复是不是不够好」的说法都需要一个参照物。这里给一个
+    上界：假设可以任意删减后续环节（只受校验器真正的约束限制——至少一个拍摄、必去地点要在），
+    并且每块都压到它的下限，那么这一天最早能在什么时候结束。
+
+    上界必然宽松：它允许删掉必须保留的转场、允许每块都压到地板。所以它只能用来回答
+    「我们的修复用到了上界的百分之几」，不能当成「可修复余量」本身。
+    """
+    from itertools import combinations
+
+    from .domain.constraints import MIN_TRANSFER_MINUTES, min_shoot_block_minutes
+
+    if not plan.slots or index < 0 or index >= len(plan.slots):
+        return 0.0
+    bounds = []
+    for slot in plan.slots:
+        try:
+            bounds.append((to_minutes(slot.start), to_minutes(slot.end)))
+        except ValueError:
+            return 0.0
+
+    day_start = min(s for s, _ in bounds)
+    allowed = int(request.hours * 60) + 15
+    _start_k, end_k = bounds[index]
+
+    prefix = plan.slots[: index + 1]
+    suffix = plan.slots[index + 1 :]
+    required = {str(item).strip().lower() for item in request.must_include if str(item).strip()}
+    floor = min_shoot_block_minutes(request.hours)
+
+    def minimal_span(kept: list[Any]) -> float:
+        """把这一组保留下来时的最短跨度（每块压到下限 + 跨地点转场）。"""
+        total = 0.0
+        previous_shoot: Any = None
+        for slot in kept:
+            if slot.activity == "shoot":
+                total += floor
+                if previous_shoot is not None and previous_shoot.location_id != slot.location_id:
+                    total += MIN_TRANSFER_MINUTES
+                previous_shoot = slot
+            elif slot.activity == "travel":
+                total += max(0, to_minutes(slot.end) - to_minutes(slot.start))
+            elif slot.activity == "makeup":
+                total += to_minutes(slot.end) - to_minutes(slot.start)
+        return total
+
+    # 最多 6 块，穷举子集是 64 次；比写一个更聪明的剪枝更不容易错。
+    best = inf
+    for size in range(len(suffix) + 1):
+        for kept in combinations(suffix, size):
+            kept_list = list(kept)
+            have_shoot = any(s.activity == "shoot" for s in prefix) or any(
+                s.activity == "shoot" for s in kept_list
+            )
+            if not have_shoot:
+                continue
+            locations = {s.location_id for s in prefix} | {s.location_id for s in kept_list}
+            if required and not required <= locations:
+                continue
+            span = (end_k - day_start) + minimal_span(kept_list)
+            # 延误只加在 index 这一块上，所以后缀的最短跨度就是 kept 的下限和。
+            best = min(best, span)
+    if best == inf:
+        return 0.0
+    return max(0.0, float(allowed - best))
 
 
 def replay_recovery(
@@ -328,9 +413,10 @@ def format_recovery(report: RecoveryReport) -> str:
             detail += f"，少拍 {point.shoot_minutes_lost} 分"
         if point.score_delta:
             detail += f"，得分 {point.score_delta:+.3f}"
+        bound = f"，上界 {point.bound:g} 分" if point.bound > point.repairable else ""
         lines.append(
             f"  ✓ {point.label:<28} {minutes(point.frozen)} → {minutes(point.repairable)}  "
-            f"（{detail}）"
+            f"（{detail}{bound}）"
         )
     lines.append("-" * 88)
     for note in report.notes:

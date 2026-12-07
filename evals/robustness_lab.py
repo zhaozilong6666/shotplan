@@ -250,6 +250,21 @@ def run_lab() -> dict[str, Any]:
                 "drop_cost_median": _median(
                     [float(p.shoot_minutes_lost) for p in recovery.improved if "放弃" in p.action]
                 ),
+                "capture_median": _median(
+                    [
+                        p.repairable / p.bound
+                        for p in recovery.points
+                        if p.bound > 0 and p.repairable > 0
+                    ]
+                ),
+                "capture_min": min(
+                    (
+                        p.repairable / p.bound
+                        for p in recovery.points
+                        if p.bound > 0 and p.repairable > 0
+                    ),
+                    default=0.0,
+                ),
                 "drop_share": (
                     round(
                         sum(1 for p in recovery.improved if "放弃" in p.action)
@@ -293,6 +308,8 @@ def run_lab() -> dict[str, Any]:
         "recovery_gain_median": _median([r["recovery_gain_median"] for r in rows]),
         "recovery_cost_median": _median([r["recovery_cost_median"] for r in rows]),
         "drop_cost_median": _median([r["drop_cost_median"] for r in rows]),
+        "capture_median": _median([r["capture_median"] for r in rows]),
+        "capture_worst": min((r["capture_min"] for r in rows), default=0.0),
         "drop_share": round(fsum(r["drop_share"] for r in rows) / measured, 4) if measured else 0.0,
         "hours": hours_curve(),
         "levers": levers(),
@@ -422,10 +439,17 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         f"| 时间类修复的代价中位 | {data['recovery_cost_median']:g} 分 |",
         f"| 放弃内容类的代价中位 | {data['drop_cost_median']:g} 分 |",
         f"| 需要放弃内容才能修复的环节占比 | {data['drop_share']:.1%} |",
+        f"| 修复达到理论上界的比例（中位 / 最差环节） | {data['capture_median']:.1%} / "
+        f"{data['capture_worst']:.1%} |",
         f"| 最弱环节落在收尾块的用例 | {data['worst_is_tail_share']:.1%} |",
         "",
         "修复永远不会去缩短「已经延误的那一块」：妆造超时了，妆造不是旋钮。"
         "代价记的是拍摄时长，不是放宽规则。",
+        "",
+        "「上界」是允许任意删减后续环节、每块都压到地板时的最好结果——它必然宽松。",
+        f"我们的修复中位用到上界的 {data['capture_median']:.1%}，但最差的一个环节只有 "
+        f"{data['capture_worst']:.1%}（那一块后面还压着整段行程）。差额不是算子写坏了，而是",
+        "**买了「行程不被改写」这件事**：保住结构就只能顺延、压缩、丢一块；想扛住更久，只能重写后半程。",
         "",
         "**最弱环节几乎总是收尾块**，而收尾块恰恰没有修复空间：能缩短的只有它自己，"
         "而那就等于把延误抹掉。所以「可修复半径」的保证值被 `MAX_OVERRUN_MINUTES` 顶住——"

@@ -125,3 +125,27 @@ def test_formatter_shows_both_numbers(tools):
     text = format_recovery(recovery_headroom(plan, request, tools))
     assert "不重排" in text and "允许重排" in text
     assert "可改善环节" in text
+
+
+def test_upper_bound_is_never_below_the_repair_set(tools):
+    """上界允许删掉一切、压到地板，所以它不可能比我们的修复更保守。"""
+    request, plan = _plan("xian")
+    report = recovery_headroom(plan, request, tools)
+    assert report.points
+    for point in report.points:
+        assert point.bound >= point.repairable - 1e-9, (point.label, point.bound, point.repairable)
+        assert point.bound >= 0
+
+
+def test_upper_bound_is_strictly_looser_somewhere(tools):
+    """如果上界处处等于修复结果，那这个上界没有信息量。"""
+    request, plan = _plan("xian")
+    report = recovery_headroom(plan, request, tools)
+    assert any(point.bound > point.repairable for point in report.points)
+
+
+def test_upper_bound_on_a_broken_plan_is_zero(tools):
+    from shotplan.recovery import repair_upper_bound
+
+    broken = Plan(city="xian", slots=[])
+    assert repair_upper_bound(broken, PlanRequest(), 0) == 0.0
