@@ -300,7 +300,10 @@ def build_report(data: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="fuzz the robustness analysers")
-    parser.add_argument("--iterations", type=int, default=200)
+    # The gate runs with no arguments, so the default must be the number the
+    # committed report was generated with -- otherwise --check compares a 257-case
+    # run against a 200-iteration report and fails on the count alone.
+    parser.add_argument("--iterations", type=int, default=300)
     parser.add_argument("--only-seed", type=int, default=None)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--write-report", action="store_true")
