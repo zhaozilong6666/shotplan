@@ -120,3 +120,61 @@ def test_full_correlation_gives_every_delayed_block_the_same_penalty(tools):
     )
     assert outcome in ("delivered", "degraded", "failed")
     assert dropped >= 0 and late >= 0 and lost >= 0
+
+
+# --------------------------------------------------------------------------- #
+# 闭馆：同一个世界的另一种扰动，策略也要有答案。
+# --------------------------------------------------------------------------- #
+def test_closed_world_hides_the_venue_from_the_rule_book(tools):
+    """闭馆不是新规则，是知识库少了一条：方案会撞上 UNKNOWN_LOCATION。"""
+    from shotplan.agents.validator import validate
+    from shotplan.faults import ClosedWorld
+
+    request, plan = _plan()
+    closed = ClosedWorld(tools, "guangren_temple")
+    report = validate(plan, request, closed)
+    assert not report.hard_pass
+    assert any(issue.code in ("UNKNOWN_LOCATION", "UNKNOWN_SOURCE_REF") for issue in report.hard_issues)
+    assert validate(plan, request, tools).hard_pass
+
+
+def test_absorb_survives_a_closure_that_kills_the_rigid_plan(tools):
+    request, plan = _plan()
+    rigid = execute(plan, request, tools, trials=80, seed=21, policies=("rigid",),
+                    delay_probability=0.0, closure_probability=0.15)
+    absorb = execute(plan, request, tools, trials=80, seed=21, policies=("absorb",),
+                     delay_probability=0.0, closure_probability=0.15)
+    assert absorb.tallies[0].p_delivered > rigid.tallies[0].p_delivered
+
+
+def test_sacrifice_prunes_the_reference_to_a_closed_venue(tools):
+    """砍掉闭馆那块时，`source_refs` 里的引用也必须清掉。
+
+    这是同一个坑的第三次：闭馆影响的不只是时间块。留着引用的话，方案在
+    「关门的世界」里仍然报 UNKNOWN_SOURCE_REF，看起来像「替代不可行」。
+    """
+    from shotplan.agents.validator import validate
+    from shotplan.execution import _drop_venue
+    from shotplan.faults import ClosedWorld
+
+    request, plan = _plan()
+    pruned = _drop_venue(plan, "guangren_temple")
+    assert "locations.json#guangren_temple" not in pruned.source_refs
+    assert validate(pruned, request, ClosedWorld(tools, "guangren_temple")).hard_pass
+
+
+def test_dropping_the_makeup_venue_leaves_an_invalid_plan(tools):
+    """砍掉妆造点之后方案就不成立了——`sacrifice` 不是万能钥匙。
+
+    这条同时也是「不要给空计划」那条守卫的邻居：只有拍摄点被砍光时才回退到原方案，
+    砍掉妆造点则老实交出一份 `MISSING_ACTIVITY` 的方案，让校验器拒绝它。
+    """
+    from shotplan.agents.validator import validate
+    from shotplan.execution import _drop_venue
+    from shotplan.faults import ClosedWorld
+
+    request, plan = _plan()
+    pruned = _drop_venue(plan, "indoor_studio")
+    report = validate(pruned, request, ClosedWorld(tools, "indoor_studio"))
+    assert not report.hard_pass
+    assert any(issue.code == "MISSING_ACTIVITY" for issue in report.hard_issues)

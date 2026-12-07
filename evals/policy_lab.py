@@ -31,6 +31,8 @@ DEFAULT_REPORT = ROOT / "docs" / "execution-policy.md"
 
 TRIALS = 60
 CORRELATIONS = (0.0, 0.5, 1.0)
+CLOSURE_TRIALS = 40
+CLOSURE_PROBABILITY = 0.10
 
 MIN_ABSORB_OVER_REACT = 0.20
 MIN_SACRIFICE_ANY = 0.95
@@ -49,6 +51,13 @@ def run_lab() -> dict[str, Any]:
             continue
         report = execute(result.plan, request, trials=TRIALS)
         row: dict[str, Any] = {"case_id": case["id"]}
+        closure = execute(
+            result.plan, request, trials=CLOSURE_TRIALS,
+            delay_probability=0.0, closure_probability=CLOSURE_PROBABILITY,
+        )
+        for tally in closure.tallies:
+            row[f"{tally.policy}_closure"] = tally.p_delivered
+            row[f"{tally.policy}_closure_any"] = tally.p_any
         for correlation in CORRELATIONS:
             if correlation == 0.0:
                 continue  # 上面那组就是 c=0
@@ -104,9 +113,21 @@ def run_lab() -> dict[str, Any]:
             ) if correlation else 0,
             "cases": len(absorb_values),
         }
+    closure_summary = {
+        policy: {
+            "delivered_mean": round(
+                sum(row[f"{policy}_closure"] for row in rows) / len(rows), 4
+            ),
+            "any_mean": round(
+                sum(row[f"{policy}_closure_any"] for row in rows) / len(rows), 4
+            ),
+        }
+        for policy in POLICIES
+    }
     return {
         "cases_total": len(rows) + len(skipped),
         "sweep": sweep,
+        "closure": closure_summary,
         "cases_measured": len(rows),
         "cases_skipped": skipped,
         "summary": summary,
@@ -223,6 +244,30 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "",
         "这也顺带说明一件事：**中位数在这里会被 1.0 顶住**（多数用例本来就满分），所以这一节",
         "报的是均值与「未满分用例数」。如果只看中位数，相关性这个变量会被完全藏起来。",
+        "",
+        "## 闭馆也是一种扰动，策略同样要回答",
+        "",
+        "前面把「延误」和「闭馆」当成两件事：延误进 `execution`，闭馆进 `faults`。但它们都是",
+        "「今天的世界和计划时说好的不一样」，策略应该一起回答。",
+        "",
+        f"把延误关掉、只留 {CLOSURE_PROBABILITY:.0%} 的闭馆概率，四种策略的表现：",
+        "",
+        "| 策略 | 完好交付（均值） | 还能用（均值） |",
+        "| --- | ---: | ---: |",
+    ]
+    for policy in POLICIES:
+        stats = data["closure"][policy]
+        lines.append(f"| `{policy}` | {stats['delivered_mean']:.1%} | {stats['any_mean']:.1%} |")
+    lines += [
+        "",
+        "结论很干净：**只有 `absorb` 能把闭馆救回完好交付**（换一家，且换完真的通过校验）。",
+        "`rigid`/`react` 不处理闭馆，方案里还留着那家店——闭馆不是一个新规则，是**知识库少了一条**，",
+        "所以它会撞上 `UNKNOWN_LOCATION`；`sacrifice` 砍掉那段能拿到「还能用」，但算降级，",
+        "而且只在还剩别的拍摄点时才成立（只有一个外景的用例，砍完就没方案了）。",
+        "",
+        "实现上踩到同一类坑三次：闭馆影响的不只是时间块，**还有引用**。",
+        "`source_refs` 里留着那家关门的店，替代或删除之后方案照样报 `UNKNOWN_SOURCE_REF`——",
+        "也就是说，之前所有「替代可行」的结论，都是在一个没关门的世界里验的。",
         "",
         "**注意**：`c=1` 是极端设定，不是对真实天气的估计。它只说明一件事——",
         "「压缩几乎免费」这个结论有前提：延误不要挤在同一天。",

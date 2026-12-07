@@ -27,7 +27,8 @@ from typing import Any
 from .agents.validator import validate
 from .domain.constraints import min_shoot_block_minutes
 from .domain.models import Plan, PlanRequest, fmt_minutes, to_minutes
-from .knowledge.tools import KnowledgeTools
+from .faults import ClosedWorld, fault_tolerance, substitute_plan
+from .knowledge.tools import KnowledgeTools, get_tools
 from .recovery import _drop
 from .robustness import shift_from, shorten_block
 
@@ -106,6 +107,49 @@ class PolicyReport:
         }
 
 
+def _replace_venue(work: Plan, closed: str, target: dict[str, Any], tools: KnowledgeTools | None) -> Plan:
+    """把用到 ``closed`` 的块换成 ``target``（与 faults._swap 同一口径：只调整场地费）。"""
+    slots = list(work.slots)
+    for index, slot in enumerate(slots):
+        if slot.location_id != closed:
+            continue
+        old_fee = 0
+        if tools is not None:
+            old = tools.location(work.city, closed)
+            old_fee = int(old["cost_cny"]) if old else 0
+        new_fee = int(target["cost_cny"])
+        slots[index] = replace(
+            slot,
+            location_id=target["id"],
+            cost_cny=max(0, slot.cost_cny + new_fee - old_fee),
+            source_refs=[f"locations.json#{target['id']}"],
+        )
+    return replace(work, slots=slots)
+
+
+def _drop_venue(work: Plan, closed: str) -> Plan:
+    """整段砍掉去那个地方的部分：闭馆时 `sacrifice` 的选择。
+
+    如果砍完连一个拍摄都不剩，那就不叫「降级交付」，叫「没有方案」——原样返回，
+    让它老实失败，而不是交出一份空计划。
+    """
+    keeps = [
+        slot
+        for slot in work.slots
+        if slot.location_id != closed and not (slot.activity == "travel" and slot.location_id == closed)
+    ]
+    if not any(slot.activity == "shoot" for slot in keeps):
+        return work
+    # 引用也要清：闭馆的店还挂在 source_refs 里，方案在「关门的世界」里照样是伪造溯源。
+    # 这是同一个坑的第三次——闭馆影响的不只是时间块。
+    stale = f"locations.json#{closed}"
+    return replace(
+        work,
+        slots=keeps,
+        source_refs=[ref for ref in work.source_refs if ref != stale],
+    )
+
+
 def _retime(plan: Plan, index: int, actual_start: int, new_end: int, policy: str) -> Plan:
     """把这一块**实际**的开始与结束写回去，并按策略调整后面。
 
@@ -175,6 +219,7 @@ def execute_once(
     delay_probability: float = DEFAULT_DELAY_PROBABILITY,
     delay_minutes: tuple[int, int] = DEFAULT_DELAY_MINUTES,
     correlation: float = 0.0,
+    closure_probability: float = 0.0,
 ) -> tuple[str, int, int, int]:
     """跑一天。返回 (结果, 丢了几块, 迟了多少分钟, 少了多少分钟拍摄)。
 
@@ -187,9 +232,41 @@ def execute_once(
     下雨会让所有转场变慢，但某一次妆造磨蹭是它自己的事。
     """
     work = replace(plan, slots=[replace(s) for s in plan.slots])
+    if not work.slots:
+        return "failed", 0, 0, 0
     planned = len(work.slots)
     cursor = to_minutes(work.slots[0].start)
     index = 0
+
+    # 闭馆与延误是同一个世界里的两种扰动，所以也由策略来应对：
+    # `absorb` 换一家，`sacrifice` 砍掉，`rigid`/`react` 什么都不做（于是撞上
+    # `UNKNOWN_LOCATION`——闭馆不是新规则，是知识库少了一条）。
+    # 必须把知识库解析出来：`tools` 为 None 时以前会直接跳过闭馆，
+    # 于是「闭馆 10%」跑出来 rigid 100%——扰动根本没发生。
+    kb = tools if tools is not None else get_tools()
+    venues = sorted({s.location_id for s in work.slots if s.activity == "shoot"})
+    local_tools = kb
+    if closure_probability > 0 and venues and rng.random() < closure_probability:
+        closed = rng.choice(venues)
+        if policy == "absorb":
+            # 走 `substitute_plan` 而不是自己拼：替代是否可行、要不要顺延，
+            # 已经在那里用真校验器判定过一次。这里只要结果。
+            point = next(
+                (
+                    item
+                    for item in fault_tolerance(plan, request, kb).points
+                    if item.location_id == closed and item.substitute
+                ),
+                None,
+            )
+            if point is not None:
+                swapped = substitute_plan(plan, request, point, kb)
+                if swapped is not None:
+                    work = replace(swapped, slots=[replace(slot) for slot in swapped.slots])
+        elif policy == "sacrifice":
+            work = _drop_venue(work, closed)
+        local_tools = ClosedWorld(kb, closed)
+    tools = local_tools
     bad_day_delay = 0
     if correlation > 0 and rng.random() < delay_probability * correlation:
         bad_day_delay = rng.randint(*delay_minutes)
@@ -212,6 +289,8 @@ def execute_once(
         work = _pay_the_day(work, request, policy)
         index += 1
 
+    if not work.slots:
+        return "failed", planned, 0, 0
     report = validate(work, request, tools)
     bounds = [(to_minutes(s.start), to_minutes(s.end)) for s in work.slots]
     elapsed = max(e for _, e in bounds) - min(s for s, _ in bounds)
@@ -247,6 +326,7 @@ def execute(
     delay_probability: float = DEFAULT_DELAY_PROBABILITY,
     delay_minutes: tuple[int, int] = DEFAULT_DELAY_MINUTES,
     correlation: float = 0.0,
+    closure_probability: float = 0.0,
 ) -> PolicyReport:
     """同一份方案、同一组随机延误，四种策略各跑一遍。"""
     base = validate(plan, request, tools)
@@ -272,6 +352,7 @@ def execute(
                 delay_probability=delay_probability,
                 delay_minutes=delay_minutes,
                 correlation=correlation,
+                closure_probability=closure_probability,
             )
             setattr(tally, outcome, getattr(tally, outcome) + 1)
             tally.dropped_total += dropped

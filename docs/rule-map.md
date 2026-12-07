@@ -9,7 +9,7 @@
 | --- | --- | ---: | ---: | --- | --- |
 | `TIME_OVERLAP` | hard | 0 | 0 | `test_validator.py::test_time_overlap_is_hard`, `test_kb.py::test_a_rule_with_no_explaining_document_is_visible` | 重叠的行程在现实中不可执行，是最常见的 LLM 幻觉 |
 | `TIME_OVERRUN` | hard | 64 | 0 | `test_validator.py::test_time_overrun_is_hard`, `test_pipeline.py::test_naive_pipeline_fails_in_the_expected_ways` | 超出拍摄时长意味着要临时加钱或砍环节 |
-| `MISSING_ACTIVITY` | hard | 0 | 0 | `test_validator.py::test_missing_activity_is_hard` | 汉服拍摄没有妆造就不成立 |
+| `MISSING_ACTIVITY` | hard | 0 | 0 | `test_validator.py::test_missing_activity_is_hard`, `test_execution.py::test_dropping_the_makeup_venue_leaves_an_invalid_plan` | 汉服拍摄没有妆造就不成立 |
 | `MAKEUP_ORDER` | hard | 0 | 0 | `test_validator.py::test_makeup_order_is_hard`, `test_ir_rules.py::test_ir_catches_overlap_and_makeup_order` | 顺序错误是自由文本生成的高频错误 |
 | `TRANSFER_BUFFER` | hard | 198 | 0 | `test_validator.py::test_transfer_buffer_is_hard`, `test_ir_rules.py::test_ir_catches_transfer_buffer` | 西安景区之间转场 + 补妆实际需要 20 分钟以上 |
 | `BUDGET_EXCEEDED` | hard | 69 | 0 | `test_validator.py::test_budget_exceeded_is_hard`, `test_validator.py::test_budget_uses_slot_cost_even_if_declared_total_is_low` | 预算是用户给的硬约束，不是建议 |

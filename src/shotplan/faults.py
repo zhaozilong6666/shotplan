@@ -144,10 +144,17 @@ def _swap(plan: Plan, indices: list[int], target: dict[str, Any], tools: Knowled
             cost_cny=max(0, slot.cost_cny + new_fee - old_fee),
             source_refs=[f"locations.json#{target['id']}"],
         )
+    # 方案级的 source_refs 也要清：地点关门了，引用它的那条溯源已经失效。
+    # 不清理的话，替代方案在「关门的世界」里仍会撞上 UNKNOWN_SOURCE_REF——
+    # 也就是说，之前所谓「替代可行」是在没关门的世界里验的。
+    closed_refs = {f"locations.json#{plan.slots[i].location_id}" for i in indices}
+    keep_refs = [ref for ref in plan.source_refs if ref not in closed_refs]
+    keep_refs.append(f"locations.json#{target['id']}")
     return replace(
         plan,
         slots=slots,
         total_cost_cny=max(0, plan.total_cost_cny + total_delta),
+        source_refs=keep_refs,
     )
 
 
@@ -299,6 +306,43 @@ def fault_tolerance(
             "备选存在，但备选自己没有备选"
         )
     return report
+
+
+class ClosedWorld:
+    """把「某个地点今天关门」变成校验器能看见的世界。
+
+    闭馆不是一个新规则，而是**知识库少了一条**：任何一个还在用它的方案都会撞上
+    `UNKNOWN_LOCATION`。用代理实现这一点，而不是另写一条判断——规则只有一份。
+    """
+
+    def __init__(self, tools: KnowledgeTools, closed: str) -> None:
+        self._tools = tools
+        self._closed = closed
+
+    def location(self, city_id: str, location_id: str) -> dict[str, Any] | None:
+        if location_id == self._closed:
+            return None
+        return self._tools.location(city_id, location_id)
+
+    def location_ids(self, city_id: str) -> set[str]:
+        return self._tools.location_ids(city_id) - {self._closed}
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._tools, name)
+
+
+def substitute_for(
+    plan: Plan,
+    request: PlanRequest,
+    venue: str,
+    tools: KnowledgeTools | None = None,
+) -> str | None:
+    """今天这个地点关门了，最好的替代是哪一个；没有就返回 None。"""
+    report = fault_tolerance(plan, request, tools)
+    for point in report.points:
+        if point.location_id == venue and point.substitute:
+            return point.substitute
+    return None
 
 
 def substitute_plan(
