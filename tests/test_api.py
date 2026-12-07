@@ -97,6 +97,16 @@ def test_plan_endpoint_reports_certified_fragility(client):
             assert option["required_hours"] >= body["request"]["hours"]
             assert option["hard_pass"] is True
 
+    simulation = body["simulation"]
+    assert simulation["trials"] > 0
+    assert 0.0 <= simulation["p_delivered"] <= 1.0
+    assert (
+        simulation["delivered"] + simulation["repaired"]
+        + simulation["degraded"] + simulation["failed"]
+        == simulation["trials"]
+    )
+    assert "Infinity" not in response.text
+
     recovery = body["recovery"]
     assert recovery["hard_pass"] is True
     assert recovery["repairable_radius"] >= recovery["radius"]

@@ -46,6 +46,7 @@ MILD = Assumptions(0.30, (1, 10), 0.05, "温和（延误少且短）")
 SEVERE = Assumptions(0.70, (10, 45), 0.20, "严苛（延误多且长）")
 FICKLE = Assumptions(0.55, (5, 30), 0.35, "场地不稳（闭馆 35%）")
 WORLDS = (DEFAULT_WORLD, MILD, SEVERE, FICKLE)
+WORLD_BY_NAME = {"default": DEFAULT_WORLD, "mild": MILD, "severe": SEVERE, "fickle": FICKLE}
 
 # 一次模拟最多试几次修复。修复算子本身是确定性的，这个上限只防死循环。
 MAX_REPAIR_ATTEMPTS = 4
@@ -206,6 +207,122 @@ def simulate(
         report.notes.append("失败里有一部分是「闭馆且无替代」，那是 `faults` 已经标记过的单点")
     report.notes.append("概率是假设，不是测量：这里只允许比较两个方案，不允许外推到真实世界")
     return report
+
+
+@dataclass(frozen=True)
+class Option:
+    """一种「怎么办」，连同它的价格与交付率。"""
+
+    name: str
+    p_delivered: float
+    radius: float
+    extra_booking_minutes: int = 0
+    shoot_minutes_lost: int = 0
+    note: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "p_delivered": round(self.p_delivered, 4),
+            "radius": None if self.radius == float("inf") else round(self.radius, 2),
+            "extra_booking_minutes": self.extra_booking_minutes,
+            "shoot_minutes_lost": self.shoot_minutes_lost,
+            "note": self.note,
+        }
+
+
+def _shoot_minutes(plan: Plan) -> int:
+    total = 0
+    for slot in plan.slots:
+        if slot.activity != "shoot":
+            continue
+        try:
+            total += slot.minutes()
+        except ValueError:
+            continue
+    return total
+
+
+def recommend(
+    plan: Plan,
+    request: PlanRequest,
+    tools: KnowledgeTools | None = None,
+    *,
+    world: Assumptions = DEFAULT_WORLD,
+    trials: int = 100,
+    seed: int = 11,
+) -> list[Option]:
+    """把四条路摆在一起：不动 / 砍拍摄 / 多订留白。
+
+    每个选项都真跑一遍模拟，不是拿前面的数字拼出来的。这也是唯一一个
+    「同时用到 radius、recovery、booking、simulation」四个模块的函数——
+    它存在的理由是：客户只会问「我该怎么办」，不会问「δ* 是多少」。
+    """
+    from .booking import booking_for, pad_gaps
+    from .robustness import fragility, robustify
+
+    options: list[Option] = []
+    base = simulate(plan, request, tools, trials=trials, seed=seed, assumptions=world)
+    options.append(
+        Option(
+            name="什么都不动",
+            p_delivered=base.p_delivered,
+            radius=fragility(plan, request, tools, certify=False).radius_minutes,
+            note="最省，也最脆",
+        )
+    )
+
+    cut = robustify(plan, request, 5, tools)
+    if cut is not None:
+        cut_sim = simulate(cut, request, tools, trials=trials, seed=seed, assumptions=world)
+        options.append(
+            Option(
+                name="砍拍摄换 5 分钟容错",
+                p_delivered=cut_sim.p_delivered,
+                radius=fragility(cut, request, tools, certify=False).radius_minutes,
+                shoot_minutes_lost=_shoot_minutes(plan) - _shoot_minutes(cut),
+                note="花的是以后修复要用的余量",
+            )
+        )
+
+    quote = booking_for(plan, request, 5)
+    padded = pad_gaps(plan, 5)
+    if padded is not None and quote.achievable:
+        longer = type(request)(**{**request.__dict__, "hours": quote.required_hours})
+        pad_sim = simulate(padded, longer, tools, trials=trials, seed=seed, assumptions=world)
+        options.append(
+            Option(
+                name="多订留白换 5 分钟容错",
+                p_delivered=pad_sim.p_delivered,
+                radius=fragility(padded, longer, tools, certify=False).radius_minutes,
+                extra_booking_minutes=quote.added_minutes,
+                note="花的是钱（更长的预约），不动内容",
+            )
+        )
+    return options
+
+
+def format_recommendation(options: list[Option], world: Assumptions) -> str:
+    """客户视角的一张表：每条路的价钱和交付率。"""
+    if not options:
+        return "（没有可比较的方案）"
+    lines = ["", f"怎么办：四种付法的价钱与交付率（世界假设：{world.name}）", "-" * 88]
+    lines.append(f"  {'选项':<24} {'交付率':>8}  {'代价':<24} 说明")
+    best = max(options, key=lambda o: o.p_delivered)
+    for option in options:
+        if option.extra_booking_minutes:
+            price = f"多订 {option.extra_booking_minutes} 分钟"
+        elif option.shoot_minutes_lost:
+            price = f"少拍 {option.shoot_minutes_lost} 分钟"
+        else:
+            price = "——"
+        flag = "★" if option is best else " "
+        lines.append(
+            f"{flag} {option.name:<24} {option.p_delivered:>7.1%}  {price:<24} {option.note}"
+        )
+    lines.append("-" * 88)
+    lines.append(f"  交付率最高的是「{best.name}」。价格写在上面，值不值由客户决定。")
+    return "\n".join(lines)
 
 
 def format_simulation(report: SimulationReport) -> str:

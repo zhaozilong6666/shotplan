@@ -167,6 +167,13 @@ def _booking_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _simulation_summary(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not raw:
+        return None
+    keep = ("trials", "p_delivered", "p_any", "delivered", "repaired", "degraded", "failed", "assumptions")
+    return {key: raw.get(key) for key in keep}
+
+
 def snapshot(data: dict[str, Any]) -> dict[str, Any]:
     plan = data.get("plan") or {}
     validation = data.get("validation") or {}
@@ -199,6 +206,7 @@ def snapshot(data: dict[str, Any]) -> dict[str, Any]:
         "faults": _faults_summary(data.get("faults")),
         "recovery": _recovery_summary(data.get("recovery")),
         "booking": _booking_summary(data.get("booking")),
+        "simulation": _simulation_summary(data.get("simulation")),
     }
 
 

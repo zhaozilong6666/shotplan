@@ -150,6 +150,19 @@
       '<p class="hint">代价记的是拍摄时长：多扛一分钟，就少拍一分钟。</p></div>';
   }
 
+  function renderSimulation(item) {
+    var sim = item.simulation;
+    if (!sim || !sim.trials) return "";
+    var a = sim.assumptions || {};
+    return '<div class="section-title"><h3>交付率</h3><span>' + esc(sim.trials) + ' 轮</span></div>' +
+      '<div class="issues"><p><b>' + esc((sim.p_delivered * 100).toFixed(1)) +
+      '%</b> 完好交付；' + esc(sim.degraded) + " 轮降级、" + esc(sim.failed) + " 轮失败。</p>" +
+      "<p>假设世界：延误 " + esc(Math.round((a.delay_probability || 0) * 100)) + "%（" +
+      esc((a.delay_minutes || [0, 0])[0]) + "–" + esc((a.delay_minutes || [0, 0])[1]) +
+      " 分钟）、闭馆 " + esc(Math.round((a.closure_probability || 0) * 100)) + "%。</p>" +
+      '<p class="hint">这是假设，不是测量：只用来比较方案，不要外推到真实世界。</p></div>';
+  }
+
   function renderBooking(item) {
     var b = item.booking;
     if (!b || !b.points.length) return "";
@@ -280,6 +293,7 @@
     html += renderFaults(item);
     html += renderRecovery(item);
     html += renderBooking(item);
+    html += renderSimulation(item);
     html += renderPlanMeta(item);
     el("view").innerHTML = html || (slots.length ? "" : '<p class="hint">这份结果没有时间块。</p>');
   }

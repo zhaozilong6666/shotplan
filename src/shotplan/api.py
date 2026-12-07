@@ -59,6 +59,7 @@ from .pipeline import run_plan
 from .recovery import recovery_headroom
 from .remote import RemoteRunSink
 from .robustness import fragility as plan_fragility
+from .simulation import simulate
 from .storage import (
     RunSink,
     RunStore,
@@ -666,6 +667,7 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
         faults_payload = None
         recovery_payload = None
         booking_payload = None
+        simulation_payload = None
         if result.status == "ok" and result.plan.slots:
             fragility_payload = plan_fragility(result.plan, result.request).to_dict()
             # 0.3ms: cheap enough to answer "and what if the venue is closed?"
@@ -675,6 +677,9 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
             # overrun is survivable if you cut 20 minutes of shooting").
             recovery_payload = recovery_headroom(result.plan, result.request).to_dict()
             booking_payload = booking_headroom(result.plan, result.request).to_dict()
+            # ~10ms for 100 trials: the only number on the page a client reads
+            # without being taught what a radius is.
+            simulation_payload = simulate(result.plan, result.request, trials=100).to_dict()
         queue_ms = (thread_started - endpoint_started) * 1000
         pipeline_ms = result.trace.wall_duration_ms or result.trace.total_duration_ms
         persist_ms = timed_sink.last_ms if timed_sink is not None else 0.0
@@ -688,6 +693,8 @@ async def create_plan(request: Request, cfg: SettingsDep) -> JSONResponse:
             body["recovery"] = recovery_payload
         if booking_payload is not None:
             body["booking"] = booking_payload
+        if simulation_payload is not None:
+            body["simulation"] = simulation_payload
         response = JSONResponse(
             body,
             headers={

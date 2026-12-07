@@ -184,7 +184,7 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 37.0,
+            "gain_median": 74.5,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
@@ -247,6 +247,24 @@ window.SHOTPLAN_DEMO = {
                 "note": "延长预约即可，不用砍拍摄"
               }
             ]
+          },
+          "simulation": {
+            "trials": 100,
+            "p_delivered": 0.84,
+            "p_any": 0.84,
+            "delivered": 61,
+            "repaired": 23,
+            "degraded": 0,
+            "failed": 16,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         },
         "naive": {
@@ -450,6 +468,24 @@ window.SHOTPLAN_DEMO = {
             "current_hours": 6.0,
             "max_target": 0,
             "points": []
+          },
+          "simulation": {
+            "trials": 0,
+            "p_delivered": 0.0,
+            "p_any": 0.0,
+            "delivered": 0,
+            "repaired": 0,
+            "degraded": 0,
+            "failed": 0,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         }
       }
@@ -601,7 +637,7 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 2,
-            "gain_median": 45.0,
+            "gain_median": 52.0,
             "point_count": 3,
             "worst": {
               "slot_index": 2,
@@ -664,6 +700,24 @@ window.SHOTPLAN_DEMO = {
                 "note": "延长预约即可，不用砍拍摄"
               }
             ]
+          },
+          "simulation": {
+            "trials": 100,
+            "p_delivered": 0.67,
+            "p_any": 0.67,
+            "delivered": 67,
+            "repaired": 0,
+            "degraded": 0,
+            "failed": 33,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         },
         "naive": {
@@ -876,6 +930,24 @@ window.SHOTPLAN_DEMO = {
             "current_hours": 3.0,
             "max_target": 0,
             "points": []
+          },
+          "simulation": {
+            "trials": 0,
+            "p_delivered": 0.0,
+            "p_any": 0.0,
+            "delivered": 0,
+            "repaired": 0,
+            "degraded": 0,
+            "failed": 0,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         }
       }
@@ -1060,7 +1132,7 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 45.0,
+            "gain_median": 89.0,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
@@ -1123,6 +1195,24 @@ window.SHOTPLAN_DEMO = {
                 "note": "延长预约即可，不用砍拍摄"
               }
             ]
+          },
+          "simulation": {
+            "trials": 100,
+            "p_delivered": 0.84,
+            "p_any": 0.84,
+            "delivered": 61,
+            "repaired": 23,
+            "degraded": 0,
+            "failed": 16,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         },
         "naive": {
@@ -1335,6 +1425,24 @@ window.SHOTPLAN_DEMO = {
             "current_hours": 6.0,
             "max_target": 0,
             "points": []
+          },
+          "simulation": {
+            "trials": 0,
+            "p_delivered": 0.0,
+            "p_any": 0.0,
+            "delivered": 0,
+            "repaired": 0,
+            "degraded": 0,
+            "failed": 0,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         }
       }
@@ -1523,7 +1631,7 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 37.0,
+            "gain_median": 74.5,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
@@ -1586,6 +1694,24 @@ window.SHOTPLAN_DEMO = {
                 "note": "延长预约即可，不用砍拍摄"
               }
             ]
+          },
+          "simulation": {
+            "trials": 100,
+            "p_delivered": 0.84,
+            "p_any": 0.84,
+            "delivered": 61,
+            "repaired": 23,
+            "degraded": 0,
+            "failed": 16,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         },
         "naive": {
@@ -1810,6 +1936,24 @@ window.SHOTPLAN_DEMO = {
             "current_hours": 6.0,
             "max_target": 0,
             "points": []
+          },
+          "simulation": {
+            "trials": 0,
+            "p_delivered": 0.0,
+            "p_any": 0.0,
+            "delivered": 0,
+            "repaired": 0,
+            "degraded": 0,
+            "failed": 0,
+            "assumptions": {
+              "delay_probability": 0.55,
+              "delay_minutes": [
+                5,
+                30
+              ],
+              "closure_probability": 0.1,
+              "name": "默认"
+            }
           }
         }
       }
@@ -1889,7 +2033,8 @@ window.SHOTPLAN_DEMO = {
           "fragility": null,
           "faults": null,
           "recovery": null,
-          "booking": null
+          "booking": null,
+          "simulation": null
         }
       }
     }

@@ -442,6 +442,21 @@
           esc(option.score.toFixed(3)) + "</div>";
       });
     }
+    if (r.simulation && r.simulation.trials) {
+      var sim = r.simulation;
+      html += "<h4 style='margin:22px 0 12px;font-size:13px'>交付率：在假设世界里跑 " +
+        esc(sim.trials) + " 轮</h4>";
+      html += '<div class="summary">' +
+        '<div class="stat ' + (sim.p_delivered >= 0.8 ? "ok" : "fail") + '"><b>' +
+        esc((sim.p_delivered * 100).toFixed(1)) + '%</b><span>完好交付</span></div>' +
+        '<div class="stat"><b>' + esc(sim.degraded) + '</b><span>降级（丢内容）</span></div>' +
+        '<div class="stat"><b>' + esc(sim.failed) + '</b><span>失败</span></div></div>';
+      html += '<div class="issue soft">延误 ' +
+        esc(Math.round(sim.assumptions.delay_probability * 100)) + '%（' +
+        esc(sim.assumptions.delay_minutes[0]) + '–' + esc(sim.assumptions.delay_minutes[1]) +
+        " 分钟）、闭馆 " + esc(Math.round(sim.assumptions.closure_probability * 100)) +
+        '% 的假设世界里。这是假设，不是测量——只用来比较方案，不要外推。</div>';
+    }
     html += "<h4 style='margin:22px 0 12px;font-size:13px'>校验明细</h4>";
     if (!v.issues.length) {
       html += '<div class="issue soft" style="background:var(--good-soft);border-color:var(--good)">全部约束通过，没有发现问题。</div>';

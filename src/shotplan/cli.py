@@ -19,6 +19,7 @@ from .faults import fault_tolerance, format_faults
 from .pipeline import run_plan
 from .recovery import format_recovery, recovery_headroom
 from .robustness import format_frontier, format_report, fragility, frontier
+from .simulation import WORLD_BY_NAME, format_recommendation, recommend
 from .storage import RunStore
 from .tracing import trace_to_markdown
 
@@ -202,6 +203,29 @@ def cmd_fragility(args: argparse.Namespace) -> int:
     return 0 if report.verified else 4
 
 
+def cmd_quote(args: argparse.Namespace) -> int:
+    """四条路摆一张表：不动 / 砍拍摄 / 多订留白，各自的价钱与交付率。"""
+    request = _request_from_args(args)
+    settings = get_settings()
+    provider: PlanProvider = (
+        MockProvider(mode=args.mock_mode) if args.mock_mode else build_provider(settings)
+    )
+    result = run_plan(request, provider=provider, settings=settings)
+    if result.status == "infeasible":
+        _print_infeasible(result)
+        return 3
+
+    world = WORLD_BY_NAME[args.world]
+    options = recommend(result.plan, result.request, world=world)
+    if args.json:
+        print(json.dumps([o.to_dict() for o in options], ensure_ascii=False, indent=2))
+    else:
+        _print_timeline(result.plan)
+        print(format_recommendation(options, world))
+        print()
+    return 0
+
+
 def cmd_rules(_args: argparse.Namespace) -> int:
     print(f"{'CODE':<20} {'SEVERITY':<9} RULE / WHY")
     print("-" * 100)
@@ -332,6 +356,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出代价曲线：多一分钟抗延误要牺牲多少拍摄时长与分数",
     )
     p.set_defaults(func=cmd_fragility)
+
+    p = sub.add_parser("quote", help="怎么办：不动 / 砍拍摄 / 多订留白，价钱与交付率")
+    p.add_argument("--city", default="xian")
+    p.add_argument("--date", default="2026-10-04")
+    p.add_argument("--hours", type=float, default=6.0)
+    p.add_argument("--budget", type=int, default=1500)
+    p.add_argument("--party", type=int, default=1)
+    p.add_argument("--style", default="tang")
+    p.add_argument("--preference", default="")
+    p.add_argument("--avoid", default="")
+    p.add_argument("--mock-mode", choices=["good", "naive"], help="强制使用离线 mock")
+    p.add_argument("--world", choices=["default", "mild", "severe", "fickle"], default="default",
+                   help="世界假设：标准 / 温和 / 严苛 / 场地不稳")
+    p.add_argument("--json", action="store_true", help="输出完整 JSON")
+    p.set_defaults(func=cmd_quote)
 
     p = sub.add_parser("config", help="显示当前配置（隐藏密钥）")
     p.set_defaults(func=cmd_config)
