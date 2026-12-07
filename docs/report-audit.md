@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 133 份（671 KB） |
+| 扫描报告 | 133 份（674 KB） |
 | 脚本生成 | 65 份，来自 37 个生成器 |
 | 人写报告 | 68 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -100,7 +100,7 @@
 | `multi-turn-attribution.md` | 0.904 | `evaluation.md` | 0.096 |
 | `ingest.md` | 0.899 | `knowledge-contract.md` | 0.101 |
 | `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
-| `intelligence-roadmap.md` | 0.870 | `architecture.md` | 0.130 |
+| `intelligence-roadmap.md` | 0.871 | `architecture.md` | 0.129 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
 | `plan-ir.md` | 0.868 | `FRAMEWORK.md` | 0.132 |
 | `city-coverage.md` | 0.864 | `evaluation.md` | 0.136 |
@@ -166,4 +166,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`0099846a2bbf7e18`（内容变化时此值必变）_
+_语料指纹：`8d5a3d7c89090aa0`（内容变化时此值必变）_

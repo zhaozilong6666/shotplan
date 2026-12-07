@@ -112,6 +112,87 @@ def hours_curve() -> dict[str, Any]:
     }
 
 
+# 第四问：客户想更稳时，通常会被建议「多给点预算」「多订点时间」「少去一个地方」。
+# 这一节把六种直觉各跑一遍，预测只有「明确留白」有效，其余五种是这个规划器的填充
+# 策略下的空转——它们改变的是内容，而内容会被重新填满。
+LEVER_CITIES = ("xian", "hangzhou", "luoyang", "suzhou", "nanjing")
+PAD_SMALL = 15
+PAD_LARGE = 30
+
+
+def _baseline_request(city: str) -> PlanRequest:
+    return PlanRequest(city=city, date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+
+
+def levers() -> dict[str, Any]:
+    from dataclasses import replace as _replace
+
+    from shotplan.agents.validator import validate
+    from shotplan.booking import booking_for, pad_gaps
+    from shotplan.knowledge.tools import get_tools
+    from shotplan.robustness import fragility
+
+    provider = MockProvider(mode="good")
+    kb = get_tools()
+    rows: list[dict[str, Any]] = []
+
+    def measure(name: str, city: str, request: PlanRequest, *, pad: int = 0) -> None:
+        result = run_plan(request, provider=provider, max_repairs=1)
+        if result.status != "ok" or not result.validation.hard_pass or not result.plan.slots:
+            rows.append({"lever": name, "city": city, "radius": None, "score": None})
+            return
+        plan = result.plan
+        if pad:
+            # Padding every seam by `pad` costs `pad` per seam, not `pad` in
+            # total: the booking has to grow by the sum of the deficits, which
+            # is exactly what booking_for computes. Using pad/60 here made the
+            # padded plan longer than its own booking and the control failed.
+            quote = booking_for(plan, request, pad)
+            plan = pad_gaps(plan, pad)
+            request = _replace(request, hours=quote.required_hours)
+        report = fragility(plan, request, certify=False)
+        rows.append(
+            {
+                "lever": name,
+                "city": city,
+                "radius": report.radius_minutes,
+                "score": validate(plan, request, kb).score,
+            }
+        )
+
+    for city in LEVER_CITIES:
+        base = _baseline_request(city)
+        measure("现状", city, base)
+        measure("预算 +30%", city, _replace(base, budget_cny=int(base.budget_cny * 1.3)))
+        measure("预约 +1 小时（不加留白）", city, _replace(base, hours=base.hours + 1))
+        outdoor = [item["id"] for item in kb.locations(city) if not item["indoor"]]
+        keep = outdoor[0]
+        measure("只去一个外景地", city, _replace(base, avoid=[i for i in outdoor if i != keep]))
+        measure(f"明确留白 {PAD_SMALL} 分钟", city, base, pad=PAD_SMALL)
+        measure(f"明确留白 {PAD_LARGE} 分钟", city, base, pad=PAD_LARGE)
+
+    by_lever: dict[str, list[float]] = {}
+    for row in rows:
+        if row["radius"] is None:
+            continue
+        by_lever.setdefault(row["lever"], []).append(float(row["radius"]))
+    summary = {
+        name: {
+            "radius_median": _median(values),
+            "radius_min": min(values),
+            "cities": len(values),
+        }
+        for name, values in by_lever.items()
+    }
+    return {"rows": rows, "summary": summary}
+
+
+def _target_of(name: str) -> int:
+    """从改法名字里取回目标分钟数，避免报告里再抄一遍常量。"""
+    digits = "".join(ch for ch in name if ch.isdigit())
+    return int(digits) if digits else 0
+
+
 def _minutes(hhmm: str) -> int:
     hour, minute = hhmm.split(":")
     return int(hour) * 60 + int(minute)
@@ -189,6 +270,7 @@ def run_lab() -> dict[str, Any]:
         "recovery_gain_median": _median([r["recovery_gain_median"] for r in rows]),
         "recovery_cost_median": _median([r["recovery_cost_median"] for r in rows]),
         "hours": hours_curve(),
+        "levers": levers(),
         "worst_is_tail_share": (
             round(sum(1 for r in rows if r["worst_is_tail"]) / measured, 4) if measured else 0.0
         ),
@@ -234,6 +316,13 @@ def problems(data: dict[str, Any]) -> list[str]:
             f"median repair cost {data['recovery_cost_median']:g} shooting minutes exceeds "
             f"{MAX_REPAIR_COST_MEDIAN}"
         )
+    levers_summary = data["levers"]["summary"]
+    for name in ("预算 +30%", "预约 +1 小时（不加留白）", "只去一个外景地"):
+        if levers_summary.get(name, {}).get("radius_median", 0) > 0:
+            out.append(f"lever '{name}' moved the radius on its own: the no-free-lunch expectation is refuted")
+    for name in (f"明确留白 {PAD_SMALL} 分钟",):
+        if levers_summary.get(name, {}).get("radius_median", 0) < PAD_SMALL:
+            out.append(f"explicit padding of {PAD_SMALL} min did not reach {PAD_SMALL}: padding is broken")
     hours = data["hours"]
     if not hours["radius_all_zero"]:
         out.append(
@@ -337,6 +426,32 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "半径恒为 0，结构上限恒等于宽限。想用时间买容错，必须明确说「这几十分钟不要排东西」，"
         "也就是 `booking.py` 做的事。这条结论如果哪天被推翻（某个时长下半径不再为 0），"
         "说明规划器的填充策略变了，应该先查那里，而不是先改指标。",
+        "",
+        "## 该改哪个需求？六种直觉跑一遍",
+        "",
+        "客户想要更稳，最常听到的建议是「多给点预算」「多订点时间」「少去一个地方」。"
+        "把六种改法各跑一遍（五城同一份 brief），看半径动不动：",
+        "",
+        "| 改法 | 半径中位 | 结论 |",
+        "| --- | ---: | --- |",
+    ]
+    for name, stats in data["levers"]["summary"].items():
+        if stats["radius_median"] <= 0:
+            verdict = "空转（内容被重新填满）"
+        elif "留白" in name and stats["radius_median"] < _target_of(name):
+            verdict = "有效，但被收尾块顶住"
+        else:
+            verdict = "有效"
+        lines.append(f"| {name} | {stats['radius_median']:g} 分 | {verdict} |")
+    lines += [
+        "",
+        "留白 30 分钟只拿到 15 分，因为**最弱环节是收尾块**：它自己的容错上限就是宽限期，"
+        "补进去的时间越多，它的余量反而被吃得越干净。这和 recovery 里「收尾块没有修复空间」"
+        "是同一个结构的第三种表现——要突破它，只能让收尾那一块不排在最后。",
+        "",
+        "只有**明确留白**能买到容错。加预算、加预约、砍地点都在改变内容，而内容会被"
+        "重新填满——规划器不知道「留一点空」是一种需求。这条也解释了为什么 `booking.py` "
+        "必须显式补 gap：单纯延长预约并不产生留白（见上一节）。",
         "",
         "## 这说明什么，不说明什么",
         "",
