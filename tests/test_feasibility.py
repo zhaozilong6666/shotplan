@@ -67,7 +67,7 @@ def test_required_places_that_do_not_fit_are_refused(tools):
     """
     brief = PlanRequest(
         city="chengdu",
-        hours=3,
+        hours=2,
         styles=["tang"],
         must_include=["wuhouci", "dongjiao_memory"],
     )

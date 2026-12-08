@@ -22,7 +22,7 @@
 | `MIN_ALTERNATIVES` | 1 | 设计选择 | 1 src | `soft:NO_ALTERNATIVE` | alternatives | — | — |
 | `MIN_FEASIBLE_HOURS` | 1.5 | 设计选择 | 1 src | `gate:feasibility` | hours-floor | feasibility/no-min-hours | — |
 | `MIN_SHOOT_BLOCK_FLOOR` | 30 | 实测 | 0 | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
-| `MIN_SHOOT_BLOCK_MINUTES` | 60 | 设计选择 | 2 src | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
+| `MIN_SHOOT_BLOCK_MINUTES` | 60 | 设计选择 | 1 src | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
 | `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
 | `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 8 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
@@ -91,7 +91,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:22`
 - 注释：A shoot block shorter than this is not worth setting up lights for. This is the CEILING: with time to spare, a block should be at least this long.
-- 按名绑定（2 个模块 / 2 处使用）：`src/shotplan/domain/feasibility.py`（L171）；`src/shotplan/light.py`（L94）
+- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L94）
 - 同文件内使用：L34, L210, L260
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`

@@ -71,6 +71,9 @@ def _resolve_delta(
         result.rejected.append(f"patch {index}: {field_name} 不支持增量")
         return None
     delta = item.get("delta")
+    if delta is None:
+        result.rejected.append(f"patch {index}: delta is missing")
+        return None
     try:
         delta = float(delta)
     except (TypeError, ValueError):

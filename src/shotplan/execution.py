@@ -245,7 +245,7 @@ def execute_once(
     # 于是「闭馆 10%」跑出来 rigid 100%——扰动根本没发生。
     kb = tools if tools is not None else get_tools()
     venues = sorted({s.location_id for s in work.slots if s.activity == "shoot"})
-    local_tools = kb
+    local_tools: KnowledgeTools | ClosedWorld = kb
     if closure_probability > 0 and venues and rng.random() < closure_probability:
         closed = rng.choice(venues)
         if policy == "absorb":
@@ -266,7 +266,7 @@ def execute_once(
         elif policy == "sacrifice":
             work = _drop_venue(work, closed)
         local_tools = ClosedWorld(kb, closed)
-    tools = local_tools
+    tools = local_tools  # type: ignore[assignment]
     bad_day_delay = 0
     if correlation > 0 and rng.random() < delay_probability * correlation:
         bad_day_delay = rng.randint(*delay_minutes)

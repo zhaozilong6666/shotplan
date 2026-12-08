@@ -10,15 +10,15 @@ these are detected deterministically BEFORE generation. See ADR 0007.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date
 from typing import Any
 
 from .constraints import (
     MIN_FEASIBLE_HOURS,
-    MIN_SHOOT_BLOCK_MINUTES,
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
     STYLING_FLOOR_MINUTES,
+    min_shoot_block_minutes,
 )
 from .models import PlanRequest
 
@@ -55,7 +55,7 @@ class FeasibilityReport:
 
 def _is_iso_date(value: str) -> bool:
     try:
-        datetime.strptime(value, "%Y-%m-%d")
+        date.fromisoformat(value)
     except (TypeError, ValueError):
         return False
     return True
@@ -168,7 +168,7 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
     #   transfer sits between places rather than one per place.
     required_places = [item for item in locations if item["id"] in set(req.must_include)]
     if required_places:
-        shoot_minutes = MIN_SHOOT_BLOCK_MINUTES * len(required_places)
+        shoot_minutes = sum(min_shoot_block_minutes(req.hours) for _ in required_places)
         styling = STYLING_FLOOR_MINUTES
         transfer = MIN_TRANSFER_MINUTES * max(0, len(required_places) - 1)
         needed = shoot_minutes + styling + transfer

@@ -15,7 +15,6 @@ import pytest
 
 from shotplan.agent import ACTIONS, decide, run_agent
 from shotplan.brief import understand
-from shotplan.knowledge.tools import get_tools
 
 
 def test_actions_are_a_small_closed_set():

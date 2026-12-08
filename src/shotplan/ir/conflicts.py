@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .constraints import ConstraintGraph
+from .constraints import Constraint, ConstraintGraph
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class Conflict:
 
 def find_conflicts(graph: ConstraintGraph) -> list[Conflict]:
     conflicts: list[Conflict] = []
-    by_field = {}
+    by_field: dict[str, list[Constraint]] = {}
     for constraint in graph.constraints:
         by_field.setdefault(constraint.field, []).append(constraint)
 
