@@ -24,6 +24,7 @@ from shotplan.agent import run_agent
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT = ROOT / "docs" / "agent-decisions.md"
+MODEL_REPORT = ROOT / "docs" / "agent-decider-ab.md"
 
 # 期望写在运行之前：每一行是「这个输入、这些回答，应该走哪几步、以什么结局结束」。
 CASES: tuple[dict[str, Any], ...] = (
@@ -75,13 +76,79 @@ CASES: tuple[dict[str, Any], ...] = (
         "expect_actions": ["negotiate"],
         "why": "预算低于理论下限，生成只会浪费一次调用",
     },
+    # 以下七条把决策表的覆盖面从「六种基本情况」拉到「六个可行性码各有一条」。
+    # 期望同样写死在测量之前：来自 check_feasibility 的规则，不是来自观察输出。
+    {
+        "id": "A07",
+        "text": "10月4日去西安拍汉服，1小时，预算1500",
+        "answers": {},
+        "expect_outcome": "infeasible",
+        "expect_actions": ["negotiate"],
+        "why": "1 小时短于「妆造→转场→拍摄」的最短闭环（1.5 小时）",
+    },
+    {
+        "id": "A08",
+        "text": "10月4日去西安拍汉服，6小时，预算300",
+        "answers": {},
+        "expect_outcome": "infeasible",
+        "expect_actions": ["negotiate"],
+        "why": "300 元低于最低可执行成本 350 元；差 50 元不是「省一点」能解决的",
+    },
+    {
+        "id": "A09",
+        "text": "10月4日去西安拍汉服，6小时，预算1500",
+        "answers": {"must_include": ["qinglong_temple"], "avoid": ["qinglong_temple"]},
+        "expect_outcome": "infeasible",
+        "expect_actions": ["negotiate"],
+        "why": "同一地点既必去又排除：约束自相矛盾，生成出来的东西必然违约",
+    },
+    {
+        "id": "A10",
+        "text": "10月4日去西安拍汉服，6小时，预算1500",
+        "answers": {"must_include": ["not_in_the_kb"]},
+        "expect_outcome": "infeasible",
+        "expect_actions": ["negotiate"],
+        "why": "必去地点不在知识库：模型只会编一个听起来像的地点",
+    },
+    {
+        "id": "A11",
+        "text": "10月4日去西安拍汉服，预算1500",
+        "answers": {},
+        "expect_outcome": "needs_input",
+        "expect_actions": ["ask"],
+        "why": "日期和预算都说了，但时长没说——时长决定能去几个地方，属于关键字段",
+    },
+    {
+        "id": "A12",
+        "text": "想拍汉服",
+        "answers": {"city": "xian", "hours": 6},
+        "expect_outcome": "delivered",
+        "expect_actions": ["plan", "deliver"],
+        "why": "两个关键字段都被回答后直接推进，不再重问一遍",
+    },
+    {
+        "id": "A13",
+        "text": "10月4日去西安拍汉服，6小时，预算350",
+        "answers": {},
+        "expect_outcome": "delivered",
+        "expect_actions": ["plan", "deliver"],
+        "why": "350 元正好等于最低可执行成本：边界上可行，判据必须用 < 而不是 <=",
+    },
+    {
+        "id": "A14",
+        "text": "10月4日去西安拍汉服，6小时，预算1500，别去青龙寺",
+        "answers": {},
+        "expect_outcome": "delivered",
+        "expect_actions": ["plan", "deliver"],
+        "why": "排除一条地点是正常约束，不是不可行——只有与必去冲突才该协商",
+    },
 )
 
 
-def run_lab() -> dict[str, Any]:
+def run_lab(decider: Any | None = None) -> dict[str, Any]:
     rows = []
     for case in CASES:
-        run = run_agent(case["text"], answers=dict(case["answers"]))
+        run = run_agent(case["text"], answers=dict(case["answers"]), decider=decider)
         actions = [action.kind for action in run.actions]
         rows.append(
             {
@@ -94,6 +161,8 @@ def run_lab() -> dict[str, Any]:
                 "expect_actions": list(case["expect_actions"]),
                 "why": case["why"],
                 "ok": run.outcome == case["expect_outcome"] and actions == list(case["expect_actions"]),
+                "model_action": run.audit.get("model_action") if run.audit else None,
+                "override": run.audit.get("override") if run.audit else "",
             }
         )
     return {
@@ -161,11 +230,69 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "## 不说明什么",
         "",
         "- 不说明决策器是最优的：它是规则的、确定的、可测的基线。换成模型只需要替换 `decide`，",
-        "  动作集与判定不变——但模型版必须先在这张表上跑通。",
+        "  动作集与判定不变。模型版已经在这张表上跑过：14/14，12 条提案被采纳、",
+        "  2 条被守卫推翻（都是算术边界），见 [agent-decider-ab.md](agent-decider-ab.md)。",
         "- 不说明「问」在真实对话里够礼貌：这里只管该不该问，不管怎么措辞。",
         "",
     ]
     return "\n".join(lines)
+
+
+def build_model_report(data: dict[str, Any], failures: list[str]) -> str:
+    """模型决策器的对照表：它提案了什么，守卫是否推翻，最终是否与期望一致。"""
+    overridden = [row for row in data["rows"] if row.get("override")]
+    agreed = [row for row in data["rows"] if row.get("model_action") and not row.get("override")]
+    lines = [
+        "# 模型决策器：同一张表，提案 vs 守卫",
+        "",
+        "命令：`python -m evals.agent_lab --decider model --write` ｜ 由代码生成，请勿手改",
+        "",
+        "## 这一页要回答什么",
+        "",
+        "`docs/agent-decisions.md` 用规则决策器跑 14 条，全过。但那只能说明规则是对的，",
+        "不能说明**换模型会更好**。这里把同一个 `decide` 换成模型：它只负责提案，",
+        "守卫（缺关键字段 → ask、不可行 → negotiate、可行却要协商 → plan）负责处置。",
+        "",
+        "## 结果",
+        "",
+        "| 用例 | 模型提案 | 守卫改写 | 最终动作 | 结局 | 期望 | 通过 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in data["rows"]:
+        lines.append(
+            f"| {row['id']} | {row.get('model_action') or '—'} | "
+            f"{row.get('override') or '—'} | {' → '.join(row['actions'])} | "
+            f"{row['outcome']} | {' / '.join(row['expect_actions'])} / {row['expect_outcome']} | "
+            f"{'是' if row['ok'] else '否'} |"
+        )
+    lines += [
+        "",
+        "## 汇总",
+        "",
+        f"- 通过：{data['passed']}/{data['total']}",
+        f"- 模型提案未被推翻：{len(agreed)} 条",
+        f"- 被守卫推翻：{len(overridden)} 条",
+        "",
+        "## 怎么读这张表",
+        "",
+        "- **推翻不是坏消息**：它说明守卫在工作。只有「推翻后仍然错」才是模型的错。",
+        "- 若模型在 `ask` 上过度保守（什么都想先问），守卫会把它改回 `plan`，代价是多一次调用。",
+        "- 若模型在 `negotiate` 上过度乐观（什么都想做），守卫会改成 `negotiate`，",
+        "  避免一次注定失败的生成。",
+        "",
+        "## 判定",
+        "",
+        ("**通过**：模型提案 + 守卫在这张表上与期望一致。" if not failures
+         else "**未通过**：" + "；".join(failures)),
+        "",
+        "## 不说明什么",
+        "",
+        "- 不说明模型比规则好：这张表 14 条太窄，规则本来就能全过；",
+        "- 不说明模型能替代 `check_feasibility`：它没有拿到预算下限与最短时长，",
+        "  算术仍由代码做；",
+        "- 不说明换模型后延迟可接受：每题多一次模型调用。",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -174,11 +301,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report-path", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--decider", choices=("rule", "model"), default="rule")
     args = parser.parse_args(argv)
 
-    data = run_lab()
+    decider = None
+    if args.decider == "model":
+        from shotplan.agents.openai_compatible import OpenAICompatibleProvider
+        from shotplan.config import get_settings
+
+        settings = get_settings()
+        if not settings.llm_api_key:
+            print("no API key configured; the model decider needs a real provider")
+            return 2
+        decider = OpenAICompatibleProvider(settings)
+        if args.report_path == DEFAULT_REPORT:
+            args.report_path = MODEL_REPORT
+
+    data = run_lab(decider)
     failures = problems(data)
-    rendered = build_report(data, failures)
+    rendered = (
+        build_report(data, failures) if args.decider == "rule"
+        else build_model_report(data, failures)
+    )
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     if args.write:

@@ -233,3 +233,24 @@ def build_constraint_prompt(request: PlanRequest, graph: Any, text: str) -> str:
         + text
         + "\n\nReturn only the JSON object."
     )
+
+
+ACTION_SYSTEM = """You choose ONE next action for a travel-photo planning agent.
+
+The user typed one brief. A parser has already turned it into fields and recorded,
+for each field, whether the user actually said it ("stated") or it was guessed.
+
+Pick exactly one action from: ask | negotiate | plan | deliver | stop.
+
+- ask: a critical field (city, hours) was guessed, not stated. Guessing decides the
+  shape of the schedule, so ask instead.
+- negotiate: the request cannot produce an executable schedule (too short, too
+  cheap, contradictory constraints, unknown place). Generating would waste a call.
+- plan: everything needed is stated and the request is plausible.
+- deliver: you already produced a valid plan and nothing is broken.
+- stop: you produced a plan that still violates hard rules after repair; do not
+  hand it over.
+
+Answer as JSON: {"action": "...", "reason": "one short sentence"}.
+Do not do arithmetic. Do not invent limits you were not given.
+"""

@@ -61,6 +61,8 @@ class AgentRun:
     actions: list[Action] = field(default_factory=list)
     result: PlanResult | None = None
     outcome: str = "incomplete"  # needs_input | infeasible | delivered | failed
+    # 模型决策器的审计：提案了什么、被守卫改成了什么、为什么。
+    audit: dict[str, Any] = field(default_factory=dict)
     questions: list[dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -70,6 +72,7 @@ class AgentRun:
             "actions": [a.to_dict() for a in self.actions],
             "questions": list(self.questions),
             "understanding": self.understanding.to_dict() if self.understanding else None,
+            "audit": dict(self.audit),
             "result": self.result.to_dict() if self.result else None,
         }
 
@@ -127,6 +130,89 @@ def decide(
     return Action(kind="plan", reason="信息齐全且需求可行")
 
 
+def decision_payload(understanding: BriefUnderstanding, text: str) -> dict[str, Any]:
+    """What the model is allowed to see when it picks an action.
+
+    It sees the parsed fields and which of them the user actually said, but not
+    the feasibility limits — those are the parser's job to check, and handing
+    them over would only measure arithmetic.
+    """
+    request = understanding.request
+    return {
+        "user_text": text,
+        "fields": {
+            "city": request.city,
+            "date": request.date,
+            "hours": request.hours,
+            "budget_cny": request.budget_cny,
+            "party_size": request.party_size,
+            "styles": request.styles,
+            "must_include": request.must_include,
+            "avoid": request.avoid,
+        },
+        "sources": {a.field: a.source for a in understanding.assumptions},
+        "critical_fields": list(CRITICAL_FIELDS),
+    }
+
+
+def decide_with_model(
+    understanding: BriefUnderstanding,
+    text: str,
+    proposer: Any,
+    *,
+    tools: KnowledgeTools | None = None,
+    deadline: float | None = None,
+) -> tuple[Action, dict[str, Any]]:
+    """Model proposes an action; the same guards the rule decider uses dispose of it.
+
+    Returns the final action plus an audit record: what the model proposed, what
+    the guards changed, and why. An override is not an error — it is the whole
+    point of not letting the proposer execute.
+    """
+    kb = tools or get_tools()
+    payload = decision_payload(understanding, text)
+    try:
+        proposed = proposer.decide_action(payload, deadline=deadline)
+        raw = str(proposed.get("action") or "").strip()
+        reason = str(proposed.get("reason") or "").strip()
+    except Exception as exc:  # a provider failure must not become a decision
+        rule = decide(understanding, tools=kb)
+        return rule, {"model_action": None, "override": f"provider failed: {exc}"}
+
+    audit: dict[str, Any] = {"model_action": raw, "model_reason": reason, "override": ""}
+    if raw not in ACTIONS:
+        audit["override"] = f"unknown action {raw!r}"
+        return decide(understanding, tools=kb), audit
+
+    missing = _missing_critical(understanding)
+    report = check_feasibility(understanding.request, kb)
+
+    # Guard 1: guessed critical fields must be asked about, whatever the model said.
+    if missing and raw in ("plan", "deliver"):
+        audit["override"] = f"缺关键字段 {', '.join(missing)}，改为 ask"
+        return Action("ask", f"关键信息是猜的：{', '.join(missing)}", {"missing": missing}), audit
+    # Guard 2: an infeasible brief must be negotiated, not planned.
+    if not report.feasible and raw in ("plan", "deliver"):
+        codes = [item.code for item in report.reasons]
+        audit["override"] = f"不可行（{', '.join(codes)}），改为 negotiate"
+        return Action("negotiate", "按这个需求做不出可执行方案", {"reasons": codes}), audit
+    # Guard 3: don't ask when nothing is missing; don't negotiate when it is feasible.
+    if raw == "ask" and not missing:
+        audit["override"] = "没有缺关键字段，改为 plan"
+        return Action("plan", "信息齐全，模型误判为需要追问"), audit
+    if raw == "negotiate" and report.feasible:
+        audit["override"] = "可行性检查通过，改为 plan"
+        return Action("plan", "需求可行，模型误判为需要协商"), audit
+
+    if raw == "ask":
+        # ask 必须带上「缺什么」，否则下游无法生成追问，只能崩。
+        return Action("ask", reason or "模型判断需要追问", {"missing": missing}), audit
+    if raw == "negotiate":
+        codes = [item.code for item in report.reasons]
+        return Action("negotiate", reason or "模型判断不可行", {"reasons": codes}), audit
+    return Action(raw, reason or "模型提案", {"model": True}), audit
+
+
 def _apply_answers(understanding: BriefUnderstanding, answers: dict[str, Any]) -> BriefUnderstanding:
     """把用户对追问的回答写回需求，并把这些字段从「猜的」改成「客户说的」。
 
@@ -162,6 +248,7 @@ def run_agent(
     tools: KnowledgeTools | None = None,
     today: dt.date | None = None,
     max_repairs: int = 1,
+    decider: Any | None = None,
 ) -> AgentRun:
     """跑一次 agent：understand → 决策 → 行动 → 交付。
 
@@ -174,7 +261,14 @@ def run_agent(
     if answers:
         run.understanding = _apply_answers(run.understanding, answers)
 
-    action = decide(run.understanding, tools=kb)
+    if decider is None:
+        action = decide(run.understanding, tools=kb)
+        audit: dict[str, Any] = {}
+    else:
+        action, audit = decide_with_model(
+            run.understanding, run.text, decider, tools=kb
+        )
+        run.audit = audit
     run.actions.append(action)
 
     if action.kind == "ask":

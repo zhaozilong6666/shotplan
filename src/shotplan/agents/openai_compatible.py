@@ -22,6 +22,7 @@ from ..domain.errors import DeadlineExceeded, ProviderError
 from ..domain.models import PlanRequest
 from .base import GenerationResult
 from .prompts import (
+    ACTION_SYSTEM,
     CONSTRAINT_PROMPT_VERSION,
     CONSTRAINT_SYSTEM,
     PROMPT_VERSION,
@@ -232,6 +233,33 @@ class OpenAICompatibleProvider:
         if not isinstance(parsed, dict):
             raise ProviderError("constraint proposal must be a JSON object")
         parsed.setdefault("_prompt_version", CONSTRAINT_PROMPT_VERSION)
+        return parsed
+
+    def decide_action(self, payload: dict[str, Any], *, deadline: float | None = None) -> dict[str, Any]:
+        """Ask the model to pick one action. It does not get to execute it.
+
+        The payload deliberately omits the feasibility limits: giving them away
+        turns the decision into arithmetic, and arithmetic is what the model has
+        been repeatedly measured to get wrong. The caller validates the choice
+        against `check_feasibility` and overrides when they disagree.
+        """
+        body = {
+            "model": self.settings.llm_model,
+            "messages": [
+                {"role": "system", "content": ACTION_SYSTEM},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+        }
+        data = self._complete(body, deadline)
+        try:
+            content = data["choices"][0]["message"]["content"]
+            parsed = json.loads(content)
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ProviderError(f"action choice is not valid JSON: {exc}") from exc
+        if not isinstance(parsed, dict) or not parsed.get("action"):
+            raise ProviderError("action choice must be an object with an action")
         return parsed
 
     def generate(
