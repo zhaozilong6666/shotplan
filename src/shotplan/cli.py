@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .agent import format_run as format_agent_run
+from .agent import run_agent
 from .agents import MockProvider, PlanProvider, build_provider
 from .booking import booking_headroom, format_booking
 from .config import configure_logging, get_settings
@@ -203,6 +205,23 @@ def cmd_fragility(args: argparse.Namespace) -> int:
     return 0 if report.verified else 4
 
 
+def cmd_agent(args: argparse.Namespace) -> int:
+    """先决定做什么：问 / 协商 / 做 / 停。"""
+    answers: dict[str, Any] = {}
+    for item in args.answer or []:
+        key, _, value = item.partition("=")
+        key = key.strip()
+        answers[key] = float(value) if key == "hours" else (
+            int(value) if key in ("budget_cny", "party_size") else value.strip()
+        )
+    run = run_agent(args.text, answers=answers, provider=MockProvider(mode=args.mock_mode) if args.mock_mode else None)
+    if args.json:
+        print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(format_agent_run(run))
+    return 0 if run.outcome == "delivered" else 3
+
+
 def cmd_quote(args: argparse.Namespace) -> int:
     """四条路摆一张表：不动 / 砍拍摄 / 多订留白，各自的价钱与交付率。"""
     request = _request_from_args(args)
@@ -355,6 +374,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出代价曲线：多一分钟抗延误要牺牲多少拍摄时长与分数",
     )
     p.set_defaults(func=cmd_fragility)
+
+    p = sub.add_parser("agent", help="先决定做什么：问 / 协商 / 做 / 停")
+    p.add_argument("--text", required=True, help="客户原话")
+    p.add_argument("--answer", action="append", default=[],
+                   help="回答上一轮追问，形如 hours=6；可重复")
+    p.add_argument("--mock-mode", choices=["good", "naive"], help="强制使用离线 mock")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_agent)
 
     p = sub.add_parser("quote", help="怎么办：不动 / 砍拍摄 / 多订留白，价钱与交付率")
     p.add_argument("--city", default="xian")
