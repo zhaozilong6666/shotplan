@@ -34,7 +34,11 @@ OPS = {"upsert", "remove", "delta"}
 DELTA_FIELDS = {"hours", "budget_cny", "party_size"}
 HOURS_FLOOR, HOURS_CEILING = 1.0, 12.0
 HARD_FIELDS = {"city", "date", "hours", "budget_cny", "party_size", "styles"}
-MIN_HARD_CONFIDENCE = 0.8
+# Changing a user's hard constraint is more dangerous than adding a preference:
+# a hallucinated `city=harbin` or `budget=1` silently rewrites the brief. Such
+# changes need a *higher* bar than an ordinary patch. This used to be a dead
+# constant -- hard fields were accepted at the same 0.8 as everything else.
+MIN_HARD_CONFIDENCE = 0.9
 MIN_CONFIDENCE = 0.8
 
 
@@ -57,6 +61,25 @@ def _type_ok(field_name: str, value: Any) -> bool:
     if value is None and field_name in ("must_include", "avoid", "preferences", "styles"):
         return True
     return isinstance(value, expected) and not isinstance(value, bool)
+
+
+def _plausible_value(field_name: str, value: Any) -> bool:
+    """Range-check the same fields the delta path already clamps.
+
+    Without this, a high-confidence hallucination such as ``hours=1`` or
+    ``budget_cny=1`` replaces the user's real brief with a nonsense one. The
+    prompt rules say the compiler owns arithmetic; it must own plausibility too.
+    """
+    try:
+        if field_name == "hours":
+            return HOURS_FLOOR <= float(value) <= HOURS_CEILING
+        if field_name == "budget_cny":
+            return int(value) >= 0
+        if field_name == "party_size":
+            return int(value) >= 1
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return True
 
 
 def _resolve_delta(
@@ -130,6 +153,19 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
             resolved = _resolve_delta(index, field_name, item, graph, result)
             if resolved is None:
                 continue
+            # A delta on a hard field is still a rewrite of a user constraint;
+            # hold it to the same confidence bar as an upsert.
+            confidence = item.get("confidence", 1.0)
+            try:
+                confidence = float(confidence)
+            except (TypeError, ValueError):
+                confidence = 0.0
+            if field_name in HARD_FIELDS and graph.by_field(field_name) and confidence < MIN_HARD_CONFIDENCE:
+                result.unresolved.append(
+                    f"patch {index}: {field_name} 是用户硬约束，置信度 {confidence:.2f} "
+                    f"低于 {MIN_HARD_CONFIDENCE}，需确认"
+                )
+                continue
             result.accepted.append(
                 ConstraintPatch(
                     op="upsert",
@@ -151,10 +187,18 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         except (TypeError, ValueError):
             result.rejected.append(f"patch {index}: confidence is not a number")
             continue
-        if confidence < MIN_CONFIDENCE:
+        threshold = (
+            MIN_HARD_CONFIDENCE
+            if field_name in HARD_FIELDS and graph.by_field(field_name)
+            else MIN_CONFIDENCE
+        )
+        if confidence < threshold:
             result.unresolved.append(
-                f"patch {index}: {field_name} 置信度 {confidence:.2f} 低于 {MIN_CONFIDENCE}"
+                f"patch {index}: {field_name} 置信度 {confidence:.2f} 低于 {threshold}"
             )
+            continue
+        if not _plausible_value(field_name, value):
+            result.rejected.append(f"patch {index}: implausible value for {field_name}")
             continue
         if op == "remove" and field_name in HARD_FIELDS:
             existing = graph.by_field(field_name)

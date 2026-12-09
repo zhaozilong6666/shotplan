@@ -8,6 +8,7 @@ validation is added at the API boundary, not in the domain. See docs/adr/0001.
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -29,11 +30,18 @@ ALLOWED_ACTIVITIES: tuple[str, ...] = ("makeup", "travel", "shoot", "rest", "bac
 
 
 def to_minutes(hhmm: str) -> int:
-    """Parse HH:MM into minutes since midnight. Raises ValueError on bad input."""
-    if not isinstance(hhmm, str) or ":" not in hhmm:
+    """Parse HH:MM into minutes since midnight. Raises ValueError on bad input.
+
+    The strict two-digit form is deliberate: ``9:0`` is a typo, not a time,
+    and accepting it would let a malformed model payload produce a plan whose
+    canonical string form no longer matches its parsed minutes.
+    """
+    if not isinstance(hhmm, str):
         raise ValueError(f"invalid time: {hhmm!r}")
-    hour, minute = hhmm.split(":", 1)
-    h, m = int(hour), int(minute)
+    match = re.fullmatch(r"(\d{2}):(\d{2})", hhmm.strip())
+    if not match:
+        raise ValueError(f"invalid time: {hhmm!r}")
+    h, m = int(match.group(1)), int(match.group(2))
     if not (0 <= h <= 23 and 0 <= m <= 59):
         raise ValueError(f"invalid time: {hhmm!r}")
     return h * 60 + m

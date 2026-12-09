@@ -338,11 +338,16 @@ def build_document(lab: dict[str, Any]) -> str:
             f"{row['cases_failed']} | {row['naive_avg']:.4f} | {row['delta']:.4f} | "
             f"{'拦截' if row['caught'] else '漏过'}：{signal} |"
         )
+    # The split must be derived from MUTANTS, not hard-coded as "前三行/后五行":
+    # the lab has grown to nine mutants (planner, validator and feasibility),
+    # and a fixed sentence silently becomes a lie on the next addition.
+    planner_count = sum(1 for m in MUTANTS if m.side == "planner")
     lines += [
         "",
-        "前三行是**生成端**变坏：分数、通过率、失败用例数直接掉下来，"
-        "任何像样的阈值都能拦住。后五行是**校验端**被悄悄削弱："
-        "好方案的指标几乎不变，只有对照组的规则覆盖发生了变化。",
+        f"前 {planner_count} 行是**生成端**变坏：分数、通过率、失败用例数直接掉下来，"
+        f"任何像样的阈值都能拦住。其余 {len(MUTANTS) - planner_count} 行是"
+        "**可行性/校验端**被悄悄削弱：好方案的指标几乎不变，"
+        "只有对照组的规则覆盖发生了变化。",
         "",
         "## 新增的检查",
         "",
@@ -377,7 +382,7 @@ def build_document(lab: dict[str, Any]) -> str:
         "## 边界",
         "",
         "变异体是人为构造的，覆盖不了所有可能的实现缺陷；它证明的是"
-        "**这八类回归一定会被发现**，不是「门禁万无一失」。"
+        f"**这 {len(MUTANTS)} 类回归一定会被发现**，不是「门禁万无一失」。"
         "另外实验只使用离线 provider，真实模型接入后应把新的失败模式补成新的变异体。",
         "",
         "## 复现",

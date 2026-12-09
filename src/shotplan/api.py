@@ -412,10 +412,14 @@ async def request_context(request: Request, call_next):
     request.state.started = started
     try:
         response = await call_next(request)
-    except Exception:
-        _ACCESS_LOG.exception(
-            "request_id=%s method=%s path=%s status=unhandled",
-            request_id, request.method, request.url.path,
+    except Exception as exc:
+        # Never log the exception text: upstream errors sometimes embed the
+        # provider key, and this is the one log line emitted for every request.
+        # The domain handler above logs the safe subset for ShotplanError; the
+        # rest get a type-only line so a stack trace never carries a secret.
+        _ACCESS_LOG.error(
+            "request_id=%s method=%s path=%s status=unhandled error_type=%s",
+            request_id, request.method, request.url.path, type(exc).__name__,
         )
         raise
     elapsed_ms = (time.perf_counter() - started) * 1000
@@ -532,6 +536,33 @@ async def storage_error_handler(request: Request, exc: StorageError) -> JSONResp
         status_code=503,
         content={
             "detail": str(exc),
+            "request_id": getattr(request.state, "request_id", None),
+        },
+    )
+
+
+@app.exception_handler(ShotplanError)
+async def shotplan_error_handler(request: Request, exc: ShotplanError) -> JSONResponse:
+    """Map every domain failure to a stable status instead of a bare 500.
+
+    `/api/plan` has its own try/except, but `/api/compare`, `/api/followup` and
+    the other endpoints do not. Without a shared handler an upstream
+    ProviderError becomes a generic 500, and the generic 500 from
+    `request_context` logs the full exception text (which may carry a key).
+    Log only the type here; the client gets a short, non-sensitive detail.
+    """
+    status = _status_for(exc)
+    _ACCESS_LOG.warning(
+        "request_id=%s domain_error=%s status=%s",
+        getattr(request.state, "request_id", None),
+        type(exc).__name__,
+        status,
+    )
+    detail = str(exc) if status < 500 else "internal server error"
+    return JSONResponse(
+        status_code=status,
+        content={
+            "detail": detail,
             "request_id": getattr(request.state, "request_id", None),
         },
     )

@@ -216,12 +216,19 @@ class Settings:
         return {key: data[key] for key in sorted(data)}
 
     def masked(self) -> dict[str, object]:
+        """Human-facing subset for `/api/config`.
+
+        `/api/config` is world-readable in the default (no key) deployment, so
+        it must not reveal deployment paths: an absolute db path discloses the
+        OS account, install directory and disk layout. Keep the filename so the
+        dashboard can still tell which store it is looking at.
+        """
         return {
             "provider": self.provider,
             "llm_model": self.llm_model,
             "llm_base_url": self.llm_base_url,
             "api_key_set": bool(self.llm_api_key),
-            "db_path": str(self.db_path),
+            "db_path": self.db_path.name,
             "max_repairs": self.max_repairs,
             "eval_min_score": self.eval_min_score,
             "persist_runs": self.persist_runs,

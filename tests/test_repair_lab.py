@@ -11,8 +11,12 @@ from evals.repair_lab import (
     run_arm,
 )
 
-from shotplan.domain.models import PlanRequest
-from shotplan.pipeline import run_plan
+from shotplan.domain.models import (
+    PlanRequest,
+    ValidationIssue,
+    ValidationReport,
+)
+from shotplan.pipeline import is_monotonic_repair, run_plan
 
 
 def _trace_decisions(result):
@@ -88,6 +92,27 @@ def test_check_arms_passes_on_constructed_metrics():
         for repairs in (0, 1)
     ]
     assert check_arms(arms) == []
+
+
+def _report(codes, score):
+    return ValidationReport(
+        issues=[ValidationIssue(code=c, severity="hard", message="") for c in codes],
+        score=score,
+        hard_pass=not codes,
+    )
+
+
+def test_hard_violation_swap_is_not_a_monotonic_repair():
+    """Fixing one hard rule by breaking another is not progress."""
+    before = _report(["MISSING_REQUIRED_LOCATION"], 0.6)
+    swapped = _report(["END_AFTER_DEADLINE"], 0.75)  # higher score, different code
+    assert not is_monotonic_repair(before, swapped)
+
+
+def test_strict_hard_issue_reduction_is_accepted():
+    before = _report(["BUDGET_EXCEEDED", "LIGHT_MISUSE"], 0.5)
+    improved = _report(["BUDGET_EXCEEDED"], 0.45)  # fewer codes wins even at lower score
+    assert is_monotonic_repair(before, improved)
 
 
 def test_check_arms_flags_a_broken_guard():

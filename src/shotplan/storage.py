@@ -72,6 +72,37 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 
+def validate_run_row(row: tuple[Any, ...], index: int = 0) -> None:
+    """Keep malformed rows out of the audit trail.
+
+    SQLite's dynamic typing accepts a string where a REAL was declared, so
+    without this check a single poisoned write (e.g. the remote ``/save``
+    sidecar receiving ``score="not-a-number"``) makes every later stats or
+    metrics read raise. Text fields must be strings, numeric fields finite
+    numbers, and the flag/count fields real integers (not bools).
+
+    Raised as ``StorageError`` so callers that write locally translate it to a
+    clean HTTP error; the writer service does the same for its remote path.
+    """
+    from math import isfinite
+
+    if len(row) != 12:
+        raise StorageError(f"row {index} has {len(row)} fields, expected 12")
+    for pos in (0, 1, 2, 3, 4, 5, 11):
+        if not isinstance(row[pos], str):
+            raise StorageError(f"row {index} field {pos} must be a string")
+    for pos in (6, 9, 10):
+        value = row[pos]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise StorageError(f"row {index} field {pos} must be a number")
+        if not isfinite(float(value)):
+            raise StorageError(f"row {index} field {pos} must be finite")
+    for pos in (7, 8):
+        value = row[pos]
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise StorageError(f"row {index} field {pos} must be an integer")
+
+
 class RunStore:
     # Schema creation is process-global: the API builds a store per request, so a
     # naive `CREATE TABLE` + `PRAGMA journal_mode=WAL` on every instantiation
@@ -227,9 +258,17 @@ class RunStore:
         it would have written locally, then ships it over loopback. Keeping the
         row shape here (not in the service) means a schema change cannot make
         the two paths disagree.
+
+        ``/save`` is a privileged but still remote boundary: a caller could send
+        12 well-shaped fields whose *types* are junk (``score="not-a-number"``),
+        and the dashboard's ``float(r["score"])`` would then make every
+        ``/api/stats`` and ``/metrics`` request fail forever. Validate the shape
+        here as well as in the service so the audit trail cannot be poisoned.
         """
         if not rows:
             return 0
+        for index, row in enumerate(rows):
+            validate_run_row(row, index)
         # SQLite has exactly one writer, so a process-level lock is not a
         # bottleneck — it is what stops WAL's shared-memory file from being
         # initialised by several threads at once ("attempt to write a readonly

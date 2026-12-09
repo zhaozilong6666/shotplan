@@ -39,6 +39,18 @@ def test_writer_service_rejects_wrong_row_width(tmp_path, monkeypatch):
     assert response.status_code == 422
 
 
+def test_writer_service_rejects_poisoned_row_types(tmp_path, monkeypatch):
+    """A 12-field row with junk types must not poison /api/stats forever."""
+    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "writer.db"))
+    monkeypatch.setattr(writer_service, "_STORE", None)
+    client = TestClient(writer_service.app)
+    row = list(RunStore.row_for(_result()))
+    row[6] = "not-a-number"  # score
+    response = client.post("/save", json={"rows": [row]})
+    assert response.status_code == 422
+    assert client.get("/count").json() == {"total_runs": 0}
+
+
 def test_remote_sink_posts_the_local_row_shape():
     result = _result()
     seen: dict[str, object] = {}

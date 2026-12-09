@@ -315,6 +315,30 @@ def _error_result(
     )
 
 
+def is_monotonic_repair(
+    current: ValidationReport, candidate: ValidationReport
+) -> bool:
+    """Accept a repair only when it strictly shrinks the hard-issue set.
+
+    The old rule compared ``(hard_pass, score)`` tuples, which let a repair
+    swap one hard violation for another (e.g. fix
+    MISSING_REQUIRED_LOCATION but introduce END_AFTER_DEADLINE) as long as the
+    score rose. A plan that breaks any hard rule is invalid regardless of
+    which rule, so trading codes is not progress. Score breaks ties only
+    within the same hard-issue set.
+
+    Exposed as a pure function so the boundary is directly testable without a
+    full provider round-trip.
+    """
+    if current.hard_pass:
+        return candidate.hard_pass and candidate.score >= current.score
+    if candidate.hard_pass:
+        return True
+    before = {issue.code for issue in current.hard_issues}
+    after = {issue.code for issue in candidate.hard_issues}
+    return after < before or (after == before and candidate.score > current.score)
+
+
 def _safe_save(store: RunSink | None, result: PlanResult) -> None:
     """Persist run history without letting a write failure veto a valid plan.
 
@@ -626,10 +650,14 @@ def _run_plan(
                 )
             )
             break
-        # Never accept a regression: keep the better of the two drafts.
-        accepted = (candidate_report.hard_pass, candidate_report.score) > (
-            report.hard_pass, report.score
-        )
+        # Never accept a regression -- and never accept a *swap*. The tuple
+        # comparison below used to let a repair trade one hard violation for a
+        # different one (e.g. drop MISSING_REQUIRED_LOCATION, gain
+        # END_AFTER_DEADLINE) as long as the score crept up. A plan that fails
+        # a hard rule is invalid regardless of which rule; the only safe
+        # monotonic improvement is to eliminate hard issues, never exchange
+        # them. Score is a tie-breaker once the hard set has shrunk.
+        accepted = is_monotonic_repair(report, candidate_report)
         collector.record(
             f"repair_{repairs}", tick,
             duration_ms=fixed.duration_ms,

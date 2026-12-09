@@ -126,7 +126,7 @@ def test_python_literals_are_rejected_not_guessed():
 
 @pytest.mark.parametrize(
     ("cost", "expected"),
-    [(300, 300), (300.7, 300), ("300", 300), ("¥300", 300), ("1,200", 1200), ("免费", 0)],
+    [(300, 300), (300.0, 300), ("300", 300), ("¥300", 300), ("1,200", 1200), ("免费", 0)],
 )
 def test_numeric_forms_that_are_unambiguously_a_price(cost, expected):
     plan = parse_plan(
@@ -142,6 +142,22 @@ def test_unreadable_cost_is_a_parse_error_not_a_crash(cost):
     assert "cost_cny" in str(excinfo.value)
     # The exact regression: this used to be ValueError from int("免费").
     assert excinfo.type is ParseError
+
+
+def test_fractional_and_nonfinite_money_is_never_silently_rounded():
+    """``int(10.9)`` used to become 10: never invent CNY at the trust boundary."""
+    req = PlanRequest()
+    for cost in (10.9, "¥10.9", float("inf"), float("nan")):
+        with pytest.raises(ParseError):
+            parse_plan(_payload(_slot(cost_cny=cost)), req, "mock", "v1")
+
+
+def test_malformed_clock_strings_are_rejected():
+    """``9:0`` used to parse as 09:00; the plan must fail, not guess."""
+    req = PlanRequest()
+    for bad in ("9:0", "9:00", "09:0", "9:00:00", " 9:00", "25:00"):
+        with pytest.raises(ParseError):
+            parse_plan(_payload(_slot(start=bad)), req, "mock", "v1")
 
 
 def test_a_bad_slot_number_surfaces_as_error_status_not_an_exception():

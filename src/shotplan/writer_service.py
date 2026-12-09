@@ -20,7 +20,13 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from shotplan.config import get_settings
-from shotplan.storage import RunStore, StorageError, close_all_writers, get_writer
+from shotplan.storage import (
+    RunStore,
+    StorageError,
+    close_all_writers,
+    get_writer,
+    validate_run_row,
+)
 
 
 @asynccontextmanager
@@ -32,7 +38,6 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="shotplan writer", docs_url=None, redoc_url=None, lifespan=lifespan
 )
-_ROW_WIDTH = 12
 _STORE: RunStore | None = None
 
 
@@ -77,11 +82,13 @@ def count() -> dict[str, int]:
 def save(payload: SaveRows) -> dict[str, int]:
     rows: list[tuple[Any, ...]] = []
     for index, row in enumerate(payload.rows):
-        if len(row) != _ROW_WIDTH:
-            raise HTTPException(
-                status_code=422,
-                detail=f"row {index} has {len(row)} fields, expected {_ROW_WIDTH}",
-            )
+        try:
+            validate_run_row(tuple(row), index)
+        except StorageError as exc:
+            # A malformed row is the *client's* error (422), not a storage
+            # outage (503). Returning 503 here hid the real cause and let the
+            # write-behind logger call it a failed batch.
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         rows.append(tuple(row))
     try:
         writer = get_writer(store())

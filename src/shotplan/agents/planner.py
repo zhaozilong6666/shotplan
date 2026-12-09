@@ -20,6 +20,7 @@ Two rules follow, and they are tested in tests/test_parser_adversarial.py:
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -197,15 +198,34 @@ def _as_int(value: Any, *, field: str) -> int:
     if isinstance(value, bool):
         raise ParseError(f"{field} must be a number, got a boolean")
     if isinstance(value, (int, float)):
-        return int(value)
+        return _int_or_parse_error(value, field)
     if isinstance(value, str):
         text = value.strip().replace(",", "").replace("\uff0c", "")
         if text.lower() in _FREE_MARKERS:
             return 0
         match = _LEADING_NUMBER.match(text)
         if match:
-            return int(float(match.group(1)))
+            number = float(match.group(1))
+            if not math.isfinite(number):
+                raise ParseError(f"{field} must be a finite number, got {value!r}")
+            return _int_or_parse_error(number, field)
     raise ParseError(f"{field} must be a number, got {value!r}")
+
+
+def _int_or_parse_error(value: float | int, field: str) -> int:
+    """Refuse fractional/not-finite money instead of silently inventing CNY.
+
+    ``int(10.9)`` used to become ``10``: an over-budget plan quietly lost 0.9
+    yuan and the audit trail disagreed with the model's own payload. Money here
+    is whole CNY, so a fractional value is a parse error the repair loop can
+    see, not a rounding decision made behind its back.
+    """
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ParseError(f"{field} must be a finite number, got {value!r}")
+        if not value.is_integer():
+            raise ParseError(f"{field} must be a whole number of CNY, got {value!r}")
+    return int(value)
 
 
 def _build_plan(

@@ -283,6 +283,9 @@ def test_api_key_also_protects_config(client_for):
         ok = client.get("/api/config", headers={"X-API-Key": "secret"})
         assert ok.status_code == 200
         assert "persist_mode" in ok.json()
+        # Even behind the key, the world-readable config subset must not
+        # disclose the server's filesystem layout.
+        assert "/" not in ok.json()["db_path"] and "\\" not in ok.json()["db_path"]
 
 
 def test_request_body_limit_is_enforced(client_for):
@@ -444,6 +447,27 @@ def test_access_log_line_carries_the_request_id(client, caplog):
     assert "path=/api/health" in line
     assert "status=200" in line
     assert "duration_ms=" in line
+
+
+def test_domain_error_handler_maps_status_without_logging_secrets(client, caplog, monkeypatch):
+    """A ProviderError on /api/compare must not become a 500 with a key in the log."""
+    import shotplan.api as api
+    from shotplan.domain.errors import ProviderError
+
+    secret = "OPENAI_API_KEY=sk-super-secret"
+
+    def boom(*args, **kwargs):
+        raise ProviderError(secret)
+
+    monkeypatch.setattr(api, "compare_strategies", boom)
+    with caplog.at_level(logging.WARNING, logger="shotplan.api"):
+        response = client.post(
+            "/api/compare", json={"request": {"city": "xian"}}
+        )
+    assert response.status_code == 502
+    assert "super-secret" not in response.text
+    for record in caplog.records:
+        assert secret not in record.getMessage()
 
 
 def test_request_id_is_recorded_in_the_run_trace(client):

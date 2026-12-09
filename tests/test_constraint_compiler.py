@@ -40,6 +40,31 @@ def test_low_confidence_hard_change_becomes_a_question():
     assert result.unresolved
 
 
+def test_hard_change_needs_a_higher_confidence_than_soft_patch():
+    """A 0.85 hallucinated city rewrite must not pass: hard fields need 0.9."""
+    result = compile_proposal(
+        {"patches": [{"op": "upsert", "field": "city", "value": "harbin", "confidence": 0.85}]},
+        _graph(),
+    )
+    assert result.accepted == [] and result.unresolved
+    graph, result = compile_and_apply(
+        {"patches": [{"op": "upsert", "field": "preferences", "value": ["golden hour"], "confidence": 0.85}]},
+        _graph(),
+    )
+    assert result.accepted and not result.unresolved
+
+
+def test_implausible_hard_values_are_rejected():
+    """Out-of-range model output must not overwrite the brief."""
+    for field_name, value in (("hours", 99), ("budget_cny", -5), ("party_size", 0)):
+        result = compile_proposal(
+            {"patches": [{"op": "upsert", "field": field_name, "value": value, "confidence": 1.0}]},
+            _graph(),
+        )
+        assert result.accepted == [], field_name
+        assert any("implausible" in reason for reason in result.rejected), field_name
+
+
 def test_removing_a_hard_constraint_is_rejected():
     result = compile_proposal(
         {"patches": [{"op": "remove", "field": "budget_cny"}]},

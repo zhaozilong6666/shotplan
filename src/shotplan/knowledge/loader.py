@@ -56,6 +56,15 @@ def _read_json(path: Path) -> dict[str, Any]:
         raise KnowledgeError(f"invalid JSON in {path.name}: {exc}") from exc
 
 
+def _non_negative_int(value: Any) -> bool:
+    """Real integers only: ``True`` is an int in Python but a nonsense duration."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and value >= 0
+    )
+
+
 @lru_cache(maxsize=1)
 def load_locations(path: Path | None = None) -> dict[str, Any]:
     data = _read_json(path or DATA_DIR / "locations.json")
@@ -74,7 +83,12 @@ def load_locations(path: Path | None = None) -> dict[str, Any]:
             if item["id"] in seen:
                 raise KnowledgeError(f"duplicate location id in {city_id}: {item['id']}")
             seen.add(item["id"])
-            if item["min_minutes"] <= 0 or item["cost_cny"] < 0:
+            if (
+                not _non_negative_int(item["min_minutes"])
+                or item["min_minutes"] <= 0
+                or not _non_negative_int(item["travel_min_from_center"])
+                or not _non_negative_int(item["cost_cny"])
+            ):
                 raise KnowledgeError(f"invalid numbers for location {item['id']}")
             _check_provenance(item, "location")
     return data
@@ -95,8 +109,18 @@ def load_styles(path: Path | None = None) -> dict[str, Any]:
             raise KnowledgeError(f"duplicate style id: {item['id']}")
         seen.add(item["id"])
         price = item["price_cny"]
-        if not isinstance(price, list) or len(price) != 2 or price[0] > price[1]:
+        if (
+            not isinstance(price, list)
+            or len(price) != 2
+            or not all(_non_negative_int(p) for p in price)
+            or price[0] > price[1]
+        ):
             raise KnowledgeError(f"invalid price_cny for style {item['id']}")
+        if (
+            not _non_negative_int(item["makeup_minutes"])
+            or not _non_negative_int(item["costume_minutes"])
+        ):
+            raise KnowledgeError(f"invalid minutes for style {item['id']}")
         _check_provenance(item, "style")
     return data
 
