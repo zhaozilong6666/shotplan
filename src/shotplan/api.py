@@ -8,6 +8,7 @@ The core engine has no dependency on this file.
 from __future__ import annotations
 
 import datetime as dt
+import hmac
 import json
 import logging
 import os
@@ -240,7 +241,9 @@ async def enforce_body_limit(request: Request, cfg: SettingsDep) -> None:
 
 def require_api_key(request: Request, cfg: SettingsDep) -> None:
     """Optional bearer check: off by default, on as soon as a key is configured."""
-    if cfg.api_key and request.headers.get("x-api-key", "") != cfg.api_key:
+    if cfg.api_key and not hmac.compare_digest(
+        request.headers.get("x-api-key", ""), cfg.api_key
+    ):
         raise HTTPException(status_code=401, detail="invalid or missing X-API-Key")
 
 
@@ -511,7 +514,7 @@ def health(cfg: SettingsDep) -> dict[str, Any]:
     return {"status": "ok", "provider": cfg.provider, "version": __version__}
 
 
-@app.get("/api/config")
+@app.get("/api/config", dependencies=[Depends(require_api_key)])
 def config(cfg: SettingsDep) -> dict[str, Any]:
     payload = cfg.masked()
     if cfg.writer_url:
@@ -580,7 +583,12 @@ def understand_brief(payload: dict[str, Any]) -> dict[str, Any]:
             today = dt.date.fromisoformat(str(today_raw))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="today must be YYYY-MM-DD") from exc
-    parsed = understand(text[:500], today=today, tools=get_tools())
+    try:
+        parsed = understand(text[:500], today=today, tools=get_tools())
+    except ValueError as exc:
+        # Defensive boundary: a date the brief parser could not recover from
+        # is a client error, never a 500.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     result = parsed.to_dict()
     verdict = check_feasibility(parsed.request, get_tools())
     result["feasibility"] = verdict.to_dict()

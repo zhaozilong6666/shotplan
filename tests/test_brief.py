@@ -131,6 +131,10 @@ def test_api_understand_endpoint_contract():
         assert bad.status_code == 422
         bad_date = client.post("/api/understand", json={"text": "去西安", "today": "oops"})
         assert bad_date.status_code == 422
+        # An impossible month/day must not bubble up as a 500.
+        for bad_text in ("2月30日去拍", "13月1日拍"):
+            bad_md = client.post("/api/understand", json={"text": bad_text})
+            assert bad_md.status_code == 200, (bad_text, bad_md.text)
 
 
 def test_city_and_style_aliases_come_from_the_knowledge_base():

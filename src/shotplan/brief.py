@@ -202,10 +202,16 @@ def _parse_date(text: str, today: dt.date) -> tuple[str, str | None, str, float]
     if match:
         m, d = int(match.group(1)), int(match.group(2))
         year = today.year
-        candidate = dt.date(year, m, d)
-        if candidate < today:
-            candidate = dt.date(year + 1, m, d)
-        return candidate.isoformat(), match.group(0), "stated", 1.0
+        try:
+            candidate = dt.date(year, m, d)
+            if candidate < today:
+                candidate = dt.date(year + 1, m, d)
+        except ValueError:
+            # An impossible month/day is not a date; fall through to the next
+            # pattern instead of raising ValueError out of the endpoint.
+            pass
+        else:
+            return candidate.isoformat(), match.group(0), "stated", 1.0
     if any(w in text for w in ("国庆", "十一")):
         year = today.year if (today.month, today.day) <= (10, 1) else today.year + 1
         return f"{year}-10-01", _find(text, ("国庆", "十一")), "inferred", 0.85

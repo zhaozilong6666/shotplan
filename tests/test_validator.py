@@ -271,6 +271,31 @@ def test_a_style_price_the_plan_omits_is_still_counted(valid_plan, tools):
     assert "BUDGET_EXCEEDED" in codes(plan, cheap, tools)
 
 
+def test_multiple_paid_shoot_venues_are_summed_not_maxed(valid_plan, tools):
+    """Two paid venues (120+60=180 CNY) must exceed a 150 CNY budget.
+
+    The old code took `max` over KB prices, so listing a second venue was free.
+    """
+    plan = copy.deepcopy(valid_plan)
+    plan.slots = [
+        plan.slots[0],  # makeup, KB-free here
+        plan.slots[1],  # travel to city_wall
+        plan.slots[2],  # shoot city_wall, KB 120 CNY
+    ]
+    # Add a second paid shoot at daming_palace (KB 60 CNY) inside the golden window
+    # by shortening the first shoot; validation only cares about price here.
+    second = copy.deepcopy(plan.slots[2])
+    second.start = "17:26"
+    second.end = "18:26"
+    second.location_id = "daming_palace"
+    second.cost_cny = 0
+    second.source_refs = ["locations.json#daming_palace"]
+    plan.slots.append(second)
+    plan.total_cost_cny = 0
+    cheap = PlanRequest(city="xian", date="2026-10-04", hours=5, budget_cny=150)
+    assert "BUDGET_EXCEEDED" in codes(plan, cheap, tools)
+
+
 def test_an_unreadable_light_window_is_reported_not_silently_skipped(
     valid_plan, brief, tools, monkeypatch
 ):

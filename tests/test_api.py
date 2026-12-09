@@ -276,6 +276,15 @@ def test_api_key_also_protects_aggregate_endpoints(client_for):
         assert client.get("/api/stats", headers=headers).status_code == 200
 
 
+def test_api_key_also_protects_config(client_for):
+    """`/api/config` exposes db_path, provider URLs and rate thresholds."""
+    with client_for("key-config", SHOTPLAN_API_KEY="secret") as client:
+        assert client.get("/api/config").status_code == 401
+        ok = client.get("/api/config", headers={"X-API-Key": "secret"})
+        assert ok.status_code == 200
+        assert "persist_mode" in ok.json()
+
+
 def test_request_body_limit_is_enforced(client_for):
     with client_for("body", SHOTPLAN_MAX_BODY_BYTES="1024") as client:
         huge = {"city": "x" * 2000}

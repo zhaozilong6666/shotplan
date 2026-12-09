@@ -193,12 +193,19 @@ def validate(
         style_entry = kb.style(style_id_declared)
         if style_entry and style_entry.get("price_cny"):
             declared = max(declared, int(style_entry["price_cny"][0]))
+    # Sum the knowledge-base prices of the distinct paid shoot locations. Taking
+    # `max` here let a plan list several paid venues and charge only the most
+    # expensive one, so two 120/60 CNY shoots passed a 150 CNY budget.
+    priced_shoot_cost = 0
+    priced_locations: set[str] = set()
     for slot in slots:
-        if slot.activity != "shoot":
+        if slot.activity != "shoot" or slot.location_id in priced_locations:
             continue
+        priced_locations.add(slot.location_id)
         priced = kb.location(plan.city, slot.location_id)
         if priced:
-            declared = max(declared, int(priced.get("cost_cny", 0) or 0))
+            priced_shoot_cost += int(priced.get("cost_cny", 0) or 0)
+    declared = max(declared, priced_shoot_cost)
     ceiling = request.budget_cny + BUDGET_TOLERANCE_CNY
     if declared > ceiling:
         add(
