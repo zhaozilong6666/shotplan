@@ -17,26 +17,29 @@
 
 ## 结果
 
-| 用例 | 输入 | 回答 | 动作 | 结局 | 期望 | 通过 |
-| --- | --- | --- | --- | --- | --- | --- |
-| A01 | 想拍汉服 | — | ask | needs_input | ask / needs_input | 是 |
-| A02 | 想去西安拍汉服 | — | ask | needs_input | ask / needs_input | 是 |
-| A03 | 想拍汉服，6 小时 | — | ask | needs_input | ask / needs_input | 是 |
-| A04 | 想去西安拍汉服 | hours=6 | plan → deliver | delivered | plan → deliver / delivered | 是 |
-| A05 | 10月4日去西安拍唐制，6小时，预算1500 | — | plan → deliver | delivered | plan → deliver / delivered | 是 |
-| A06 | 10月4日去西安拍汉服，6小时，预算100 | — | negotiate | infeasible | negotiate / infeasible | 是 |
-| A07 | 10月4日去西安拍汉服，1小时，预算1500 | — | negotiate | infeasible | negotiate / infeasible | 是 |
-| A08 | 10月4日去西安拍汉服，6小时，预算300 | — | negotiate | infeasible | negotiate / infeasible | 是 |
-| A09 | 10月4日去西安拍汉服，6小时，预算1500 | must_include=['qinglong_temple'], avoid=['qinglong_temple'] | negotiate | infeasible | negotiate / infeasible | 是 |
-| A10 | 10月4日去西安拍汉服，6小时，预算1500 | must_include=['not_in_the_kb'] | negotiate | infeasible | negotiate / infeasible | 是 |
-| A11 | 10月4日去西安拍汉服，预算1500 | — | ask | needs_input | ask / needs_input | 是 |
-| A12 | 想拍汉服 | city=xian, hours=6 | plan → deliver | delivered | plan → deliver / delivered | 是 |
-| A13 | 10月4日去西安拍汉服，6小时，预算350 | — | plan → deliver | delivered | plan → deliver / delivered | 是 |
-| A14 | 10月4日去西安拍汉服，6小时，预算1500，别去青龙寺 | — | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| 用例 | 输入 | 回答 | 生成器 | 动作 | 结局 | 期望 | 通过 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A01 | 想拍汉服 | — | good | ask | needs_input | ask / needs_input | 是 |
+| A02 | 想去西安拍汉服 | — | good | ask | needs_input | ask / needs_input | 是 |
+| A03 | 想拍汉服，6 小时 | — | good | ask | needs_input | ask / needs_input | 是 |
+| A04 | 想去西安拍汉服 | hours=6 | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A05 | 10月4日去西安拍唐制，6小时，预算1500 | — | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A06 | 10月4日去西安拍汉服，6小时，预算100 | — | good | negotiate | infeasible | negotiate / infeasible | 是 |
+| A07 | 10月4日去西安拍汉服，1小时，预算1500 | — | good | negotiate | infeasible | negotiate / infeasible | 是 |
+| A08 | 10月4日去西安拍汉服，6小时，预算300 | — | good | negotiate | infeasible | negotiate / infeasible | 是 |
+| A09 | 10月4日去西安拍汉服，6小时，预算1500 | must_include=['qinglong_temple'], avoid=['qinglong_temple'] | good | negotiate | infeasible | negotiate / infeasible | 是 |
+| A10 | 10月4日去西安拍汉服，6小时，预算1500 | must_include=['not_in_the_kb'] | good | negotiate | infeasible | negotiate / infeasible | 是 |
+| A11 | 10月4日去西安拍汉服，预算1500 | — | good | ask | needs_input | ask / needs_input | 是 |
+| A12 | 想拍汉服 | city=xian, hours=6 | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A13 | 10月4日去西安拍汉服，6小时，预算350 | — | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A14 | 10月4日去西安拍汉服，6小时，预算1500，别去青龙寺 | — | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A15 | 10月4日去西安拍汉服，6小时，预算1500 | — | naive | plan → stop | failed | plan → stop / failed | 是 |
+| A16 | 10月4日去西安拍汉服，6小时，预算1500 | — | good | plan → deliver | delivered | plan → deliver / delivered | 是 |
+| A17 | 10月4日去西安拍汉服，6小时，预算100 | — | naive | negotiate | infeasible | negotiate / infeasible | 是 |
 
 ## 判定
 
-**通过**：14/14 条决策与写死的期望一致。
+**通过**：17/17 条决策与写死的期望一致。
 
 ## 每一条为什么这么定
 
@@ -54,10 +57,13 @@
 - **A12**：两个关键字段都被回答后直接推进，不再重问一遍
 - **A13**：350 元正好等于最低可执行成本：边界上可行，判据必须用 < 而不是 <=
 - **A14**：排除一条地点是正常约束，不是不可行——只有与必去冲突才该协商
+- **A15**：生成器坚持给不合格方案、修复提示无效——交出去就是骗人。这不是人造场景：真实模型 80 例里 C28/C62 正是「修 1 次仍不合格」（evals/real-model-replication.json），两条都必须走到 stop
+- **A16**：与 A15 完全同一句话，只把生成器换成合格的那个：证明失败归因于生成器，不是需求
+- **A17**：即使生成器会产出废方案，也要在生成前就拒绝：先判可行再生成，省掉一次注定失败的调用
 
 ## 不说明什么
 
 - 不说明决策器是最优的：它是规则的、确定的、可测的基线。换成模型只需要替换 `decide`，
-  动作集与判定不变。模型版已经在这张表上跑过：14/14，12 条提案被采纳、
-  2 条被守卫推翻（都是算术边界），见 [agent-decider-ab.md](agent-decider-ab.md)。
+  动作集与判定不变。模型版已经在这张表上跑过并全部通过；采纳与推翻的条数
+  每次会略有不同（模型不确定），见 [agent-decider-ab.md](agent-decider-ab.md)。
 - 不说明「问」在真实对话里够礼貌：这里只管该不该问，不管怎么措辞。

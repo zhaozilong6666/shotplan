@@ -97,6 +97,29 @@ def test_boundary_values_are_still_feasible(tools):
     assert check_feasibility(brief, tools).feasible is True
 
 
+def test_an_unpadded_date_is_refused_before_generation(tools):
+    """`strptime("%Y-%m-%d")` accepted "2026-5-1", which reached the solar model
+    as a `KnowledgeError` (HTTP 500) instead of a structured refusal."""
+    report = check_feasibility(PlanRequest(date="2026-5-1"), tools)
+    assert "DATE_INVALID" in reason_codes(report)
+
+
+def test_the_accepted_date_format_does_not_depend_on_the_interpreter(tools):
+    """3.11+ accepts "20261004" and "2026-W01-1"; 3.10 does not.
+
+    ADR 0006 forbids scores and verdicts from varying across 3.10-3.13, so the
+    shape is pinned rather than delegated to `date.fromisoformat`.
+    """
+    for value in ("20261004", "2026-W01-1", "2026-10-4", "26-10-04", ""):
+        assert "DATE_INVALID" in reason_codes(check_feasibility(PlanRequest(date=value), tools)), value
+    for value in ("2026-10-04", "2026-01-01", "2028-02-29"):
+        assert "DATE_INVALID" not in reason_codes(check_feasibility(PlanRequest(date=value), tools)), value
+
+
+def test_a_real_but_impossible_day_is_refused(tools):
+    assert "DATE_INVALID" in reason_codes(check_feasibility(PlanRequest(date="2026-02-30"), tools))
+
+
 class _ExplodingProvider:
     """Any call here means the pipeline generated a plan it should have refused."""
 

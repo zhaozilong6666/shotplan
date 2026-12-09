@@ -118,7 +118,13 @@ def _validate_and_repair(
     fixed_report = validate(fixed, req, kb)
     if (fixed_report.hard_pass, fixed_report.score) < (report.hard_pass, report.score):
         return plan, report, light_aligned, dropped_refs
-    return fixed, fixed_report, light_aligned, dropped_refs
+    # The replacement may have moved a block out of the golden window, so the
+    # flag describes a plan that is no longer returned. Derive it from the plan
+    # that actually ships: it is a claim in the trace, not a log of attempts.
+    still_aligned = light_aligned and not any(
+        issue.code == "LIGHT_MISUSE" for issue in fixed_report.issues
+    )
+    return fixed, fixed_report, still_aligned, dropped_refs
 
 logger = logging.getLogger(__name__)
 

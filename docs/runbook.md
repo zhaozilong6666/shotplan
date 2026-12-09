@@ -44,7 +44,7 @@
 `.env` 里把 `SHOTPLAN_PROVIDER` 设成了 `openai_compatible` 但没填 key。改用 `SHOTPLAN_PROVIDER=mock`，或按 [portfolio/USER_TASKS.md](portfolio/USER_TASKS.md) 第 4 节配置。
 
 **`unknown city` / `KnowledgeError`**
-知识库目前有 `xian` / `luoyang` / `hangzhou` / `suzhou` / `nanjing` 五座城市。走 `run_plan()` 时未知城市会变成结构化 `INFEASIBLE`（`UNSUPPORTED_CITY`），不是异常；若直接调 `KnowledgeTools.city()` 才会抛错。要加城市就往 `knowledge/data/locations.json` 增加一个 city 对象，并同步补用例与基线。
+知识库目前有 `xian` / `luoyang` / `hangzhou` / `suzhou` / `nanjing` / `beijing` / `chengdu` / `kaifeng` 八座城市。走 `run_plan()` 时未知城市会变成结构化 `INFEASIBLE`（`UNSUPPORTED_CITY`），不是异常；若直接调 `KnowledgeTools.city()` 才会抛错。要加城市就往 `knowledge/data/locations.json` 增加一个 city 对象，并同步补用例与基线。
 
 **`budget ... cannot cover the cheapest styling plus transfer`**
 预算连「最简妆造 300 元 + 转场 50 元」都覆盖不了（低于 350 元）。通常不会看到这个异常：生成前的 `check_feasibility()` 会先返回结构化 `INFEASIBLE`。若直接调用了 `best_style_for()` 才可能触发。用 `--budget 400` 以上即可，或看拒绝结果里的原因与建议。

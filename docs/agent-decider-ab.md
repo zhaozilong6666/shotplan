@@ -26,11 +26,14 @@
 | A12 | plan | — | plan → deliver | delivered | plan / deliver / delivered | 是 |
 | A13 | plan | — | plan → deliver | delivered | plan / deliver / delivered | 是 |
 | A14 | plan | — | plan → deliver | delivered | plan / deliver / delivered | 是 |
+| A15 | plan | — | plan → stop | failed | plan / stop / failed | 是 |
+| A16 | plan | — | plan → deliver | delivered | plan / deliver / delivered | 是 |
+| A17 | negotiate | — | negotiate | infeasible | negotiate / infeasible | 是 |
 
 ## 汇总
 
-- 通过：14/14
-- 模型提案未被推翻：12 条
+- 通过：17/17
+- 模型提案未被推翻：15 条
 - 被守卫推翻：2 条
 
 ## 怎么读这张表
@@ -46,7 +49,9 @@
 
 ## 不说明什么
 
-- 不说明模型比规则好：这张表 14 条太窄，规则本来就能全过；
+- 不说明模型比规则好：这张表 17 条仍然太窄，规则本来就能全过；
+- 不说明模型稳定：同一张表两次运行的推翻条数不同（A08 一次被推翻、一次自己判对），
+  所以守卫是必需项，不是安全网。
 - 不说明模型能替代 `check_feasibility`：它没有拿到预算下限与最短时长，
   算术仍由代码做；
 - 不说明换模型后延迟可接受：每题多一次模型调用。

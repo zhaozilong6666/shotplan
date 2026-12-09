@@ -199,3 +199,90 @@ def test_deadline_parsing_ignores_text_that_only_looks_like_one():
     assert deadline_minutes(["喜欢 17:00 的光线"]) is None
     assert deadline_minutes(["25:00前结束"]) is None
     assert deadline_minutes([]) is None
+
+
+def test_a_block_that_ends_before_it_starts_is_hard(valid_plan, brief, tools):
+    """09:00-08:10 is not a short block, it is an impossible one.
+
+    The overlap sweep reads `end < start` as a negative gap and therefore saw no
+    overlap; the plan passed every hard rule with score 0.71.
+    """
+    plan = copy.deepcopy(valid_plan)
+    plan.slots[2].end = "08:10"
+    report = validate(plan, brief, tools)
+    assert report.hard_pass is False
+    assert any(
+        issue.code == "TIME_OVERLAP" and issue.slot_index == 2
+        for issue in report.issues
+    )
+
+
+def test_a_plan_for_another_city_is_refused(valid_plan, brief, tools):
+    """Every lookup used `plan.city`, so a hangzhou plan passed an xian brief."""
+    plan = copy.deepcopy(valid_plan)
+    plan.city = "hangzhou"
+    report = validate(plan, brief, tools)
+    assert report.hard_pass is False
+
+
+def test_a_plan_for_another_date_is_refused(valid_plan, brief, tools):
+    plan = copy.deepcopy(valid_plan)
+    plan.date = "2027-01-01"
+    report = validate(plan, brief, tools)
+    assert report.hard_pass is False
+
+
+def test_matching_city_and_date_raise_nothing(valid_plan, brief, tools):
+    assert validate(valid_plan, brief, tools).hard_pass is True
+
+
+def test_required_location_matching_is_case_insensitive(valid_plan, tools):
+    """The request side was lowercased, the slot side was not."""
+    brief = PlanRequest(must_include=["City_Wall"])
+    assert "MISSING_REQUIRED_LOCATION" not in codes(valid_plan, brief, tools)
+
+
+def test_avoid_matching_is_case_insensitive(valid_plan, tools):
+    brief = PlanRequest(avoid=["City_Wall"])
+    assert "AVOIDED_LOCATION" in codes(valid_plan, brief, tools)
+
+
+def test_budget_cannot_be_understated_by_zeroing_every_slot(valid_plan, brief, tools):
+    """A provider that declares 0 for a paid venue still exceeds the budget.
+
+    `total_cost_cny` and every `slot.cost_cny` are self-reported, so the
+    knowledge-base price has to be a floor.
+    """
+    plan = copy.deepcopy(valid_plan)
+    plan.total_cost_cny = 10
+    for slot in plan.slots:
+        slot.cost_cny = 0
+    cheap = copy.deepcopy(brief)
+    cheap.budget_cny = 100
+    assert "BUDGET_EXCEEDED" in codes(plan, cheap, tools)
+
+
+def test_a_style_price_the_plan_omits_is_still_counted(valid_plan, tools):
+    plan = copy.deepcopy(valid_plan)
+    plan.total_cost_cny = 0
+    for slot in plan.slots:
+        slot.cost_cny = 0
+    cheap = PlanRequest(city="xian", date="2026-10-04", hours=5, budget_cny=100)
+    assert "BUDGET_EXCEEDED" in codes(plan, cheap, tools)
+
+
+def test_an_unreadable_light_window_is_reported_not_silently_skipped(
+    valid_plan, brief, tools, monkeypatch
+):
+    """The old bare `except Exception` zeroed the score and hid the failure."""
+    from shotplan.domain.errors import KnowledgeError
+
+    def boom(*args, **kwargs):
+        raise KnowledgeError("no solar data")
+
+    monkeypatch.setattr(tools, "light_window", boom)
+    report = validate(valid_plan, brief, tools)
+    light = [issue for issue in report.issues if issue.code == "LIGHT_MISUSE"]
+    assert len(light) == 1
+    assert "no solar data" in light[0].message
+    assert report.scores["light"] == 0.0

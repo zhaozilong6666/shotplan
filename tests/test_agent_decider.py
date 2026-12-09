@@ -95,3 +95,23 @@ def test_a_model_ask_carries_what_is_missing():
     action, _ = decide_with_model(u, "想拍汉服", FakeProposer("ask"))
     assert action.kind == "ask"
     assert action.payload["missing"]
+
+
+def test_the_stop_case_points_at_real_failures():
+    """A15 的理由引用了真实模型的 C28/C62。这个断言让引用不能悄悄过期。
+
+    真实模型那批 80 例里，这两条都是「生成成功、修 1 次仍不合格」——
+    也就是生产里必须走到 stop 的情形。若有人重跑并覆盖存档导致事实变了，
+    这里会失败，逼着一起改文档，而不是让一句话默默变成传说。
+    """
+    import json
+    from pathlib import Path
+
+    archive = Path(__file__).resolve().parents[1] / "evals" / "real-model-replication.json"
+    data = json.loads(archive.read_text(encoding="utf-8"))
+    rows = {row["id"]: row for row in data["per_case"]}
+    for case_id in ("C28", "C62"):
+        assert case_id in rows, f"{case_id} 不在这批存档里，A15 的引用需要更新"
+        assert rows[case_id]["hard_pass"] is False
+        assert rows[case_id]["status"] == "ok"
+        assert rows[case_id]["repairs"] >= 1

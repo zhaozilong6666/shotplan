@@ -22,6 +22,7 @@ from ..domain.constraints import (
     min_shoot_block_minutes,
     wants_morning_finish,
 )
+from ..domain.errors import KnowledgeError
 from ..domain.models import (
     Plan,
     PlanRequest,
@@ -89,13 +90,29 @@ def validate(
     parsed: list[tuple[int, int]] = []
     for idx, slot in enumerate(slots):
         try:
-            parsed.append((to_minutes(slot.start), to_minutes(slot.end)))
+            start_min, end_min = to_minutes(slot.start), to_minutes(slot.end)
         except ValueError:
             add(
                 "TIME_OVERLAP", "hard", f"时间格式非法：{slot.start}-{slot.end}",
                 slot_index=idx, expected="HH:MM - HH:MM", suggestion="改为 24 小时制时间",
             )
             parsed.append((0, 0))
+            continue
+        if end_min < start_min:
+            # A negative-length block is not a timeline ordering problem, it is an
+            # impossible slot. Without this, the overlap sweep reads it as a very
+            # short block and a plan whose shoot runs 09:00-08:10 passed every
+            # hard rule. Same code as a malformed clock: both mean "this block
+            # cannot exist".
+            add(
+                "TIME_OVERLAP", "hard",
+                f"时间块 {idx} 的结束时间 {slot.end} 早于开始时间 {slot.start}",
+                slot_index=idx,
+                actual=f"{slot.start} -> {slot.end}",
+                expected="结束时间 >= 开始时间",
+                suggestion="改正时间，或删除这一块",
+            )
+        parsed.append((start_min, end_min))
 
     for idx in range(1, len(slots)):
         prev_end = parsed[idx - 1][1]
@@ -166,6 +183,22 @@ def validate(
     # --- 4. Budget --------------------------------------------------------------
     slot_cost = sum(max(0, s.cost_cny) for s in slots)
     declared = max(plan.total_cost_cny, slot_cost)
+    # Re-price the two line items the knowledge base actually knows. A provider
+    # could otherwise declare an arbitrary cheap total and a zero-cost shoot:
+    # `total_cost_cny` is self-reported, so it cannot be the only witness.
+    # Both checks are floors, never replacements: a plan that legitimately adds
+    # a photography fee on top of the venue price must still pass.
+    style_id_declared = str(plan.styling.get("style_id", "") or "")
+    if style_id_declared:
+        style_entry = kb.style(style_id_declared)
+        if style_entry and style_entry.get("price_cny"):
+            declared = max(declared, int(style_entry["price_cny"][0]))
+    for slot in slots:
+        if slot.activity != "shoot":
+            continue
+        priced = kb.location(plan.city, slot.location_id)
+        if priced:
+            declared = max(declared, int(priced.get("cost_cny", 0) or 0))
     ceiling = request.budget_cny + BUDGET_TOLERANCE_CNY
     if declared > ceiling:
         add(
@@ -197,7 +230,10 @@ def validate(
     # hard rules, because the user stated them as conditions, not preferences.
     required = {str(item).strip().lower() for item in request.must_include if str(item).strip()}
     if required:
-        shot_locations = {slots[i].location_id for i in shoot_indices}
+        # Normalise the plan side too. The request ids were lowercased while the
+        # slot ids were compared raw, so `must_include=["City_Wall"]` was treated
+        # as missing even when the plan contained city_wall.
+        shot_locations = {str(slots[i].location_id).strip().lower() for i in shoot_indices}
         missing = sorted(required - shot_locations)
         if missing:
             add(
@@ -210,7 +246,13 @@ def validate(
 
     avoided = {str(item).strip().lower() for item in request.avoid if str(item).strip()}
     if avoided:
-        used = sorted({slot.location_id for slot in slots if slot.location_id in avoided})
+        used = sorted(
+            {
+                str(slot.location_id).strip().lower()
+                for slot in slots
+                if str(slot.location_id).strip().lower() in avoided
+            }
+        )
         if used:
             add(
                 "AVOIDED_LOCATION", "hard",
@@ -239,6 +281,36 @@ def validate(
             suggestion="只引用候选地点与风格的 id；编造引用会被当作伪造溯源",
         )
 
+    # --- 6b. Plan/request agreement ---------------------------------------------
+    # The city and date are copied from the request by the parser, so a mismatch
+    # can only come from a hand-built or deserialised plan. That is exactly what
+    # `/api/followup` and the IR round-trip produce, and an xian brief validated
+    # against a hangzhou plan passed every hard rule: every location lookup used
+    # the plan's city, so the whole grounding section was silently answering a
+    # different question.
+    plan_city = str(plan.city or "").strip().lower()
+    request_city = str(request.city or "").strip().lower()
+    if plan_city and request_city and plan_city != request_city:
+        add(
+            "UNKNOWN_LOCATION", "hard",
+            f"方案城市 {plan.city!r} 与需求的 {request.city!r} 不一致",
+            actual=plan.city,
+            expected=request.city,
+            suggestion="用需求的城市重新生成方案",
+        )
+    plan_date = str(plan.date or "").strip()
+    request_date = str(request.date or "").strip()
+    if plan_date and request_date and plan_date != request_date:
+        # Same code as a fabricated location: both mean "this plan was built for
+        # a different world than the one the client asked about".
+        add(
+            "UNKNOWN_LOCATION", "hard",
+            f"方案日期 {plan.date!r} 与需求的 {request.date!r} 不一致",
+            actual=plan.date,
+            expected=request.date,
+            suggestion="用需求的日期重新生成方案",
+        )
+
     # --- 7. Soft quality signals ------------------------------------------------
     for idx in shoot_indices:
         # The floor scales with the booking: a 1.5h session cannot hold 60 minutes.
@@ -260,19 +332,36 @@ def validate(
                 suggestion="合并相邻拍摄块或延长时长",
             )
 
+    w_start, w_end = 0, 0
+    minutes_in_window = 0
+    light_error = ""
     try:
         light_start, light_end = kb.light_window(plan.date, plan.city)
         w_start, w_end = to_minutes(light_start), to_minutes(light_end)
+        minutes_in_window = sum(
+            max(0, min(to_minutes(s.end), w_end) - max(to_minutes(s.start), w_start))
+            for s in slots
+            if s.activity == "shoot"
+        )
+    except (KnowledgeError, ValueError) as exc:
+        # Both are expected inputs, not bugs: an unknown city/bad date (the
+        # preflight should have caught it) and a malformed clock (reported above).
+        # The old `except Exception` also swallowed real defects and then
+        # silently skipped the LIGHT_MISUSE check -- a validator that stops
+        # checking without saying so is worse than one that reports a problem.
+        light_error = str(exc)[:120]
+    if light_error:
+        add(
+            "LIGHT_MISUSE", "soft", f"无法确定黄金光线窗口，跳过光线检查：{light_error}",
+            expected="可按日期与城市算出日照窗口",
+            suggestion="检查日期格式与城市 id；光线分按 0 计",
+        )
+    else:
         outdoor_shoot = any(
             s.activity == "shoot"
             and (item := kb.location(plan.city, s.location_id))
             and not item["indoor"]
             for s in slots
-        )
-        minutes_in_window = sum(
-            max(0, min(to_minutes(s.end), w_end) - max(to_minutes(s.start), w_start))
-            for s in slots
-            if s.activity == "shoot"
         )
         # A brief that explicitly asks to wrap up by noon makes an empty
         # golden window the correct answer. Flagging it taught the repair
@@ -287,9 +376,6 @@ def validate(
                 expected="黄金时段内安排外景",
                 suggestion="把最后一个外景拍摄块移到傍晚",
             )
-    except Exception:
-        minutes_in_window = 0
-        w_end, w_start = 0, 0
 
     if len(plan.alternatives) < MIN_ALTERNATIVES:
         add(

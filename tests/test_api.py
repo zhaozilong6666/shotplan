@@ -319,6 +319,89 @@ def test_rate_bucket_map_stays_bounded():
         _RATE_BUCKETS.clear()
 
 
+def test_x_forwarded_for_is_ignored_unless_the_peer_is_a_trusted_proxy(client_for):
+    """Trusting the header from anyone lets a caller mint a bucket per request.
+
+    The opposite bug was also real: behind nginx every visitor was the proxy, so
+    one shared bucket locked out the whole site.
+    """
+    from shotplan.api import _RATE_BUCKETS
+
+    _RATE_BUCKETS.clear()
+    with client_for("fwd-off", SHOTPLAN_RATE_LIMIT_PER_MINUTE="1") as client:
+        spoof = {"X-Forwarded-For": "1.1.1.1"}
+        assert client.post("/api/plan", json={"mock_mode": "good"}, headers=spoof).status_code == 200
+        second = client.post(
+            "/api/plan", json={"mock_mode": "good"},
+            headers={"X-Forwarded-For": "2.2.2.2"},
+        )
+        assert second.status_code == 429, "spoofed header must not create a new bucket"
+
+    _RATE_BUCKETS.clear()
+    with client_for(
+        "fwd-on",
+        SHOTPLAN_RATE_LIMIT_PER_MINUTE="1",
+        SHOTPLAN_TRUSTED_PROXIES="testclient,127.0.0.1",
+    ) as client:
+        assert client.post(
+            "/api/plan", json={"mock_mode": "good"},
+            headers={"X-Forwarded-For": "1.1.1.1"},
+        ).status_code == 200
+        assert client.post(
+            "/api/plan", json={"mock_mode": "good"},
+            headers={"X-Forwarded-For": "2.2.2.2"},
+        ).status_code == 200, "a distinct real client must get its own bucket"
+
+
+def test_understand_and_followup_need_the_api_key(client_for):
+    """Both were unauthenticated while `/api/plan` was guarded.
+
+    `/api/followup` is the worse one: with a model/hybrid/shadow policy it calls
+    the provider, so the gap was free model turns.
+    """
+    with client_for("key-new", SHOTPLAN_API_KEY="secret") as client:
+        assert client.post("/api/understand", json={"text": "西安 5 小时"}).status_code == 401
+        assert client.post(
+            "/api/followup",
+            json={"text": "改 6 小时", "previous": {"city": "xian"}},
+        ).status_code == 401
+        headers = {"X-API-Key": "secret"}
+        assert client.post(
+            "/api/understand", json={"text": "西安 5 小时"}, headers=headers
+        ).status_code == 200
+
+
+def test_followup_counts_against_the_rate_limit(client_for):
+    from shotplan.api import _COSTLY_PATHS
+
+    assert "/api/followup" in _COSTLY_PATHS
+
+
+def test_an_oversize_body_is_413_even_when_it_is_not_valid_json(client_for):
+    """The cap used to run as a dependency, i.e. after the body was buffered.
+
+    An oversize body that was also unparseable therefore surfaced as 422.
+    """
+    with client_for("body-order", SHOTPLAN_MAX_BODY_BYTES="1024") as client:
+        response = client.post(
+            "/api/understand",
+            content=b"{" + b"'" * 4000,
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 413
+
+
+def test_an_oversize_body_without_content_length_is_still_refused(client_for):
+    """A chunked upload must hit the same cap as one with a declared length."""
+    with client_for("body-chunked", SHOTPLAN_MAX_BODY_BYTES="1024") as client:
+        response = client.post(
+            "/api/followup",
+            content=iter([b"x" * 2048]),
+            headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
+        )
+        assert response.status_code == 413
+
+
 def test_mock_mode_cannot_override_a_real_provider(monkeypatch, client_for):
     from shotplan.agents import MockProvider
 

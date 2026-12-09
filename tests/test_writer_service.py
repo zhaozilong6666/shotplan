@@ -58,6 +58,51 @@ def test_remote_sink_posts_the_local_row_shape():
     assert rows[0][0] == result.trace.run_id
 
 
+def test_the_writer_port_is_authenticated_when_a_key_is_set(tmp_path, monkeypatch):
+    """Loopback-only is not a security boundary: any local process could write
+    fabricated rows straight into the audit trail."""
+    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "writer.db"))
+    monkeypatch.setenv("SHOTPLAN_API_KEY", "sidecar-secret")
+    monkeypatch.setattr(writer_service, "_STORE", None)
+    row = list(RunStore.row_for(_result()))
+    client = TestClient(writer_service.app)
+    assert client.post("/save", json={"rows": [row]}).status_code == 401
+    ok = client.post(
+        "/save", json={"rows": [row]}, headers={"X-API-Key": "sidecar-secret"}
+    )
+    assert ok.status_code == 200
+
+
+def test_the_sink_forwards_the_key():
+    result = _result()
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["key"] = request.headers.get("x-api-key", "")
+        return httpx.Response(200, json={"saved": 1})
+
+    sink = RemoteRunSink(
+        "http://writer.test",
+        transport=httpx.MockTransport(handler),
+        api_key="sidecar-secret",
+    )
+    sink.save(result)
+    assert seen["key"] == "sidecar-secret"
+
+
+def test_no_key_means_no_header():
+    result = _result()
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["key"] = request.headers.get("x-api-key", "<absent>")
+        return httpx.Response(200, json={"saved": 1})
+
+    sink = RemoteRunSink("http://writer.test", transport=httpx.MockTransport(handler))
+    sink.save(result)
+    assert seen["key"] == "<absent>"
+
+
 def test_remote_sink_maps_transport_errors_to_storage_error():
     result = _result()
 

@@ -21,8 +21,10 @@ class RemoteRunSink:
         *,
         timeout: float = 30.0,
         transport: httpx.BaseTransport | None = None,
+        api_key: str = "",
     ) -> None:
         self.url = url.rstrip("/")
+        self._api_key = api_key
         self._client = httpx.Client(
             base_url=self.url,
             timeout=timeout,
@@ -35,8 +37,11 @@ class RemoteRunSink:
 
     def save(self, result: PlanResult) -> str:
         row = RunStore.row_for(result)
+        headers = {"X-API-Key": self._api_key} if self._api_key else {}
         try:
-            response = self._client.post("/save", json={"rows": [list(row)]})
+            response = self._client.post(
+                "/save", json={"rows": [list(row)]}, headers=headers
+            )
         except httpx.HTTPError as exc:
             raise StorageError(f"single-writer unreachable: {exc}") from exc
         if response.status_code != 200:

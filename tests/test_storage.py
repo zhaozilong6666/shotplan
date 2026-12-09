@@ -154,6 +154,46 @@ def test_a_newer_schema_is_rejected(tmp_path):
         RunStore(path)
 
 
+def test_a_replaced_database_is_reschematised(tmp_path):
+    """The init cache keyed on the path string, not the file.
+
+    Deleting the database and creating a new empty file at the same path kept the
+    cache hit, so the table was never created and every read failed with
+    "no such table: runs" until the process restarted.
+    """
+    path = tmp_path / "replaced.db"
+    first = RunStore(path)
+    first.save(run_plan(PlanRequest(), provider=MockProvider("good"), max_repairs=0))
+
+    path.unlink()
+    with sqlite3.connect(path):
+        pass  # a fresh, empty file at the same path
+
+    second = RunStore(path)
+    assert second.recent() == []  # would raise StorageError before the fix
+
+
+def test_an_emptied_database_is_reschematised(tmp_path):
+    """Truncating in place keeps the inode, so size is the signal that changes."""
+    path = tmp_path / "emptied.db"
+    RunStore(path).save(
+        run_plan(PlanRequest(), provider=MockProvider("good"), max_repairs=0)
+    )
+    path.write_bytes(b"")  # the file object survives, the schema does not
+    assert RunStore(path).recent() == []
+
+
+def test_the_init_error_does_not_leak_the_deployment_path(tmp_path):
+    """A 503 body is public; an absolute host path in it is a disclosure."""
+    from shotplan.domain.errors import StorageError
+
+    bad_file = tmp_path / "not-a-directory"
+    bad_file.write_text("x", encoding="utf-8")
+    with pytest.raises(StorageError) as caught:
+        RunStore(bad_file / "child" / "runs.db")
+    assert str(tmp_path) not in str(caught.value)
+
+
 def test_summary_quality_metrics_ignore_provider_outages(tmp_path):
     from dataclasses import replace
 

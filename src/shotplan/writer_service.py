@@ -12,10 +12,11 @@ with ``uvicorn shotplan.writer_service:app --workers 1``.
 
 from __future__ import annotations
 
+import hmac
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from shotplan.config import get_settings
@@ -33,6 +34,22 @@ app = FastAPI(
 )
 _ROW_WIDTH = 12
 _STORE: RunStore | None = None
+
+
+def require_api_key(x_api_key: Annotated[str, Header()] = "") -> None:
+    """Reuse ``SHOTPLAN_API_KEY`` when the deployment sets one.
+
+    The sidecar binds loopback, which stops remote callers but not a local
+    process: `/save` writes straight into the audit trail, so an unauthenticated
+    port let anything on the host fabricate runs. Off by default, exactly like
+    the main API, so the offline demo keeps working.
+    """
+    expected = get_settings().api_key
+    if not expected:
+        return
+    # compare_digest: a byte-by-byte comparison leaks the key prefix by timing.
+    if not hmac.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="invalid or missing X-API-Key")
 
 
 def store() -> RunStore:
@@ -56,7 +73,7 @@ def count() -> dict[str, int]:
     return {"total_runs": store().count()}
 
 
-@app.post("/save")
+@app.post("/save", dependencies=[Depends(require_api_key)])
 def save(payload: SaveRows) -> dict[str, int]:
     rows: list[tuple[Any, ...]] = []
     for index, row in enumerate(payload.rows):

@@ -131,6 +131,11 @@ class Settings:
     api_key: str = ""
     rate_limit_per_minute: int = 0
     max_body_bytes: int = 1_000_000
+    # Comma-separated peer addresses allowed to assert `X-Forwarded-For`. Empty
+    # means "trust nobody": the header is ignored and the socket peer is the
+    # client. `deploy/nginx.conf` sets the header, so a deployment behind it must
+    # set this to 127.0.0.1/::1, or every visitor collapses into one bucket.
+    trusted_proxies: str = ""
     # Delete run history older than N days at startup. 0 keeps everything, which
     # stays the default: silent deletion of an audit trail is a worse surprise
     # than a growing SQLite file.
@@ -193,6 +198,7 @@ class Settings:
             api_key=_env("SHOTPLAN_API_KEY", ""),
             rate_limit_per_minute=max(0, _env_int("SHOTPLAN_RATE_LIMIT_PER_MINUTE", 0)),
             max_body_bytes=max(1024, _env_int("SHOTPLAN_MAX_BODY_BYTES", 1_000_000)),
+            trusted_proxies=_env("SHOTPLAN_TRUSTED_PROXIES", ""),
             retention_days=max(0, _env_int("SHOTPLAN_RETENTION_DAYS", 0)),
         )
 

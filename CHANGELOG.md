@@ -4,7 +4,44 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **第二轮审查的安全与算术修复（2026-12-09）**：
+  - `/api/understand` 与 `/api/followup` 原来没有鉴权，而 `SHOTPLAN_API_KEY`
+    已保护 `/api/plan`；`/api/followup` 在 model/hybrid/shadow 策略下真的会调模型，
+    等于免费模型调用。两者现已挂上同一道 key，并计入限流（`/api/followup` 1 slot）。
+  - 请求体上限原来在依赖里执行，那时 body 早已被缓冲；超限且非 JSON 的请求返回 422
+    而不是 413。新增 `body_limit` 中间件在 ASGI `receive` 侧边读边判，带不带
+    `Content-Length` 都拦得住。
+  - 限流桶之前只看 socket peer，部署在 nginx 后所有访客共用一桶。新增
+    `SHOTPLAN_TRUSTED_PROXIES`：只有配置过的代理发来的 `X-Forwarded-For` 才采信，
+    默认一个都不信（否则任何人都能伪造该头换桶）。
+  - 单写者 sidecar `/save` 无鉴权，本机任意进程可伪造审计行；现在复用
+    `SHOTPLAN_API_KEY`（默认关闭），`RemoteRunSink` 会转发该 key。
+  - 校验器不再只信方案自报的花费：妆造与拍摄地点的知识库价格作为下限参与预算判定，
+    并把方案/需求的「城市 + 日期」不一致判成硬失败（此前 xian 需求配 hangzhou 方案
+    能 `hard_pass=True`）。
+  - 结束早于开始的时间块（如 09:00–08:10）此前被当成短块放过；现在与非法时钟一样
+    报 `TIME_OVERLAP`。
+  - `must_include` / `avoid` 双侧改成大小写与空白归一化后才比较。
+  - 光线窗口解析失败不再被 `except Exception` 静默吞掉并跳过 `LIGHT_MISUSE`：
+    收窄到 `KnowledgeError`/`ValueError` 并显式报一条软问题。
+  - 预检的必去地点时长改用 `min_shoot_block_minutes(hours)`，与校验器同一套算术；
+    此前固定按 60 分钟算，短预约被误拒。
+  - `_is_iso_date` 收紧到 `YYYY-MM-DD`：`strptime` 会接受 `2026-5-1`，直到生成阶段
+    才炸成 500；同时避免 3.11+ 与 3.10 对 `20261004` 的判定不同（ADR 0006）。
+  - 存储的 schema 缓存改为按文件身份（dev/inode）判定：删库重建或清空文件后不再
+    永久命中缓存、报「no such table: runs」；初始化失败信息不再泄漏绝对路径。
+  - `light_aligned` 在 `repair_short_shoots` 换掉方案后重新计算，trace 不再描述
+    一个没有返回的方案。
+
 ### Added
+
+- **stop 分支有证据了（2026-12-08）**：决策表 14 → 17 条，新增一组对照（同一 brief、
+  只换生成器）：naive → plan→stop/failed，good → plan→deliver，naive + 不可行 brief →
+  negotiate（先判可行再生成）。A15 的理由锚定真实模型 80 例里的 C28/C62（修 1 次仍不合格），
+  并用单测锁住这条引用。模型决策器在 17 条上 17/17，两次运行推翻 3 条 / 2 条——
+  算术边界上的不稳定已写进报告。
 
 - **决策表扩到 14 条（2026-12-08）**：新增 8 条覆盖六个可行性码（时长/预算/冲突/未知地点）
   与边界（350 元正好可行）、追问补全、排除不冲突；规则决策器 14/14。

@@ -73,3 +73,31 @@ def test_readme_numeric_claims_all_match_their_sources():
     assert not mismatches, (values, mismatches)
     # A test count changes every time a test is added: forbid it in prose.
     assert not re.search(r"\d+\s*个单元测试", readme)
+
+
+def test_the_city_claim_is_actually_readable_by_the_gate():
+    """The old pattern only matched "城市从 N 个", which no document says.
+
+    A regex that never fires passes forever; `cities` was decorative.
+    """
+    from scripts.check_doc_claims import claims
+
+    found = dict(
+        (name, declared)
+        for name, declared, _ in claims("知识库目前覆盖八座城市（西安 / 洛阳）。")
+        if name == "cities"
+    )
+    assert found == {"cities": 8}
+
+
+def test_the_portfolio_documents_are_covered_by_the_gate():
+    """They quoted 780 tests / 40 gates / 91.29% long after the real values moved."""
+    from pathlib import Path
+
+    from scripts.check_doc_claims import ALSO_CHECKED
+
+    names = {path.name for path in ALSO_CHECKED}
+    assert {"quality-assurance.md", "resume.md", "interview-onepager.md",
+            "interview-notes.md"} <= names
+    for path in ALSO_CHECKED:
+        assert Path(path).exists()

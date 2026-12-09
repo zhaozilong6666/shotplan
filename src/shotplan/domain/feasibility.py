@@ -9,6 +9,7 @@ these are detected deterministically BEFORE generation. See ADR 0007.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
@@ -53,10 +54,24 @@ class FeasibilityReport:
         }
 
 
+_ISO_DATE_SHAPE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def _is_iso_date(value: str) -> bool:
+    """True only for an existing calendar day written exactly as YYYY-MM-DD.
+
+    `strptime("%Y-%m-%d")` accepted "2026-5-1" (unpadded), which then blew up much
+    later in `KnowledgeTools.light_window` as a 500 rather than as the documented
+    `DATE_INVALID` refusal. `date.fromisoformat` fixes the padding but is not
+    enough on its own: 3.11+ also accepts "20261004" and "2026-W01-1" while 3.10
+    does not, and this project promises identical behaviour on 3.10-3.13 (ADR
+    0006). The shape check pins the format; `fromisoformat` validates the day.
+    """
+    if not isinstance(value, str) or not _ISO_DATE_SHAPE.match(value):
+        return False
     try:
         date.fromisoformat(value)
-    except (TypeError, ValueError):
+    except ValueError:
         return False
     return True
 

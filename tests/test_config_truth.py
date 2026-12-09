@@ -76,3 +76,14 @@ def test_resolved_is_complete_and_never_contains_secrets():
     assert "super-secret" not in str(data) and "deploy-secret" not in str(data)
     assert data["llm_model"] == "fake-model"
     assert isinstance(data["db_path"], str)
+
+
+def test_no_proxy_is_trusted_by_default():
+    """`X-Forwarded-For` is client-controlled; trusting it by default would let a
+    caller mint a fresh rate-limit bucket per request."""
+    assert Settings().trusted_proxies == ""
+
+
+def test_trusted_proxies_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("SHOTPLAN_TRUSTED_PROXIES", "127.0.0.1,::1")
+    assert Settings.from_env().trusted_proxies == "127.0.0.1,::1"

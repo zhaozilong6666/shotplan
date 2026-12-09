@@ -77,7 +77,11 @@ class RunStore:
     # naive `CREATE TABLE` + `PRAGMA journal_mode=WAL` on every instantiation
     # races under concurrency and surfaces as "database is locked" (HTTP 422).
     _INIT_LOCK = threading.Lock()
-    _INITIALISED: set[str] = set()
+    # Key -> (st_dev, st_ino) of the file we schematised. A plain set was wrong:
+    # deleting the database and creating a new file at the same path kept the
+    # cache hit, so the process never created the table and every read failed
+    # with "no such table: runs" until restart.
+    _INITIALISED: dict[str, tuple[int, int]] = {}
     # One SQLite file = one writer. A single process-wide lock made two
     # unrelated databases serialise on each other; key by resolved path.
     _WRITE_LOCKS: dict[str, threading.Lock] = {}
@@ -99,6 +103,32 @@ class RunStore:
         conn = sqlite3.connect(self.path, timeout=5.0)
         return conn
 
+    @staticmethod
+    def _identity(path: Path) -> tuple[int, int] | None:
+        """Stable identity of the file behind `path`, or None if it is missing.
+
+        Only the device/inode pair is used: size and mtime change on every
+        write, so including them would turn every save into a re-init (the race
+        this cache exists to avoid). A replaced database gets a new inode, which
+        is exactly the case that used to poison the cache.
+        """
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        # An empty file cannot be a schematised database (ours always contains
+        # tables). Truncating in place keeps the inode, so this is what catches
+        # "the file was emptied" without paying for a query on every request.
+        if stat.st_size == 0:
+            return None
+        inode = getattr(stat, "st_ino", 0)
+        device = getattr(stat, "st_dev", 0)
+        if not inode:
+            # Filesystems that do not report an inode cannot be told apart after
+            # a replace, so never trust the cache there.
+            return None
+        return (device, inode)
+
     def _init(self) -> None:
         """Create the schema, tolerating a concurrent worker doing it first.
 
@@ -111,13 +141,21 @@ class RunStore:
         """
         key = str(self.path.resolve())
         with self._INIT_LOCK:
-            if key in self._INITIALISED and self.path.exists():
+            identity = self._identity(self.path)
+            # The cache must key on the file, not the path string: replacing (or
+            # emptying) the database would otherwise leave the process convinced
+            # the schema exists, and every read failed with "no such table: runs"
+            # until restart.
+            if identity is not None and self._INITIALISED.get(key) == identity:
                 return
+            self._INITIALISED.pop(key, None)
             last: Exception | None = None
             for attempt in range(self._RETRIES):
                 try:
                     self._init_once()
-                    self._INITIALISED.add(key)
+                    fresh = self._identity(self.path)
+                    if fresh is not None:
+                        self._INITIALISED[key] = fresh
                     return
                 except sqlite3.OperationalError as exc:
                     last = exc
@@ -132,9 +170,10 @@ class RunStore:
                 except (OSError, sqlite3.Error) as exc:
                     last = exc
                     break
-            raise StorageError(
-                f"cannot initialise database at {self.path}: {last}"
-            ) from last
+            # No absolute path in the message: this string is returned verbatim
+            # to HTTP clients through the 503 handler, and it leaked the
+            # deployment's filesystem layout.
+            raise StorageError(f"cannot initialise the run database: {last}") from last
 
     def _init_once(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

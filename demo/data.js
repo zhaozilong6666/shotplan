@@ -194,7 +194,8 @@ window.SHOTPLAN_DEMO = {
               "gain": 0.0,
               "action": "",
               "shoot_minutes_lost": 0,
-              "score_delta": 0.0
+              "score_delta": 0.0,
+              "bound": 15.0
             }
           },
           "booking": {
@@ -647,7 +648,8 @@ window.SHOTPLAN_DEMO = {
               "gain": 0.0,
               "action": "",
               "shoot_minutes_lost": 0,
-              "score_delta": 0.0
+              "score_delta": 0.0,
+              "bound": 15.0
             }
           },
           "booking": {
@@ -1142,7 +1144,8 @@ window.SHOTPLAN_DEMO = {
               "gain": 0.0,
               "action": "",
               "shoot_minutes_lost": 0,
-              "score_delta": 0.0
+              "score_delta": 0.0,
+              "bound": 15.0
             }
           },
           "booking": {
@@ -1641,7 +1644,8 @@ window.SHOTPLAN_DEMO = {
               "gain": 0.0,
               "action": "",
               "shoot_minutes_lost": 0,
-              "score_delta": 0.0
+              "score_delta": 0.0,
+              "bound": 15.0
             }
           },
           "booking": {

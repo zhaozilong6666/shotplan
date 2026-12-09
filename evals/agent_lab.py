@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from shotplan.agent import run_agent
+from shotplan.agents.mock import MockProvider
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT = ROOT / "docs" / "agent-decisions.md"
@@ -142,13 +143,51 @@ CASES: tuple[dict[str, Any], ...] = (
         "expect_actions": ["plan", "deliver"],
         "why": "排除一条地点是正常约束，不是不可行——只有与必去冲突才该协商",
     },
+    # 下面三条是一组对照：同一份 brief，只换生成器。这样 stop 才是「模型/生成器不合格」，
+    # 而不是「这份需求本身做不出来」——后者在 A06–A10 已经被 negotiate 覆盖。
+    {
+        "id": "A15",
+        "text": "10月4日去西安拍汉服，6小时，预算1500",
+        "answers": {},
+        "provider": "naive",
+        "expect_outcome": "failed",
+        "expect_actions": ["plan", "stop"],
+        "why": ("生成器坚持给不合格方案、修复提示无效——交出去就是骗人。"
+                "这不是人造场景：真实模型 80 例里 C28/C62 正是「修 1 次仍不合格」"
+                "（evals/real-model-replication.json），两条都必须走到 stop"),
+    },
+    {
+        "id": "A16",
+        "text": "10月4日去西安拍汉服，6小时，预算1500",
+        "answers": {},
+        "provider": "good",
+        "expect_outcome": "delivered",
+        "expect_actions": ["plan", "deliver"],
+        "why": "与 A15 完全同一句话，只把生成器换成合格的那个：证明失败归因于生成器，不是需求",
+    },
+    {
+        "id": "A17",
+        "text": "10月4日去西安拍汉服，6小时，预算100",
+        "answers": {},
+        "provider": "naive",
+        "expect_outcome": "infeasible",
+        "expect_actions": ["negotiate"],
+        "why": "即使生成器会产出废方案，也要在生成前就拒绝：先判可行再生成，省掉一次注定失败的调用",
+    },
 )
 
 
 def run_lab(decider: Any | None = None) -> dict[str, Any]:
     rows = []
     for case in CASES:
-        run = run_agent(case["text"], answers=dict(case["answers"]), decider=decider)
+        mode = case.get("provider", "good")
+        provider = MockProvider(mode=mode) if mode else None
+        run = run_agent(
+            case["text"],
+            answers=dict(case["answers"]),
+            provider=provider,
+            decider=decider,
+        )
         actions = [action.kind for action in run.actions]
         rows.append(
             {
@@ -160,6 +199,7 @@ def run_lab(decider: Any | None = None) -> dict[str, Any]:
                 "expect_outcome": case["expect_outcome"],
                 "expect_actions": list(case["expect_actions"]),
                 "why": case["why"],
+                "provider": case.get("provider", "good"),
                 "ok": run.outcome == case["expect_outcome"] and actions == list(case["expect_actions"]),
                 "model_action": run.audit.get("model_action") if run.audit else None,
                 "override": run.audit.get("override") if run.audit else "",
@@ -202,13 +242,14 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "",
         "## 结果",
         "",
-        "| 用例 | 输入 | 回答 | 动作 | 结局 | 期望 | 通过 |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| 用例 | 输入 | 回答 | 生成器 | 动作 | 结局 | 期望 | 通过 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in data["rows"]:
         answers = ", ".join(f"{k}={v}" for k, v in row["answers"].items()) or "—"
         lines.append(
-            f"| {row['id']} | {row['text']} | {answers} | {' → '.join(row['actions'])} | "
+            f"| {row['id']} | {row['text']} | {answers} | {row.get('provider', 'good')} | "
+            f"{' → '.join(row['actions'])} | "
             f"{row['outcome']} | {' → '.join(row['expect_actions'])} / {row['expect_outcome']} | "
             f"{'是' if row['ok'] else '**否**'} |"
         )
@@ -230,8 +271,8 @@ def build_report(data: dict[str, Any], failures: list[str]) -> str:
         "## 不说明什么",
         "",
         "- 不说明决策器是最优的：它是规则的、确定的、可测的基线。换成模型只需要替换 `decide`，",
-        "  动作集与判定不变。模型版已经在这张表上跑过：14/14，12 条提案被采纳、",
-        "  2 条被守卫推翻（都是算术边界），见 [agent-decider-ab.md](agent-decider-ab.md)。",
+        "  动作集与判定不变。模型版已经在这张表上跑过并全部通过；采纳与推翻的条数",
+        "  每次会略有不同（模型不确定），见 [agent-decider-ab.md](agent-decider-ab.md)。",
         "- 不说明「问」在真实对话里够礼貌：这里只管该不该问，不管怎么措辞。",
         "",
     ]
@@ -287,7 +328,9 @@ def build_model_report(data: dict[str, Any], failures: list[str]) -> str:
         "",
         "## 不说明什么",
         "",
-        "- 不说明模型比规则好：这张表 14 条太窄，规则本来就能全过；",
+        "- 不说明模型比规则好：这张表 17 条仍然太窄，规则本来就能全过；",
+        "- 不说明模型稳定：同一张表两次运行的推翻条数不同（A08 一次被推翻、一次自己判对），",
+        "  所以守卫是必需项，不是安全网。",
         "- 不说明模型能替代 `check_feasibility`：它没有拿到预算下限与最短时长，",
         "  算术仍由代码做；",
         "- 不说明换模型后延迟可接受：每题多一次模型调用。",

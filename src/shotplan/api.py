@@ -213,9 +213,19 @@ async def enforce_body_limit(request: Request, cfg: SettingsDep) -> None:
     endpoints let FastAPI parse the body first. Without this dependency the
     public deployment promise "request size is capped" would only hold on one
     endpoint. `request.body()` caches, so the later model parsing still works.
+
+    The real cap is `_BodyLimitMiddleware`: by the time a dependency runs, the
+    body has already been buffered, so `await request.body()` above merely
+    restates a decision the middleware already made. This stays as a cheap
+    second line of defence for direct calls that bypass the middleware.
     """
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > cfg.max_body_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"request body exceeds {cfg.max_body_bytes} bytes",
+        )
+    if len(getattr(request, "_body", b"") or b"") > cfg.max_body_bytes:
         raise HTTPException(
             status_code=413,
             detail=f"request body exceeds {cfg.max_body_bytes} bytes",
@@ -237,7 +247,14 @@ def require_api_key(request: Request, cfg: SettingsDep) -> None:
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, list[float]] = {}
 # Endpoints whose cost is measured in model calls, and how many slots each costs.
-_COSTLY_PATHS: dict[str, int] = {"/api/plan": 1, "/api/compare": 3}
+# `/api/followup` belongs here: its policy can be `hybrid`/`model`/`shadow`, and
+# the last two call the provider. It stayed off the list while it was also off
+# the auth list, so a caller could buy model turns for free.
+_COSTLY_PATHS: dict[str, int] = {
+    "/api/plan": 1,
+    "/api/compare": 3,
+    "/api/followup": 1,
+}
 _RATE_BUCKET_SOFT_CAP = 4096
 
 
@@ -255,6 +272,90 @@ def _purge_idle_rate_buckets(now: float) -> None:
 
 
 @app.middleware("http")
+async def body_limit(request: Request, call_next):
+    """Refuse an oversize body *before* it is read into memory.
+
+    `enforce_body_limit` runs as a dependency, i.e. after Starlette has already
+    buffered the request body to build the endpoint's `dict` argument. It
+    therefore only reported the problem after paying for it: a client could still
+    make the process hold an arbitrarily large body, and an oversize body that
+    was also invalid JSON surfaced as 422 (parse error) instead of 413.
+
+    Here the length is enforced on the ASGI `receive` side, so the body is never
+    accumulated past the cap, with or without a Content-Length header.
+    """
+    cfg = _cached_settings(request)
+    limit = cfg.max_body_bytes
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": f"request body exceeds {limit} bytes",
+                     "request_id": getattr(request.state, "request_id", None)},
+        )
+    if request.method in ("POST", "PUT", "PATCH") and limit > 0:
+        received = 0
+        chunks: list[bytes] = []
+        too_large = False
+        while True:
+            message = await request.receive()
+            if message["type"] == "http.disconnect":
+                break
+            chunk = message.get("body", b"")
+            received += len(chunk)
+            if received > limit:
+                too_large = True
+                break
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        if too_large:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": f"request body exceeds {limit} bytes",
+                         "request_id": getattr(request.state, "request_id", None)},
+            )
+        # Replace receive so the endpoint still sees a normal, fully buffered body.
+        body = b"".join(chunks)
+
+        async def replay() -> dict[str, Any]:
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        request._receive = replay
+    return await call_next(request)
+
+
+def _trusted_peer(host: str, cfg: Settings) -> bool:
+    """True only for a peer explicitly configured as a reverse proxy."""
+    entries = {item.strip() for item in cfg.trusted_proxies.split(",") if item.strip()}
+    if not entries:
+        return False
+    return host in entries or any(
+        entry.endswith("*") and host.startswith(entry[:-1]) for entry in entries
+    )
+
+
+def _client_key(request: Request, cfg: Settings) -> str:
+    """Rate-limit bucket for this caller.
+
+    `request.client.host` is the socket peer. Behind nginx that is always the
+    proxy, so every visitor shared one bucket and one noisy client locked out the
+    whole site. `X-Forwarded-For` fixes that, but only when the peer is a proxy we
+    configured: otherwise the header is client-controlled and would let a caller
+    mint a fresh bucket per request, which is worse than the original bug.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if not _trusted_peer(peer, cfg):
+        return peer
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if not forwarded:
+        return peer
+    # Left-most entry is the original client; the rest are proxies it passed.
+    candidate = forwarded.split(",")[0].strip()
+    return candidate or peer
+
+
+@app.middleware("http")
 async def rate_limit(request: Request, call_next):
     """Best-effort per-process limit for the endpoints that cost model calls.
 
@@ -269,7 +370,7 @@ async def rate_limit(request: Request, call_next):
     cfg = _cached_settings(request)
     cost = _COSTLY_PATHS.get(request.url.path)
     if cfg.rate_limit_per_minute > 0 and cost:
-        client = request.client.host if request.client else "unknown"
+        client = _client_key(request, cfg)
         now = time.monotonic()
         with _RATE_LOCK:
             _purge_idle_rate_buckets(now)
@@ -385,14 +486,16 @@ class _TimedSink:
 
 
 @lru_cache(maxsize=4)
-def _remote_sink(url: str) -> RemoteRunSink:
-    return RemoteRunSink(url)
+def _remote_sink(url: str, api_key: str = "") -> RemoteRunSink:
+    # The key is part of the cache key: two settings objects with different keys
+    # must not share a client that always sends the first one.
+    return RemoteRunSink(url, api_key=api_key)
 
 
 def _sink(cfg: Settings) -> RunSink | None:
     """Where a finished run goes: nowhere, disk now, the queue, or one writer."""
     if cfg.writer_url:
-        return _remote_sink(cfg.writer_url)
+        return _remote_sink(cfg.writer_url, cfg.api_key)
     if cfg.persist_mode == "off":
         return None
     store = _store(cfg)
@@ -456,7 +559,10 @@ def compare_plans(payload: dict[str, Any], cfg: SettingsDep) -> dict[str, Any]:
     return result
 
 
-@app.post("/api/understand", dependencies=[Depends(enforce_body_limit)])
+@app.post(
+    "/api/understand",
+    dependencies=[Depends(require_api_key), Depends(enforce_body_limit)],
+)
 def understand_brief(payload: dict[str, Any]) -> dict[str, Any]:
     """One free-form sentence -> structured request + visible assumptions.
 
@@ -503,7 +609,10 @@ def _followup_provider(settings: Settings):
         return None
 
 
-@app.post("/api/followup", dependencies=[Depends(enforce_body_limit)])
+@app.post(
+    "/api/followup",
+    dependencies=[Depends(require_api_key), Depends(enforce_body_limit)],
+)
 def followup_brief(payload: dict[str, Any], settings: SettingsDep) -> dict[str, Any]:
     """Adjust the previous brief and say which fields changed.
 
