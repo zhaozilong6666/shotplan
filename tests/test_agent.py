@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from shotplan.agent import ACTIONS, decide, run_agent
+from shotplan.agent import ACTIONS, decide, questions_for, run_agent
 from shotplan.brief import understand
 
 
@@ -64,6 +64,47 @@ def test_answers_mark_fields_as_stated(tools):
     assert run.understanding is not None
     hours = [a for a in run.understanding.assumptions if a.field == "hours"]
     assert hours and hours[0].source == "stated"
+
+
+def test_garbled_answer_is_not_reported_as_stated(tools):
+    """读不成数的回答不能悄悄换成默认 6 小时，再标成客户说的。"""
+    run = run_agent("想去西安拍汉服", answers={"hours": "六"}, tools=tools)
+    assert run.outcome == "needs_input", "读不懂的回答应该继续追问，而不是拿默认值往下做"
+    assert run.understanding is not None
+    hours = [a for a in run.understanding.assumptions if a.field == "hours"]
+    assert hours and hours[0].source != "stated"
+    assert "六" in hours[0].note
+
+
+def test_clamped_answer_discloses_the_effective_value(tools):
+    """客户说 15 小时、单日只排得下 12：记 12，并在 note 里说清 15。"""
+    run = run_agent("想去西安拍汉服", answers={"hours": 15}, tools=tools)
+    assert run.understanding is not None
+    assert run.understanding.request.hours == 12.0
+    hours = [a for a in run.understanding.assumptions if a.field == "hours"]
+    assert hours[0].source == "stated"
+    assert hours[0].value == 12.0, "假设必须记需求里生效的值，否则 trace 自相矛盾"
+    assert "15" in hours[0].note
+
+
+def test_answer_city_alias_resolves_to_kb_id(tools):
+    run = run_agent("想拍一套汉服，预算一千五", answers={"city": "杭州"}, tools=tools)
+    assert run.understanding is not None
+    assert run.understanding.request.city == "hangzhou"
+
+
+def test_unknown_answer_field_is_ignored(tools):
+    """清单外的键进不了需求，也不该在假设里冒充客户说的。"""
+    run = run_agent("想去西安拍汉服", answers={"hourz": 6}, tools=tools)
+    assert run.understanding is not None
+    assert not any(a.field == "hourz" for a in run.understanding.assumptions)
+
+
+def test_questions_for_clarifications_use_ask_key(tools):
+    """释义用 question 键，问题格式用 ask 键：合并时要翻译，不能直接 extend。"""
+    understanding = understand("上午收工，想去西安拍汉服", tools=tools)
+    asked = questions_for([], understanding)
+    assert asked and all(item["ask"] for item in asked)
 
 
 def test_every_run_records_why(tools):

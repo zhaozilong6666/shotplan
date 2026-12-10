@@ -22,14 +22,15 @@ parse → validate → repair。它算得对，但它不**决定**任何事—�
 from __future__ import annotations
 
 import datetime as dt
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from .agents import PlanProvider
-from .brief import BriefUnderstanding, understand
+from .brief import Assumption, BriefUnderstanding, city_aliases, understand
 from .domain.feasibility import check_feasibility
-from .domain.models import PlanResult, RunTrace
+from .domain.models import PlanResult, RunTrace, as_float, as_str_list, as_text
 from .evidence import evidence_ledger
 from .knowledge.tools import KnowledgeTools, get_tools
 from .negotiation import negotiate
@@ -107,7 +108,15 @@ def questions_for(missing: list[str], understanding: BriefUnderstanding) -> list
         else:  # pragma: no cover - 目前只有两个关键字段
             asked.append({"field": name, "ask": f"{name} 是多少？", "why": "没说到，但会影响可执行性"})
     if not asked and understanding.clarifications:
-        asked.extend(understanding.clarifications)
+        # `brief.understand` 产出的释义用 question/why/suggestion 三个键，
+        # 而这里的问题格式是 field/ask/why。两套键曾直接 extend 到一起，
+        # 下游按 "ask" 取值就会 KeyError——统一在这里翻译。
+        for item in understanding.clarifications:
+            asked.append({
+                "field": item.get("field", ""),
+                "ask": item.get("ask") or item.get("question", ""),
+                "why": item.get("why", ""),
+            })
     return asked
 
 
@@ -223,31 +232,122 @@ def decide_with_model(
     return Action(raw, reason or "模型提案", {"model": True}), audit
 
 
-def _apply_answers(understanding: BriefUnderstanding, answers: dict[str, Any]) -> BriefUnderstanding:
+# 哪些回答字段可以落进 PlanRequest。清单之外的键既进不了需求，也不该在假设里
+# 冒充「客户说的」——旧实现会为任意键凭空补一条 stated 假设。
+_ANSWER_FIELDS = (
+    "city", "date", "hours", "budget_cny", "party_size",
+    "styles", "preferences", "must_include", "avoid",
+)
+
+
+def _coerce_answer(name: str, raw: Any) -> tuple[bool, Any, str]:
+    """把一条回答变成「需求里最终会持有的那个值」。
+
+    返回 ``(usable, value, note)``。``usable=False`` 表示这个字段装不下这条回答
+    （城市为空、时长是「六」这种读不成数的字），调用方应保留原来的猜测，而不是
+    把 ``as_float`` 回退出来的默认值标成客户原话。``note`` 记录比较会藏起来的差异，
+    目前只有 clamp：客户说 15 小时，单日上限只排得下 12。
+    """
+    if name == "city":
+        text = as_text(raw).lower()
+        return (True, text, "") if text else (False, None, "")
+    if name == "date":
+        text = as_text(raw)
+        return (True, text, "") if text else (False, None, "")
+    if name in ("hours", "budget_cny", "party_size"):
+        number = as_float(raw, float("nan"))
+        if not math.isfinite(number):
+            return False, None, ""
+        if name == "hours":
+            value = max(1.0, min(number, 12.0))
+            note = "" if value == number else f"客户说 {number:g} 小时，按可排的 {value:g} 小时计"
+            return True, value, note
+        integer = int(number)
+        if name == "budget_cny":
+            value = max(0, integer)
+            note = "" if value == integer else f"客户说 {integer} 元，负数按 0 计"
+            return True, value, note
+        value = max(1, integer)
+        note = "" if value == integer else f"客户说 {integer} 人，按 {value} 人计"
+        return True, value, note
+    items = as_str_list(raw)
+    if not items:
+        return False, None, ""
+    if name in ("styles", "must_include", "avoid"):
+        items = [item.lower() for item in items]
+    return True, items, ""
+
+
+def _resolve_city(value: str, tools: KnowledgeTools) -> str:
+    """把「西安」「Xi'an」这类回答对回知识库里的城市 id；对不上就原样返回。"""
+    if value in tools.city_ids():
+        return value
+    for city_id, names in city_aliases(tools).items():
+        if value in {str(name).strip().lower() for name in names}:
+            return city_id
+    return value
+
+
+def _apply_answers(
+    understanding: BriefUnderstanding,
+    answers: dict[str, Any],
+    *,
+    tools: KnowledgeTools | None = None,
+) -> BriefUnderstanding:
     """把用户对追问的回答写回需求，并把这些字段从「猜的」改成「客户说的」。
 
     这是 agent 与表单的区别：追问之后它继续往下走，而不是把整段话重新解析一遍、
     再把客户刚说过的话再猜一次。
+
+    写回的是**需求里真正生效的值**（已 clamp），假设清单与之保持一致：客户说 15
+    小时而单日只排得下 12，trace 记 12 并在 note 里说明，不会留下一个「客户说 15」
+    却按 12 排的自相矛盾。读不成数的回答不标 ``stated``——保留原来的猜测让 agent
+    再问一次，否则一句「六」会被换成默认 6 小时并冒充客户原话。
     """
     if not answers:
         return understanding
     from dataclasses import replace as _replace
 
-    request = _replace(understanding.request, **{k: v for k, v in answers.items() if hasattr(understanding.request, k)})
-    assumptions = []
+    applied: dict[str, Any] = {}
+    notes: dict[str, str] = {}
+    unusable: set[str] = set()
+    for name, raw in answers.items():
+        if name not in _ANSWER_FIELDS:
+            continue
+        usable, value, note = _coerce_answer(name, raw)
+        if not usable:
+            unusable.add(name)
+            continue
+        applied[name] = value
+        if note:
+            notes[name] = note
+    if "city" in applied and tools is not None:
+        applied["city"] = _resolve_city(applied["city"], tools)
+
+    request = _replace(understanding.request, **applied).normalized() if applied else understanding.request
+    assumptions: list[Assumption] = []
+    seen: set[str] = set()
     for item in understanding.assumptions:
-        if item.field in answers:
-            assumptions.append(
-                type(item)(item.field, answers[item.field], "stated", 1.0, f"客户回答: {answers[item.field]}")
-            )
+        seen.add(item.field)
+        if item.field in applied:
+            assumptions.append(Assumption(
+                item.field, applied[item.field], "stated", 1.0,
+                f"客户回答: {answers[item.field]}", notes.get(item.field, ""),
+            ))
+        elif item.field in unusable:
+            hint = f"客户回答「{answers[item.field]}」读不出 {item.field}，仍按原来的猜测"
+            assumptions.append(_replace(item, note=f"{item.note}；{hint}" if item.note else hint))
         else:
             assumptions.append(item)
-    known = {item.field for item in assumptions}
-    for name, value in answers.items():
-        if name not in known:
-            assumptions.append(type(understanding.assumptions[0])(name, value, "stated", 1.0, f"客户回答: {value}"))
-    return understanding.__class__(request=request.normalized(), assumptions=assumptions,
-                                   clarifications=[], raw_text=understanding.raw_text)
+    for name, value in applied.items():
+        if name not in seen:
+            assumptions.append(Assumption(
+                name, value, "stated", 1.0, f"客户回答: {answers[name]}", notes.get(name, ""),
+            ))
+    return BriefUnderstanding(
+        request=request, assumptions=assumptions,
+        clarifications=[], raw_text=understanding.raw_text,
+    )
 
 
 def run_agent(
@@ -274,7 +374,7 @@ def run_agent(
     collector.record("agent.understand", time.perf_counter())
     run.understanding = understand(run.text, today=today, tools=kb)
     if answers:
-        run.understanding = _apply_answers(run.understanding, answers)
+        run.understanding = _apply_answers(run.understanding, answers, tools=kb)
 
     def _finish(success: bool) -> AgentRun:
         run.trace = collector.finish(success=success)

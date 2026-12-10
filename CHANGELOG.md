@@ -6,6 +6,16 @@
 
 ### Fixed
 
+- **追问回答的可信度（2026-12-10）**：`_apply_answers` 先用 `_replace` 写回回答再
+  `normalized()`，但假设清单记的是**原始回答**并统一标成 `stated`。于是一句「六」
+  会被 `as_float` 换成默认 6 小时，却在 trace 里冒充客户原话，`_missing_critical`
+  因此不再追问；`hours=15` 被 clamp 成 12 却仍记「客户说 15」；`budget_cny=-100`
+  记成 0、`party_size=0` 记成 1、非 ISO 的 `date` 与清单外的任意键也都成了
+  `stated`。现在写回的是需求里真正生效的值，clamp 在 `note` 里说明，读不成数的
+  回答不标 `stated`（保留原猜测，agent 再问一次），清单外的键直接忽略；城市回答
+  先过知识库别名（「杭州」→ `hangzhou`）。`questions_for` 合并释义时补上
+  `question`→`ask` 的键翻译（此前直接 `extend`，下游按 `ask` 取值会 KeyError）。
+  补 5 个回归测试。
 - **导出缺日期时的崩溃（2026-12-10）**：`plan_to_ics` 对没有 `date` 的 payload 会拿
   `" 16:26"` 去 `strptime`，抛出的 `ValueError` 说的是格式不匹配而不是真正缺的东西。
   现在在函数开头就明确拒绝（`plan has no date; an ICS export needs one`），与
