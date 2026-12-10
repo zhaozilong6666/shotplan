@@ -25,7 +25,7 @@ window.SHOTPLAN_DEMO = {
             "must_include": [],
             "avoid": []
           },
-          "score": 0.975,
+          "score": 0.9688,
           "hard_pass": true,
           "issues": [],
           "plan": {
@@ -58,7 +58,7 @@ window.SHOTPLAN_DEMO = {
               },
               {
                 "start": "14:52",
-                "end": "16:29",
+                "end": "16:26",
                 "activity": "shoot",
                 "location_id": "qinglong_temple",
                 "label": "青龙寺拍摄",
@@ -69,8 +69,8 @@ window.SHOTPLAN_DEMO = {
                 "notes": "客流低、树荫多，适合作为拥挤景点的备选；建议光线 16:26-18:26"
               },
               {
-                "start": "16:29",
-                "end": "16:49",
+                "start": "16:26",
+                "end": "16:51",
                 "activity": "travel",
                 "location_id": "guangren_temple",
                 "label": "转场至广仁寺",
@@ -78,10 +78,10 @@ window.SHOTPLAN_DEMO = {
                 "source_refs": [
                   "locations.json#guangren_temple"
                 ],
-                "notes": "按知识库估算至少 20 分钟，含补妆与器材搬运"
+                "notes": "按知识库估算至少 25 分钟，含补妆与器材搬运"
               },
               {
-                "start": "16:49",
+                "start": "16:51",
                 "end": "18:26",
                 "activity": "shoot",
                 "location_id": "guangren_temple",
@@ -184,11 +184,11 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 74.5,
+            "gain_median": 72.5,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
-              "label": "16:49-18:26 广仁寺拍摄",
+              "label": "16:51-18:26 广仁寺拍摄",
               "frozen": 15,
               "repairable": 15,
               "gain": 0.0,
@@ -207,7 +207,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 6.5,
                 "added_minutes": 30,
-                "score": 0.9625,
+                "score": 0.9563,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -216,7 +216,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.95,
+                "score": 0.9437,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -225,7 +225,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.9375,
+                "score": 0.9313,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -234,7 +234,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.5,
                 "added_minutes": 90,
-                "score": 0.925,
+                "score": 0.9187,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -243,7 +243,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 8.0,
                 "added_minutes": 120,
-                "score": 0.9287,
+                "score": 0.925,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               }
@@ -301,7 +301,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场",
+              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 3,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -310,7 +310,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场",
+              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 4,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -755,7 +755,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 qinglong_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场",
+              "message": "从 qinglong_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 2,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -764,7 +764,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场",
+              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 3,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -773,7 +773,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场",
+              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 4,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -976,7 +976,7 @@ window.SHOTPLAN_DEMO = {
             "must_include": [],
             "avoid": []
           },
-          "score": 0.9975,
+          "score": 0.9938,
           "hard_pass": true,
           "issues": [],
           "plan": {
@@ -1009,7 +1009,7 @@ window.SHOTPLAN_DEMO = {
               },
               {
                 "start": "14:11",
-                "end": "16:08",
+                "end": "16:06",
                 "activity": "shoot",
                 "location_id": "qinglong_temple",
                 "label": "青龙寺拍摄",
@@ -1020,8 +1020,8 @@ window.SHOTPLAN_DEMO = {
                 "notes": "客流低、树荫多，适合作为拥挤景点的备选；建议光线 16:26-18:26"
               },
               {
-                "start": "16:08",
-                "end": "16:28",
+                "start": "16:06",
+                "end": "16:31",
                 "activity": "travel",
                 "location_id": "guangren_temple",
                 "label": "转场至广仁寺",
@@ -1029,10 +1029,10 @@ window.SHOTPLAN_DEMO = {
                 "source_refs": [
                   "locations.json#guangren_temple"
                 ],
-                "notes": "按知识库估算至少 20 分钟，含补妆与器材搬运"
+                "notes": "按知识库估算至少 25 分钟，含补妆与器材搬运"
               },
               {
-                "start": "16:28",
+                "start": "16:31",
                 "end": "18:26",
                 "activity": "shoot",
                 "location_id": "guangren_temple",
@@ -1134,11 +1134,11 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 89.0,
+            "gain_median": 87.5,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
-              "label": "16:28-18:26 广仁寺拍摄",
+              "label": "16:31-18:26 广仁寺拍摄",
               "frozen": 15,
               "repairable": 15,
               "gain": 0.0,
@@ -1157,7 +1157,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 6.5,
                 "added_minutes": 30,
-                "score": 0.9725,
+                "score": 0.9688,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1166,7 +1166,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.95,
+                "score": 0.9437,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1175,7 +1175,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.9375,
+                "score": 0.9313,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1184,7 +1184,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.5,
                 "added_minutes": 90,
-                "score": 0.925,
+                "score": 0.9187,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1193,7 +1193,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 8.0,
                 "added_minutes": 120,
-                "score": 0.9025,
+                "score": 0.9,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               }
@@ -1251,7 +1251,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 guangren_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场",
+              "message": "从 guangren_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 2,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -1260,7 +1260,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场",
+              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 3,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -1269,7 +1269,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场",
+              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 4,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -1475,7 +1475,7 @@ window.SHOTPLAN_DEMO = {
               "big_wild_goose_pagoda"
             ]
           },
-          "score": 0.975,
+          "score": 0.9688,
           "hard_pass": true,
           "issues": [],
           "plan": {
@@ -1508,7 +1508,7 @@ window.SHOTPLAN_DEMO = {
               },
               {
                 "start": "14:52",
-                "end": "16:29",
+                "end": "16:26",
                 "activity": "shoot",
                 "location_id": "qinglong_temple",
                 "label": "青龙寺拍摄",
@@ -1519,8 +1519,8 @@ window.SHOTPLAN_DEMO = {
                 "notes": "客流低、树荫多，适合作为拥挤景点的备选；建议光线 16:26-18:26"
               },
               {
-                "start": "16:29",
-                "end": "16:49",
+                "start": "16:26",
+                "end": "16:51",
                 "activity": "travel",
                 "location_id": "guangren_temple",
                 "label": "转场至广仁寺",
@@ -1528,10 +1528,10 @@ window.SHOTPLAN_DEMO = {
                 "source_refs": [
                   "locations.json#guangren_temple"
                 ],
-                "notes": "按知识库估算至少 20 分钟，含补妆与器材搬运"
+                "notes": "按知识库估算至少 25 分钟，含补妆与器材搬运"
               },
               {
-                "start": "16:49",
+                "start": "16:51",
                 "end": "18:26",
                 "activity": "shoot",
                 "location_id": "guangren_temple",
@@ -1634,11 +1634,11 @@ window.SHOTPLAN_DEMO = {
             "radius": 0,
             "repairable_radius": 15,
             "improved_count": 4,
-            "gain_median": 74.5,
+            "gain_median": 72.5,
             "point_count": 5,
             "worst": {
               "slot_index": 4,
-              "label": "16:49-18:26 广仁寺拍摄",
+              "label": "16:51-18:26 广仁寺拍摄",
               "frozen": 15,
               "repairable": 15,
               "gain": 0.0,
@@ -1657,7 +1657,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 6.5,
                 "added_minutes": 30,
-                "score": 0.9625,
+                "score": 0.9563,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1666,7 +1666,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.95,
+                "score": 0.9437,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1675,7 +1675,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.0,
                 "added_minutes": 60,
-                "score": 0.9375,
+                "score": 0.9313,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1684,7 +1684,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 7.5,
                 "added_minutes": 90,
-                "score": 0.925,
+                "score": 0.9187,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               },
@@ -1693,7 +1693,7 @@ window.SHOTPLAN_DEMO = {
                 "achievable": true,
                 "required_hours": 8.0,
                 "added_minutes": 120,
-                "score": 0.9287,
+                "score": 0.925,
                 "hard_pass": true,
                 "note": "延长预约即可，不用砍拍摄"
               }
@@ -1754,7 +1754,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 guangren_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场",
+              "message": "从 guangren_temple 到 big_wild_goose_pagoda 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 2,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -1763,7 +1763,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场",
+              "message": "从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 3,
               "actual": "0 min",
               "expected": ">= 20 min",
@@ -1772,7 +1772,7 @@ window.SHOTPLAN_DEMO = {
             {
               "code": "TRANSFER_BUFFER",
               "severity": "hard",
-              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场",
+              "message": "从 nonexistent_palace 到 datang_furong_garden 只留了 0 分钟转场（知识库估算至少 20 分钟）",
               "slot_index": 4,
               "actual": "0 min",
               "expected": ">= 20 min",

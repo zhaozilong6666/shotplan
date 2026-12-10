@@ -118,9 +118,9 @@
     </div>
     <div class="metrics">
       <div class="metric good"><b>80 / 80</b><span>评测用例通过</span></div>
-      <div class="metric good"><b>0.9796</b><span>规则 Agent 均分</span></div>
+      <div class="metric good"><b>0.975</b><span>规则 Agent 均分</span></div>
       <div class="metric good"><b>100%</b><span>硬约束通过率</span></div>
-      <div class="metric bad"><b>0.6822</b><span>与对照组的差值</span></div>
+      <div class="metric bad"><b>0.6776</b><span>与对照组的差值</span></div>
     </div>
   </header>
 
@@ -156,15 +156,15 @@
         <tr><th>分组</th><th class="num">用例</th><th class="num">硬约束通过率</th><th class="num">平均分</th><th class="num">通过</th></tr>
       </thead>
       <tbody>
-        <tr><td>normal</td><td class="num">30</td><td class="num pass">100%</td><td class="num">0.9894</td><td class="num">30 / 30</td></tr>
-        <tr><td>conflict</td><td class="num">23</td><td class="num pass">100%</td><td class="num">0.9724</td><td class="num">23 / 23</td></tr>
-        <tr><td>edge</td><td class="num">16</td><td class="num pass">100%</td><td class="num">0.9576</td><td class="num">16 / 16</td></tr>
+        <tr><td>normal</td><td class="num">30</td><td class="num pass">100%</td><td class="num">0.9832</td><td class="num">30 / 30</td></tr>
+        <tr><td>conflict</td><td class="num">23</td><td class="num pass">100%</td><td class="num">0.965</td><td class="num">23 / 23</td></tr>
+        <tr><td>edge</td><td class="num">16</td><td class="num pass">100%</td><td class="num">0.9566</td><td class="num">16 / 16</td></tr>
         <tr><td>infeasible</td><td class="num">11</td><td class="num pass">100%</td><td class="num">1.0000</td><td class="num">11 / 11</td></tr>
-        <tr><td><strong>合计</strong></td><td class="num"><strong>80</strong></td><td class="num pass"><strong>100%</strong></td><td class="num"><strong>0.9796</strong></td><td class="num"><strong>80 / 80</strong></td></tr>
+        <tr><td><strong>合计</strong></td><td class="num"><strong>80</strong></td><td class="num pass"><strong>100%</strong></td><td class="num"><strong>0.975</strong></td><td class="num"><strong>80 / 80</strong></td></tr>
       </tbody>
     </table>
     <p class="section-note" style="margin-top:14px">
-      对照基线 <code>naive</code>：硬约束通过率 13.8%、均分 0.2974。差值 0.6822。
+      对照基线 <code>naive</code>：硬约束通过率 13.8%、均分 0.2974。差值 0.6776。
       11 个 infeasible 用例因共享生成前判定而两组同分，区分度由其余 69 个用例提供——这一点在报告里如实写明。
     </p>
   </section>

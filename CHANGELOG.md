@@ -6,6 +6,16 @@
 
 ### Fixed
 
+- **评测分数与单测数在文档里的漂移（2026-12-10）**：规则版 80 例的均分已从
+  **0.9796** 变成 **0.975**、差值 **0.6822 → 0.6776**，但 README、README.en、
+  resume/onepager/notes、`problem-and-metrics.md`、`ROADMAP.md`、`USER_TASKS.md`
+  与 `docs/index.html`（含分组明细 0.9894/0.9724/0.9576）都在引用旧值；单测数也从
+  968 涨到 1005。全部对齐到 `docs/eval-report.md` 的当前值，并把这类数字纳入门禁：
+  `check_doc_claims.py` 现在从生成好的评测报告回读 good/naive/delta，按四种实际写法
+  逐处比对（「平均得分」表行、portfolio 的 `good X / naive Y` 成对写法、`差值 X`、
+  英文 `The X gap`），README.en 也进入检查范围。为什么不能用宽松的「含均分的行」：
+  README 里「均分 **0.9158**」是真实模型的另一组测量，不是旧值。补 2 个门禁自测
+  （四种写法必须被读到；陈旧的 0.9796 必须被判红）。
 - **追问回答的可信度（2026-12-10）**：`_apply_answers` 先用 `_replace` 写回回答再
   `normalized()`，但假设清单记的是**原始回答**并统一标成 `stated`。于是一句「六」
   会被 `as_float` 换成默认 6 小时，却在 trace 里冒充客户原话，`_missing_critical`

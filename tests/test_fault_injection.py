@@ -99,5 +99,38 @@ def test_the_portfolio_documents_are_covered_by_the_gate():
     names = {path.name for path in ALSO_CHECKED}
     assert {"quality-assurance.md", "resume.md", "interview-onepager.md",
             "interview-notes.md"} <= names
+    assert "README.en.md" in names
     for path in ALSO_CHECKED:
         assert Path(path).exists()
+
+
+def test_the_eval_score_claims_are_actually_readable_by_the_gate():
+    """A pattern that never fires keeps passing: probe every documented shape.
+
+    The score moved from 0.9796 to 0.975 while eight documents kept quoting the
+    old value, so the check has to cover the table row, the good/naive pair in
+    the portfolio docs, the delta sentence and the English "gap" sentence.
+    """
+    from pathlib import Path
+
+    from scripts.check_doc_claims import score_claims
+
+    root = Path(__file__).resolve().parents[1]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    readme_en = (root / "README.en.md").read_text(encoding="utf-8")
+    notes = (root / "docs/portfolio/interview-notes.md").read_text(encoding="utf-8")
+
+    names = {name for name, _, _ in score_claims(readme)}
+    names |= {name for name, _, _ in score_claims(readme_en)}
+    names |= {name for name, _, _ in score_claims(notes)}
+    assert {"good_score", "naive_score", "delta"} <= names, names
+
+
+def test_a_stale_eval_score_is_rejected_by_the_gate():
+    from scripts.check_doc_claims import eval_scores, score_claims
+
+    scores = eval_scores()
+    stale = score_claims("| 平均得分 | **0.9796** | 0.2974 |")
+    assert stale, "the table row shape must be recognised"
+    assert stale[0][0] == "good_score"
+    assert stale[0][1] != scores["good_score"]
