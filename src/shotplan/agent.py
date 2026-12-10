@@ -22,16 +22,19 @@ parse → validate → repair。它算得对，但它不**决定**任何事—�
 from __future__ import annotations
 
 import datetime as dt
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from .agents import PlanProvider
 from .brief import BriefUnderstanding, understand
 from .domain.feasibility import check_feasibility
-from .domain.models import PlanResult
+from .domain.models import PlanResult, RunTrace
+from .evidence import evidence_ledger
 from .knowledge.tools import KnowledgeTools, get_tools
 from .negotiation import negotiate
 from .pipeline import run_plan
+from .tracing import TraceCollector
 
 # 动作集。刻意很小：每多一个动作，就多一条要测的分支。
 ACTIONS = ("ask", "negotiate", "plan", "deliver", "stop")
@@ -64,6 +67,11 @@ class AgentRun:
     # 模型决策器的审计：提案了什么、被守卫改成了什么、为什么。
     audit: dict[str, Any] = field(default_factory=dict)
     questions: list[dict[str, str]] = field(default_factory=list)
+    # 决策自己的 trace：说不清为什么这么做的 agent 和脚本没有区别，
+    # 所以每一次选择都留下事件（pipeline 的 trace 是另一条，只覆盖生成之后）。
+    trace: RunTrace | None = None
+    # L7：把交付/停止的结论绑到规则与来源上，供证据回放核对。
+    evidence: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -74,6 +82,8 @@ class AgentRun:
             "understanding": self.understanding.to_dict() if self.understanding else None,
             "audit": dict(self.audit),
             "result": self.result.to_dict() if self.result else None,
+            "trace": self.trace.to_dict() if self.trace else None,
+            "evidence": dict(self.evidence) if self.evidence else None,
         }
 
 
@@ -257,9 +267,18 @@ def run_agent(
     """
     kb = tools or get_tools()
     run = AgentRun(text=" ".join(str(text or "").split()))
+    collector = TraceCollector(
+        provider="agent",
+        prompt_version="agent-rules-v1" if decider is None else "agent-model-v1",
+    )
+    collector.record("agent.understand", time.perf_counter())
     run.understanding = understand(run.text, today=today, tools=kb)
     if answers:
         run.understanding = _apply_answers(run.understanding, answers)
+
+    def _finish(success: bool) -> AgentRun:
+        run.trace = collector.finish(success=success)
+        return run
 
     if decider is None:
         action = decide(run.understanding, tools=kb)
@@ -270,11 +289,15 @@ def run_agent(
         )
         run.audit = audit
     run.actions.append(action)
+    collector.record(
+        f"agent.{action.kind}", time.perf_counter(),
+        reason=action.reason, payload={k: v for k, v in action.payload.items() if k != "options"},
+    )
 
     if action.kind == "ask":
         run.outcome = "needs_input"
         run.questions = questions_for(action.payload["missing"], run.understanding)
-        return run
+        return _finish(False)
 
     if action.kind == "negotiate":
         options = negotiate(run.understanding.request, tools=kb)
@@ -283,8 +306,12 @@ def run_agent(
             reason=action.reason,
             payload={"reasons": action.payload["reasons"], "options": [o.to_dict() for o in options]},
         )
+        collector.record(
+            "agent.negotiate", time.perf_counter(),
+            reason=run.actions[-1].reason, options=len(options),
+        )
         run.outcome = "infeasible"
-        return run
+        return _finish(False)
 
     result = run_plan(
         run.understanding.request,
@@ -302,10 +329,17 @@ def run_agent(
                 payload={"options": [o.to_dict() for o in options]},
             )
         )
+        collector.record(
+            "agent.negotiate", time.perf_counter(),
+            reason=run.actions[-1].reason, options=len(options),
+        )
         run.outcome = "infeasible"
-        return run
+        return _finish(False)
 
     if result.validation.hard_pass:
+        run.evidence = evidence_ledger(
+            result, feasibility=check_feasibility(run.understanding.request, tools=kb)
+        )
         run.actions.append(
             Action(
                 kind="deliver",
@@ -313,9 +347,16 @@ def run_agent(
                 payload={"score": result.validation.score, "repairs": result.trace.repair_count},
             )
         )
+        collector.record(
+            "agent.deliver", time.perf_counter(),
+            reason=run.actions[-1].reason, score=result.validation.score,
+        )
         run.outcome = "delivered"
-        return run
+        return _finish(True)
 
+    run.evidence = evidence_ledger(
+        result, feasibility=check_feasibility(run.understanding.request, tools=kb)
+    )
     run.actions.append(
         Action(
             kind="stop",
@@ -323,8 +364,12 @@ def run_agent(
             payload={"issues": [i.code for i in result.validation.hard_issues]},
         )
     )
+    collector.record(
+        "agent.stop", time.perf_counter(),
+        reason=run.actions[-1].reason, issues=len(run.actions[-1].payload["issues"]),
+    )
     run.outcome = "failed"
-    return run
+    return _finish(False)
 
 
 def format_run(run: AgentRun) -> str:

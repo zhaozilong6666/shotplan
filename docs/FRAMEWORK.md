@@ -44,7 +44,7 @@
 | L4 候选生成 | 模型生成 IR 片段/完整候选；可多候选，不做多 Agent 辩论 | `Candidate[]` + 生成理由 |
 | L5 验证与修复 | 规则引擎、修复算子、预算感知的算子选择 | `ValidationReport` + `RepairPlan` |
 | L6 反事实模拟 | 延误、天气、排队、房间超时、设备故障 | 稳健性分数与失效场景 |
-| L7 证据与回放 | 每个结论可追溯到规则/来源/模拟假设 | `EvidenceLedger` + replay |
+| L7 证据与回放 | 每个结论可追溯到规则/来源/模拟假设 | ✅ `evidence_ledger`（`evidence.py`），replay 待做 |
 
 ### 关键不变量
 
