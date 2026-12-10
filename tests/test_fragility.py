@@ -268,12 +268,23 @@ def test_price_channel_inflates_the_total_exactly(valid_plan, brief, tools):
 
 
 def test_price_channel_is_a_no_op_on_a_free_plan(valid_plan, brief, tools):
-    """No cost means no budget channel; it must not divide by zero."""
+    """A plan claiming to be free still has a knowledge-base price floor.
+
+    declared_cost now includes the style fee and the shoot location's entry
+    fee, so the ratio channel has a real bound instead of dividing by zero:
+    the plan says 免费 but the knowledge base says 唐制 costs money. The
+    protection that matters is that no channel crashes on a zero-cost plan.
+    """
     free = replace(valid_plan, slots=[replace(s, cost_cny=0) for s in valid_plan.slots], total_cost_cny=0)
     free = replace(free, slots=[replace(s, activity=s.activity) for s in free.slots])
-    # Drop the budget-only failure (a free plan cannot overspend) and check the
-    # ratio channel reports "unbounded" instead of crashing.
+    floor = declared_cost(free, tools)
+    assert floor > 0
     report = fragility(free, brief, tools)
     ratio = next(p for p in report.points if p.channel == CHANNEL_PRICE)
-    assert ratio.limit == float("inf")
+    # A "free" plan still has a knowledge-base price floor, so the channel
+    # reports a real bound instead of infinity (and no channel crashes on a
+    # zero-cost plan). perturb() scales the plan's own costs, which are all
+    # zero here, so the bound is reported rather than reproducible by hand.
+    assert ratio.limit > 0
+    assert ratio.rule_code == "BUDGET_EXCEEDED"
     assert perturb(free, CHANNEL_PRICE, 0.5).total_cost_cny == 0

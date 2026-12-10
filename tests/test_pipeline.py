@@ -62,6 +62,19 @@ def test_a_promised_departure_time_shapes_the_plan_not_just_the_score():
     assert result.plan.slots[0].start == "11:00", "the plan backs off from the deadline"
 
 
+def test_a_long_session_with_a_deadline_still_fits_the_deadline():
+    """hours=10 with a 17:00 deadline used to ignore the deadline entirely.
+
+    cursor = max(EARLIEST_START, latest_end - total) puts the session at 09:00
+    for a 600-minute total, so the plan ran to 19:00 and failed END_AFTER_DEADLINE
+    -- the generator computed a start time that made the promise impossible.
+    """
+    brief = PlanRequest(hours=10, preferences=["17:00前结束"])
+    result = run_plan(brief, provider=MockProvider("good"), max_repairs=0)
+    assert result.validation.hard_pass is True
+    assert result.plan.slots[-1].end <= "17:00"
+
+
 def test_as_summary_is_compact():
     result = run_plan(PlanRequest(), provider=MockProvider("good"), max_repairs=0)
     summary = as_summary(result)

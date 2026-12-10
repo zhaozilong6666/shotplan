@@ -182,7 +182,8 @@ def build_parse_repair_hint(error: Any) -> str:
     The pipeline feeds this through the identical repair path, so a malformed
     payload gets exactly one bounded second chance instead of a hard error.
     """
-    message = str(error).strip().splitlines()[0][:300]
+    lines = [line for line in str(error).strip().splitlines() if line.strip()]
+    message = (lines[0] if lines else str(error) or "payload did not parse")[:300]
     return (
         f"- [HARD] PARSE_ERROR: {message}\n"
         "  The previous payload could not be read into the plan schema.\n"
@@ -214,8 +215,8 @@ Rules:
 - styles is the complete replacement list. Do not remove styles; if the user only
   removes the last style, return an unresolved question instead.
 - preferences is a complete replacement list of short canonical strings.
-- City values must be lowercase ASCII knowledge-base ids: xian, hangzhou, suzhou,
-  luoyang, nanjing (not "xi'an" or Chinese names).
+- City values must be lowercase ASCII knowledge-base ids: xian, luoyang,
+  hangzhou, suzhou, nanjing, beijing, chengdu, kaifeng (not "xi'an" or Chinese names).
 - Do not invent constraints the user did not state.
 - unresolved must be a list of short strings, never objects.
 - If the user is asking a question or the request is ambiguous, return no patch and
@@ -225,11 +226,11 @@ Rules:
 
 def build_constraint_prompt(request: PlanRequest, graph: Any, text: str) -> str:
     return (
-        "Current brief:/n"
+        "Current brief:\n"
         + json.dumps(request.to_dict(), ensure_ascii=False, sort_keys=True)
-        + "\n\nCurrent constraints:/n"
+        + "\n\nCurrent constraints:\n"
         + json.dumps(graph.to_dict(), ensure_ascii=False, sort_keys=True)
-        + "\n\nUser just said:/n"
+        + "\n\nUser just said:\n"
         + text
         + "\n\nReturn only the JSON object."
     )

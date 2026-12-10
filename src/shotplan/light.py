@@ -27,6 +27,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .domain.constraints import MIN_SHOOT_BLOCK_MINUTES, wants_morning_finish
+from .domain.errors import KnowledgeError
 from .domain.models import Plan, PlanRequest, TimeSlot, fmt_minutes, to_minutes
 from .knowledge.tools import KnowledgeTools
 
@@ -71,7 +72,12 @@ def align_light_window(
     if not shoots or not plan.slots:
         return None
 
-    light_start, light_end = kb.light_window(plan.date or req.date, plan.city)
+    try:
+        light_start, light_end = kb.light_window(plan.date or req.date, plan.city)
+    except (KnowledgeError, ValueError):
+        # An unknown city or an unparseable date cannot name a window. The
+        # docstring promises None (keep the plan), not an exception.
+        return None
     window_start, window_end = to_minutes(light_start), to_minutes(light_end)
     if any(_overlap_minutes(slot, window_start, window_end) > 0 for slot in shoots):
         return None

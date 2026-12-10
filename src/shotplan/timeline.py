@@ -57,6 +57,11 @@ def repair_short_shoots(plan: Plan, req: PlanRequest) -> Plan | None:
 
     session_start = min(to_minutes(slot.start) for slot in plan.slots)
     session_end = session_start + int(round(req.hours * 60))
+    if session_end > 24 * 60:
+        # A session crossing midnight has no representable end here (fmt_minutes
+        # only formats 00:00-23:59, and to_minutes rejects 24:00), so there is no
+        # room to extend into: keep the plan and let the validator report.
+        return None
     if to_minutes(last.end) >= session_end:
         return None
     if session_end - to_minutes(last.start) < min_shoot_block_minutes(req.hours):

@@ -151,7 +151,12 @@ def simulate(
 
         if trial_rng.random() < assumptions.delay_probability and shoot_indices:
             block = trial_rng.choice(shoot_indices)
-            minutes = trial_rng.randint(*assumptions.delay_minutes)
+            # Assumptions is caller-supplied; a reversed (hi, lo) pair must not
+            # crash randint -- normalise instead of raising on a public field.
+            lo, hi = assumptions.delay_minutes
+            if lo > hi:
+                lo, hi = hi, lo
+            minutes = trial_rng.randint(lo, hi)
             delayed = perturb(delayed, CHANNEL_OVERTIME, minutes, block)
             kinds.append("delay")
 

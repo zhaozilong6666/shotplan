@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .domain.errors import KnowledgeError
 from .domain.models import Plan, PlanRequest, fmt_minutes, to_minutes
 from .knowledge.tools import KnowledgeTools
 
@@ -56,8 +57,14 @@ def explain_plan(
         return []
 
     requested_styles = [s for sid in request.styles if (s := kb.style(sid))]
-    light_start, light_end = kb.light_window(plan.date or request.date, plan.city)
-    window_start, window_end = to_minutes(light_start), to_minutes(light_end)
+    try:
+        light_start, light_end = kb.light_window(plan.date or request.date, plan.city)
+        window_start, window_end = to_minutes(light_start), to_minutes(light_end)
+    except (KnowledgeError, ValueError):
+        # An unknown city or an unparseable date cannot name a window; the
+        # docstring promises an explanation, not an exception (the validator
+        # reports the defect itself).
+        window_start = window_end = -1
 
     entries: list[dict[str, Any]] = []
     for index, slot in enumerate(plan.slots):
@@ -82,7 +89,10 @@ def explain_plan(
             continue
 
         reasons: list[str] = []
-        if slot.location_id in request.must_include:
+        # Case and whitespace must not decide whether a place was requested:
+        # "City_Wall" and " city_wall " are the same brief.
+        wanted = {str(item).strip().lower() for item in request.must_include}
+        if slot.location_id.strip().lower() in wanted:
             reasons.append("你点名要求包含这个地点")
 
         styles, tags = _style_match(set(location.get("tags") or []), requested_styles)

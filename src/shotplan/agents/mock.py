@@ -255,7 +255,11 @@ class MockProvider:
             # it schedules backwards from the earlier of sunset and the deadline.
             latest_end = min(latest_end, deadline)
         cursor = max(EARLIEST_START, latest_end - total_minutes)
-        end_limit = cursor + total_minutes
+        # Scheduling backwards only guarantees the session ends by `latest_end`
+        # when the booking fits before it; a short booking cannot start early
+        # enough, so the end is clamped as well. TIME_OVERRUN is then the
+        # validator's honest verdict instead of a silently missed deadline.
+        end_limit = min(cursor + total_minutes, latest_end)
 
         # Shorten the styling block when the booking is short, and say so.
         makeup_minutes = styling_minutes_for(style_total, req.hours)
@@ -288,7 +292,9 @@ class MockProvider:
 
         remaining = total_minutes - makeup_minutes
         count = 2 if remaining >= 2 * (MIN_TRANSFER_MINUTES + MIN_SHOOT_MINUTES) else 1
-        required = required[:count]
+        # `must_include` is a hard rule, so required places are never dropped to
+        # meet `count`: the optional fill shrinks instead (see _choose_points).
+        count = max(count, len(required))
 
         styling_cost = int(style["price_cny"][0])
         location_budget = max(0, req.budget_cny - styling_cost - TRANSFER_COST_CNY)

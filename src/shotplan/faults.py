@@ -284,7 +284,13 @@ def fault_tolerance(
                     point,
                     substitute=candidate["id"],
                     match="same" if overlap >= 2 else "weak",
-                    extra_cost_cny=int(candidate["cost_cny"]) - int(closed["cost_cny"]),
+                    # The swap moves *every* block at this location (see _swap),
+                    # so the honest price of the substitution is the fee delta
+                    # per block times the number of blocks moved -- reporting one
+                    # block's delta alone understates a two-shoot location.
+                    extra_cost_cny=(
+                        int(candidate["cost_cny"]) - int(closed["cost_cny"])
+                    ) * len(indices),
                     shift_minutes=shift,
                     score_delta=delta,
                     reason="可替代" if overlap >= 2 else "仅属性相近，需人工确认是否可用",

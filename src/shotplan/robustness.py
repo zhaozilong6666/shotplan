@@ -41,6 +41,7 @@ from .domain.constraints import (
     deadline_minutes,
     min_shoot_block_minutes,
 )
+from .domain.errors import KnowledgeError
 from .domain.models import Plan, PlanRequest, ValidationReport, fmt_minutes, to_minutes
 from .knowledge.tools import KnowledgeTools
 
@@ -188,9 +189,32 @@ def _bounds(plan: Plan) -> list[tuple[int, int]]:
     return out
 
 
-def declared_cost(plan: Plan) -> int:
-    """Same definition the validator uses: the larger of declared and summed."""
-    return max(plan.total_cost_cny, sum(max(0, s.cost_cny) for s in plan.slots))
+def declared_cost(plan: Plan, tools: KnowledgeTools | None = None) -> int:
+    """Same definition the validator uses: the larger of declared and summed.
+
+    The knowledge-base floors mirror the validator's budget rule: a self-reported
+    total cannot be the only witness, or the budget channel would certify
+    headroom a plan does not have (a provider could declare a cheap total and
+    zero-cost shoots). Floors are ``max``-ed, never replacements.
+    """
+    declared = max(plan.total_cost_cny, sum(max(0, s.cost_cny) for s in plan.slots))
+    if tools is not None:
+        style_id = str(plan.styling.get("style_id", "") or "")
+        if style_id:
+            style_entry = tools.style(style_id)
+            if style_entry and style_entry.get("price_cny"):
+                declared = max(declared, int(style_entry["price_cny"][0]))
+        priced_shoot_cost = 0
+        priced_locations: set[str] = set()
+        for slot in plan.slots:
+            if slot.activity != "shoot" or slot.location_id in priced_locations:
+                continue
+            priced_locations.add(slot.location_id)
+            priced = tools.location(plan.city, slot.location_id)
+            if priced:
+                priced_shoot_cost += int(priced.get("cost_cny", 0) or 0)
+        declared = max(declared, priced_shoot_cost)
+    return declared
 
 
 def _overtime_limit(
@@ -198,6 +222,7 @@ def _overtime_limit(
     request: PlanRequest,
     bounds: list[tuple[int, int]],
     index: int,
+    tools: KnowledgeTools | None = None,
 ) -> tuple[float, str]:
     """Largest overrun of ``index`` that keeps every hard rule passing.
 
@@ -225,7 +250,21 @@ def _overtime_limit(
             None,
         )
         if nxt is not None and slots[nxt].location_id != slots[index].location_id:
-            gap = bounds[nxt][0] - end - MIN_TRANSFER_MINUTES
+            # The validator enforces the knowledge base's own estimate, not the
+            # flat floor: two wall locations really need ~40 minutes, and a
+            # frontier computed on the flat floor would certify headroom that
+            # validation then refuses. An unknown pair (already reported as
+            # UNKNOWN_LOCATION) falls back to the documented minimum.
+            transfer_floor = MIN_TRANSFER_MINUTES
+            if tools is not None:
+                try:
+                    transfer_floor = max(
+                        MIN_TRANSFER_MINUTES,
+                        tools.estimate_transfer(plan.city, slots[index].location_id, slots[nxt].location_id),
+                    )
+                except KnowledgeError:
+                    transfer_floor = MIN_TRANSFER_MINUTES
+            gap = bounds[nxt][0] - end - transfer_floor
             if gap < limit:
                 limit, rule = max(0, gap), "TRANSFER_BUFFER"
 
@@ -368,7 +407,7 @@ def fragility(
         notes.append("基线方案本身未通过硬约束：鲁棒半径按 0 计，先修好再谈韧性")
 
     for index, slot in enumerate(plan.slots):
-        limit, rule = _overtime_limit(plan, request, bounds, index)
+        limit, rule = _overtime_limit(plan, request, bounds, index, tools)
         if rule == "":
             # Nothing hard watches this block's end. Reported as such rather
             # than dropped, because "no bound" is information too.
@@ -399,7 +438,7 @@ def fragility(
             )
         )
 
-    cost = declared_cost(plan)
+    cost = declared_cost(plan, tools)
     ceiling = request.budget_cny + BUDGET_TOLERANCE_CNY
     budget_room = max(0, ceiling - cost)
     points.append(

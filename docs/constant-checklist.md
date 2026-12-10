@@ -18,7 +18,7 @@
 | 常量 | 值 | 依据 | 按名绑定 | 规则 | 探针 | 变异 | 函数测试 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `BUDGET_TOLERANCE_CNY` | 0 | 设计选择 | 3 src | `—` | budget | validator/budget-tolerance | — |
-| `MAX_OVERRUN_MINUTES` | 15 | 设计选择 | 2 src / 1 evals | `hard:TIME_OVERRUN` | time | validator/no-time-limit | — |
+| `MAX_OVERRUN_MINUTES` | 15 | 设计选择 | 3 src / 1 evals | `hard:TIME_OVERRUN` | time | validator/no-time-limit | — |
 | `MIN_ALTERNATIVES` | 1 | 设计选择 | 1 src | `soft:NO_ALTERNATIVE` | alternatives | — | — |
 | `MIN_FEASIBLE_HOURS` | 1.5 | 设计选择 | 1 src | `gate:feasibility` | hours-floor | feasibility/no-min-hours | — |
 | `MIN_SHOOT_BLOCK_FLOOR` | 30 | 实测 | 0 | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_timeline.py |
@@ -35,7 +35,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:103`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L403）
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L442）
 - 同文件内使用：L273
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
@@ -46,7 +46,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/validator.py`（L153）；`src/shotplan/robustness.py`（L235, L433）；`evals/robustness_lab.py`（L56）
+- 按名绑定（4 个模块 / 5 处使用）：`src/shotplan/agents/validator.py`（L153）；`src/shotplan/recovery.py`（L318）；`src/shotplan/robustness.py`（L274, L472）；`evals/robustness_lab.py`（L56）
 - 同文件内使用：L154, L267
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）
@@ -91,7 +91,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:22`
 - 注释：A shoot block shorter than this is not worth setting up lights for. This is the CEILING: with time to spare, a block should be at least this long.
-- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L94）
+- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L100）
 - 同文件内使用：L34, L210, L269
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`
@@ -125,7 +125,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 21 处使用）：`src/shotplan/agents/mock.py`（L44, L45, L290, L327…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L188）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/recovery.py`（L334）；`src/shotplan/robustness.py`（L228）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L44, L45, L294, L333…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L188）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/recovery.py`（L334）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L172, L268
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）

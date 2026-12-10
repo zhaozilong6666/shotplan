@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -20,7 +21,7 @@ from shotplan.booking import booking_for, pad_gaps
 from shotplan.domain.models import Plan, PlanRequest
 from shotplan.pipeline import run_plan
 from shotplan.robustness import robustify
-from shotplan.simulation import format_simulation, simulate
+from shotplan.simulation import DEFAULT_WORLD, format_simulation, simulate
 
 CITIES = ["xian", "hangzhou"]
 
@@ -39,6 +40,21 @@ def test_counts_add_up(city, tools):
     assert report.trials == 60
     assert report.delivered + report.repaired + report.degraded + report.failed == 60
     assert len(report.samples) <= 60
+
+
+def test_a_reversed_delay_range_does_not_crash(tools):
+    """Assumptions is caller-supplied; (60, 30) must normalise, not raise."""
+    request, plan = _plan()
+    report = simulate(
+        plan,
+        request,
+        tools,
+        trials=40,
+        seed=3,
+        assumptions=replace(DEFAULT_WORLD, delay_minutes=(60, 30)),
+    )
+    assert report.trials == 40
+    assert report.delivered + report.repaired + report.degraded + report.failed == 40
 
 
 def test_seed_makes_it_reproducible(tools):

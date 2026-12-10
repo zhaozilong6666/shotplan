@@ -303,7 +303,7 @@ def repair_upper_bound(
     """
     from itertools import combinations
 
-    from .domain.constraints import MIN_TRANSFER_MINUTES, min_shoot_block_minutes
+    from .domain.constraints import MAX_OVERRUN_MINUTES, MIN_TRANSFER_MINUTES, min_shoot_block_minutes
 
     if not plan.slots or index < 0 or index >= len(plan.slots):
         return 0.0
@@ -315,7 +315,7 @@ def repair_upper_bound(
             return 0.0
 
     day_start = min(s for s, _ in bounds)
-    allowed = int(request.hours * 60) + 15
+    allowed = int(request.hours * 60) + MAX_OVERRUN_MINUTES
     _start_k, end_k = bounds[index]
 
     prefix = plan.slots[: index + 1]
@@ -339,7 +339,7 @@ def repair_upper_bound(
                 total += to_minutes(slot.end) - to_minutes(slot.start)
         return total
 
-    # 最多 6 块，穷举子集是 64 次；比写一个更聪明的剪枝更不容易错。
+    # 穷举后续块的所有子集（2^n，n 为后续块数）：比写一个更聪明的剪枝更不容易错。
     best = inf
     for size in range(len(suffix) + 1):
         for kept in combinations(suffix, size):

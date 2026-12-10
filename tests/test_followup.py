@@ -50,7 +50,7 @@ def test_city_change_comes_from_the_knowledge_base():
     result = apply_followup(_previous(), "换到杭州，预算多一点")
     assert result.request.city == "hangzhou"
     assert result.request.budget_cny == 700
-    assert any("城市 xian → hangzhou" in change for change in result.changes)
+    assert any("城市 xian → 杭州" in change for change in result.changes)
 
 
 def test_unknown_wording_is_not_guessed():
@@ -336,6 +336,39 @@ def test_an_ambiguous_sentence_does_not_change_the_brief():
     assert result.recognized is False
     assert result.request.hours == 6
     assert result.request.budget_cny == 1500
+
+
+def test_an_absolute_and_a_delta_for_one_field_become_a_question():
+    """「预算一千二，省三百」states two readings: the absolute and the delta.
+
+    The old detector only compared two absolutes, so the second number
+    silently overwrote the first and the brief moved to 900 without a word.
+    """
+    result = apply_followup(_previous(budget_cny=1500), "预算一千二，省三百")
+    assert result.recognized is False
+    assert result.uncertain is True
+    assert result.request.budget_cny == 1500
+
+
+def test_a_vague_cut_names_the_step_that_actually_happened():
+    """「便宜点」against a 100 CNY budget cannot honestly claim a 300 cut."""
+    result = apply_followup(_previous(budget_cny=100), "便宜点")
+    assert result.recognized is True
+    assert result.request.budget_cny == 0
+    assert "减 100" in result.changes[0]
+
+
+def test_an_out_of_bounds_hours_absolute_discloses_the_clamp():
+    """「时长十五小时」is clamped to 12, and the change must say so."""
+    result = apply_followup(_previous(hours=6), "时长十五小时")
+    assert result.request.hours == 12
+    assert any("超出边界" in change for change in result.changes)
+
+
+def test_an_out_of_bounds_hours_delta_discloses_the_clamp():
+    result = apply_followup(_previous(hours=11), "再加三个小时")
+    assert result.request.hours == 12
+    assert any("超出边界" in change for change in result.changes)
 
 
 def test_a_clear_sentence_is_not_flagged():

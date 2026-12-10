@@ -37,6 +37,20 @@ def test_every_option_has_its_own_measurement(tools):
         assert option.policy in ("rigid", "absorb")
 
 
+def test_a_cut_option_is_not_offered_when_nothing_was_cut(tools, monkeypatch):
+    """robustify returns the plan untouched when it already clears the target.
+
+    Offering "砍拍摄换容错" for a plan that was never cut would be a phantom
+    option advertising headroom the quote does not actually buy.
+    """
+    request, plan = _plan()
+    monkeypatch.setattr(
+        "shotplan.quote.robustify", lambda plan, request, target, tools: plan
+    )
+    options = recommend(plan, request, tools, trials=10)
+    assert all("砍拍摄" not in option.name for option in options)
+
+
 def test_absorb_beats_rigid_in_the_default_world(tools):
     request, plan = _plan()
     options = {o.name: o for o in recommend(plan, request, tools, trials=60, world="default")}

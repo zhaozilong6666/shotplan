@@ -51,9 +51,14 @@ def _read_json(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise KnowledgeError(f"knowledge file missing: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise KnowledgeError(f"invalid JSON in {path.name}: {exc}") from exc
+    # A top-level list is a plausible rewrite of either file; report it as a
+    # knowledge error here rather than as an AttributeError three lines later.
+    if not isinstance(data, dict):
+        raise KnowledgeError(f"{path.name} must contain a JSON object at the top level")
+    return data
 
 
 def _non_negative_int(value: Any) -> bool:
@@ -72,11 +77,15 @@ def load_locations(path: Path | None = None) -> dict[str, Any]:
     if not isinstance(cities, dict) or not cities:
         raise KnowledgeError("locations.json must contain a non-empty 'cities' object")
     for city_id, city in cities.items():
+        if not isinstance(city, dict):
+            raise KnowledgeError(f"city {city_id!r} must be an object")
         locations = city.get("locations")
         if not isinstance(locations, list) or not locations:
             raise KnowledgeError(f"city {city_id} has no locations")
         seen: set[str] = set()
         for item in locations:
+            if not isinstance(item, dict):
+                raise KnowledgeError(f"location in {city_id} must be an object")
             missing = _REQUIRED_LOCATION - set(item)
             if missing:
                 raise KnowledgeError(f"location in {city_id} missing fields: {sorted(missing)}")
@@ -90,6 +99,22 @@ def load_locations(path: Path | None = None) -> dict[str, Any]:
                 or not _non_negative_int(item["cost_cny"])
             ):
                 raise KnowledgeError(f"invalid numbers for location {item['id']}")
+            # Types, not just presence: a string `tags` would be split into
+            # single characters by the search layer, a truthy string `indoor`
+            # would filter every indoor query, and a string coordinate would
+            # silently downgrade the light window to the seasonal table.
+            tags = item["tags"]
+            if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+                raise KnowledgeError(f"tags for location {item['id']} must be a list of strings")
+            if not isinstance(item["indoor"], bool):
+                raise KnowledgeError(f"indoor for location {item['id']} must be a boolean")
+            for key in ("latitude", "longitude"):
+                if key in item and item[key] is not None and not isinstance(
+                    item[key], (int, float)
+                ):
+                    raise KnowledgeError(
+                        f"{key} for location {item['id']} must be a number"
+                    )
             _check_provenance(item, "location")
     return data
 
@@ -135,5 +160,10 @@ def knowledge_version() -> str:
     """
     digest = hashlib.sha256()
     for name in ("locations.json", "styles.json"):
-        digest.update((DATA_DIR / name).read_bytes())
+        try:
+            digest.update((DATA_DIR / name).read_bytes())
+        except OSError as exc:
+            # _read_json reports a missing file as KnowledgeError; the hash
+            # must not be the one place that leaks a raw FileNotFoundError.
+            raise KnowledgeError(f"cannot read knowledge file {name}: {exc}") from exc
     return digest.hexdigest()[:12]

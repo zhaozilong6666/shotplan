@@ -303,24 +303,37 @@ def read_amounts(text: str) -> Amounts:
             if absolute and money < MIN_BUDGET_CNY:
                 continue
             if absolute or not any_change_word:
-                if budget_absolute is not None:
+                if budget_absolute is not None or budget_delta is not None:
+                    # A second number overwrote the first: "预算一千二，省三百"
+                    # has two readings, and silently keeping one is how a
+                    # follow-up box starts lying about what the user said.
                     conflicts.add("budget_cny")
                 budget_absolute = money
+                budget_delta = None
             elif lowering:
+                if budget_absolute is not None or budget_delta is not None:
+                    conflicts.add("budget_cny")
                 budget_delta = -money
             else:
+                if budget_absolute is not None or budget_delta is not None:
+                    conflicts.add("budget_cny")
                 budget_delta = money
         else:
             length = float(quantity.value)
             if length <= 0:
                 continue
             if absolute or not any_change_word:
-                if hours_absolute is not None:
+                if hours_absolute is not None or hours_delta is not None:
                     conflicts.add("hours")
                 hours_absolute = length
+                hours_delta = None
             elif lowering:
+                if hours_absolute is not None or hours_delta is not None:
+                    conflicts.add("hours")
                 hours_delta = -length
             else:
+                if hours_absolute is not None or hours_delta is not None:
+                    conflicts.add("hours")
                 hours_delta = length
 
     return Amounts(budget_absolute, budget_delta, hours_absolute, hours_delta, tuple(sorted(conflicts)))
@@ -352,14 +365,23 @@ def _apply_amounts(
 
     if amounts.hours_absolute is not None:
         target_hours = _clamp_hours(amounts.hours_absolute)
+        note = ""
+        if target_hours != amounts.hours_absolute:
+            # Clamping is a decision, not the request: "时长十五小时" must not
+            # be reported back as if twelve had been asked for.
+            note = f"（{amounts.hours_absolute:g} 超出边界，按 {target_hours:g} 处理）"
         if target_hours != updated.hours:
-            changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时")
-            updated = replace(updated, hours=target_hours)
+            changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时{note}")
+        updated = replace(updated, hours=target_hours)
     elif amounts.hours_delta is not None:
         target_hours = _clamp_hours(updated.hours + amounts.hours_delta)
+        raw = updated.hours + amounts.hours_delta
+        note = ""
+        if target_hours != raw:
+            note = f"（{raw:g} 超出边界，按 {target_hours:g} 处理）"
         if target_hours != updated.hours:
-            changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时")
-            updated = replace(updated, hours=target_hours)
+            changes.append(f"时长 {updated.hours:g} → {target_hours:g} 小时{note}")
+        updated = replace(updated, hours=target_hours)
 
     return updated, amounts
 
@@ -381,13 +403,19 @@ def _apply_verbal(
             cue in verb_text for cue in CHANGE_CUES
         )
         if any(word in verb_text for word in LOWER_WORDS) and wants_change:
-            target = max(0, updated.budget_cny - BUDGET_STEP_CNY)
+            # The honest step is what actually got cut, not the nominal one:
+            # "便宜点" against a 100 CNY budget cannot cut 300.
+            cut = min(BUDGET_STEP_CNY, updated.budget_cny)
+            target = updated.budget_cny - cut
             if target != updated.budget_cny:
                 changes.append(
-                    f"预算 {updated.budget_cny} → {target} 元（按一步 {BUDGET_STEP_CNY} 元收）"
+                    f"预算 {updated.budget_cny} → {target} 元（减 {cut}）"
                 )
                 updated = replace(updated, budget_cny=target)
-        elif any(word in verb_text for word in RAISE_COMPOUND_WORDS):
+        elif any(word in verb_text for word in RAISE_WORDS):
+            # Bare "补" is deliberately absent: in this branch no quantity
+            # followed it ("补三百" was already an amount), so "以后再补" means
+            # "later", not "+300".
             target = updated.budget_cny + BUDGET_STEP_CNY
             changes.append(f"预算 {updated.budget_cny} → {target} 元")
             updated = replace(updated, budget_cny=target)
@@ -464,36 +492,47 @@ def _style_mentions(
         deduped.append(item)
     mentions = deduped
     mentions.sort(key=lambda item: item[0])
+    # "明制代替唐制" / "宋制、明制代替唐制": the cue sits between two mentions.
+    # The generic prefix rule cannot tell which side is the new style, so pair
+    # every cue with the mention just before and just after it: the before
+    # mention is the replacement, the after mention is the one being replaced.
+    # Reading only the first two mentions misses an infix cue after the second
+    # of three, and 唐制 then silently survives.
+    paired: set[int] = set()
+    for cue in INFIX_SWAP_CUES:
+        start = 0
+        while True:
+            index = text.find(cue, start)
+            if index == -1:
+                break
+            start = index + len(cue)
+            before = max((m for m in mentions if m[0] < index), default=None)
+            after = min((m for m in mentions if m[0] > index), default=None)
+            if before is None or after is None:
+                continue
+            mentions = [
+                (before[0], before[1], False, True)
+                if pos == before[0]
+                else (after[0], after[1], True, False)
+                if pos == after[0]
+                else (pos, style_id, negated, replaces)
+                for pos, style_id, negated, replaces in mentions
+            ]
+            paired.add(before[0])
     # "把唐制换成宋制": the old style appears before the swap cue and carries
     # no negation word, but it is still the object being replaced. Treat every
     # positive mention before the first swap as removed; otherwise the result
-    # silently keeps both styles.
-    replace_positions = [pos for pos, _, negated, replaces in mentions if replaces and not negated]
+    # silently keeps both styles. A between-cue pair is not such a cue -- the
+    # mention before it is the new style, so mentioning it must not clear what
+    # precedes it ("宋制、明制代替唐制" keeps both new styles).
+    replace_positions = [
+        pos for pos, _, negated, replaces in mentions if replaces and not negated and pos not in paired
+    ]
     if replace_positions:
         first_replace = min(replace_positions)
         mentions = [
             (pos, style_id, negated or (pos < first_replace), replaces)
             for pos, style_id, negated, replaces in mentions
-        ]
-    # "明制代替唐制" / "明制替换宋制": the new style comes *before* the cue and
-    # the old style after it. The generic prefix rule above would mark the wrong
-    # one as the replacement. Position of the cue, not the word alone, decides:
-    # "换成宋制" has the cue in front, so it stays a normal swap.
-    between_cue = False
-    if len(mentions) >= 2:
-        second_start = mentions[1][0]
-        for cue in INFIX_SWAP_CUES:
-            index = text.find(cue)
-            if index != -1 and mentions[0][0] < index < second_start:
-                between_cue = True
-                break
-    if between_cue:
-        first_pos, first_id, _, _ = mentions[0]
-        second_pos, second_id, _, _ = mentions[1]
-        mentions = [
-            (first_pos, first_id, False, True),
-            (second_pos, second_id, True, False),
-            *mentions[2:],
         ]
     return mentions
 
@@ -739,7 +778,13 @@ def apply_followup(
 
     city = _match_city(text, tools)
     if city and city != updated.city:
-        changes.append(f"城市 {updated.city} → {city}")
+        # Show the city's name, not its internal id: "城市 xian → hangzhou"
+        # is a message the client has to decode.
+        try:
+            city_name = str(tools.city(city).get("name") or city)
+        except Exception:  # noqa: BLE001 - display only; never fail the change
+            city_name = city
+        changes.append(f"城市 {updated.city} → {city_name}")
         updated = replace(updated, city=city)
 
     if not changes:

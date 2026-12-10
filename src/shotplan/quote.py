@@ -121,7 +121,10 @@ def recommend(
     ]
 
     cut = robustify(plan, request, target, tools)
-    if cut is not None:
+    # robustify returns the plan untouched when it already clears the target;
+    # offering "砍拍摄换容错" for a plan that was never cut would be a phantom
+    # option advertising headroom the quote does not actually buy.
+    if cut is not None and cut.slots != plan.slots:
         options.append(
             Option(
                 name=f"砍拍摄换 {target} 分钟容错",

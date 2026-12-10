@@ -159,6 +159,11 @@ class TimeSlot:
         known = {f for f in cls.__dataclass_fields__}
         values = dict(raw)
         values.setdefault("label", values.get("activity", ""))
+        # A typed field must not arrive as a string: "12.5" would silently
+        # compare unequal to every cost check downstream. Coerce, and never
+        # let a negative price into the budget math.
+        if "cost_cny" in values:
+            values["cost_cny"] = max(0, as_int(values["cost_cny"], 0))
         return cls(**{k: v for k, v in values.items() if k in known})
 
 
@@ -182,17 +187,27 @@ class Plan:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Plan:
+        # Total like PlanRequest.from_dict: this runs on persisted rows and
+        # case files, and a 500 from a half-edited record is a bug, not an
+        # answer. Junk degrades to defaults; nothing here may raise.
+        def _list(key: str) -> list:
+            value = raw.get(key, [])
+            return list(value) if isinstance(value, (list, tuple)) else []
+
+        styling = raw.get("styling")
         return cls(
             plan_id=str(raw.get("plan_id") or new_id("plan")),
             request_id=str(raw.get("request_id", "")),
             city=str(raw.get("city", "xian")),
             date=str(raw.get("date", "")),
-            slots=[TimeSlot.from_dict(s) for s in raw.get("slots", []) if isinstance(s, dict)],
-            styling=dict(raw.get("styling") or {}),
-            total_cost_cny=int(raw.get("total_cost_cny") or 0),
-            alternatives=[a for a in raw.get("alternatives", []) if isinstance(a, dict)],
-            assumptions=[str(a) for a in raw.get("assumptions", [])],
-            source_refs=[str(r) for r in raw.get("source_refs", [])],
+            slots=[
+                TimeSlot.from_dict(s) for s in _list("slots") if isinstance(s, dict)
+            ],
+            styling=dict(styling) if isinstance(styling, dict) else {},
+            total_cost_cny=max(0, as_int(raw.get("total_cost_cny") or 0, 0)),
+            alternatives=[a for a in _list("alternatives") if isinstance(a, dict)],
+            assumptions=[str(a) for a in _list("assumptions")],
+            source_refs=[str(r) for r in _list("source_refs")],
             provider=str(raw.get("provider", "unknown")),
             prompt_version=str(raw.get("prompt_version", "unknown")),
         )
