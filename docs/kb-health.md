@@ -101,4 +101,4 @@
 
 每条规则至少被一份文档提到。
 
-只被一份文档提到：`MISSING_ACTIVITY`、`PARTY_SIZE_UNDISCLOSED`
+只被一份文档提到：`MISSING_ACTIVITY`
