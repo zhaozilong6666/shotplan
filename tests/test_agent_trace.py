@@ -1,13 +1,14 @@
-"""Agent 的决策 trace 与证据账本（L7）。
+"""Agent 的决策 trace、证据账本与回放（L7）。
 
 docstring 承诺「把每一次决策连同理由写进 trace」。这里钉住：
-每一次 run 都留下带名字的事件；交付/停止的结论必须能绑到规则与来源上。
+每一次 run 都留下带名字的事件；交付/停止的结论必须能绑到规则与来源上；
+回放能把记录过的结论从输入重新推一遍，漂移必须被看见。
 """
 
 from __future__ import annotations
 
 from shotplan.agent import run_agent
-from shotplan.evidence import evidence_ledger
+from shotplan.evidence import evidence_ledger, replay_ledger
 
 
 def test_every_run_leaves_trace_events(tools):
@@ -90,3 +91,33 @@ def test_ledger_coverage_counts_bound_entries():
     assert ledger["coverage"] == 1.0
     assert ledger["complete"] is True
     assert any(e["rule_code"] == "VALIDATION" for e in ledger["entries"])
+
+
+def test_replay_reproduces_a_delivered_run(tools):
+    run = run_agent("10月4日去西安拍唐制，6小时，预算1500", tools=tools)
+    replay = replay_ledger(run, tools=tools)
+    assert replay["reproducible"] is True
+    assert set(replay["replayed"]) == {"FEASIBILITY", "VALIDATION"}
+
+
+def test_replay_detects_a_corrupted_verdict(tools):
+    run = run_agent("10月4日去西安拍唐制，6小时，预算1500", tools=tools)
+    entry = run.evidence["entries"][0]
+    entry["value"] = not entry["value"]
+    replay = replay_ledger(run, tools=tools)
+    assert replay["reproducible"] is False
+    assert replay["drift"][0]["recorded"] != replay["drift"][0]["recomputed"]
+
+
+def test_replay_of_infeasible_run_skips_validation(tools):
+    """没生成方案就没有方案级结论可回放——可行性那半仍要能回放。"""
+    run = run_agent("10月4日去西安拍唐制，6小时，预算100", tools=tools)
+    replay = replay_ledger(run, tools=tools)
+    assert replay["reproducible"] is True
+    assert replay["replayed"] == ["FEASIBILITY"]
+
+
+def test_replay_rejects_a_non_run():
+    replay = replay_ledger({"text": "not a run"})
+    assert replay["reproducible"] is False
+    assert replay["drift"]

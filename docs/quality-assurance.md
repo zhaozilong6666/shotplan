@@ -1,4 +1,4 @@
-# 质量边界：哪些有保证，哪些没有
+﻿# 质量边界：哪些有保证，哪些没有
 
 > 结论先说：**确定性核心有自动门禁，真实模型/生产部署/长跑没有“绝对保证”。**
 > 这里列清楚每一条承诺由什么机械检查支撑，避免把“测试绿”说成“不会错”。
@@ -7,7 +7,7 @@
 
 | 承诺 | 证据 | 执行位置 |
 | --- | --- | --- |
-| 990 个单测通过，覆盖率 ≥85% | `pytest --cov-fail-under=85`，当前 **90%** | CI × Python 3.10–3.13；Windows py3.12 另跑 unit + HTTP smoke |
+| 994 个单测通过，覆盖率 ≥85% | `pytest --cov-fail-under=85`，当前 **90%** | CI × Python 3.10–3.13；Windows py3.12 另跑 unit + HTTP smoke |
 | 46 道质量门禁 | `make gates`，唯一清单在 Makefile | CI py3.12，25 分钟超时 |
 | 类型与风格 | `ruff check src tests evals scripts` + `mypy` | CI 每个 Python 版本 |
 | 80/80 主集 + 320/320 盲测 | `evals.run_eval` / `case_miner --check` | `make gates` |
