@@ -49,4 +49,4 @@
 python -m evals.experiment_log --open --area rules --question ... --expect ... --metric ...
 ```
 
-跑完 `--close` 时带上 `--rules` 标记，`kb-health.md` 的「被实验检验过门槛的规则」会增加一。这个数字目前很小，它应该小——16 条规则里只有两条的门槛被真正探过。
+跑完 `--close` 时带上 `--rules` 标记，`kb-health.md` 的「被实验检验过门槛的规则」会增加一。这个数字目前很小，它应该小——17 条规则里只有两条的门槛被真正探过。

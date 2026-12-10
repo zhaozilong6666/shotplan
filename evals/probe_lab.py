@@ -68,9 +68,9 @@ class Group:
 
 GROUPS = (
     Group(
-        "transfer", "MIN_TRANSFER_MINUTES", 30,
+        "transfer", "MIN_TRANSFER_MINUTES", 60,
         (validator_module, mock_module),
-        "转场下限收紧到 30 分钟，生成端仍排 20",
+        "转场下限收紧到 60 分钟，生成端按知识库估计排 20-45 分钟",
     ),
     Group(
         "budget", "BUDGET_TOLERANCE_CNY", -50,

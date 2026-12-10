@@ -28,6 +28,7 @@ from typing import Any
 from .agents import MockProvider, build_provider, parse_plan, validate
 from .agents.base import GenerationResult, PlanProvider
 from .agents.prompts import build_parse_repair_hint, build_repair_hint
+from .agents.validator import rescore
 from .config import Settings, get_settings
 from .domain.errors import (
     ConfigError,
@@ -199,7 +200,7 @@ STAGES: tuple[Stage, ...] = (
         outputs={"report": "{issues: [...], scores: {...}, score: float, hard_pass: bool}"},
         on_success="ok",
         on_failure="repair",
-        notes="16 条规则（11 硬 + 5 软）。hard_pass=True 时直接终止，不进入修复。",
+        notes="17 条规则（11 硬 + 6 软）。hard_pass=True 时直接终止，不进入修复。",
     ),
     Stage(
         name="repair",
@@ -365,6 +366,7 @@ def _safe_save(store: RunSink | None, result: PlanResult) -> None:
                 suggestion="检查 SHOTPLAN_DB_PATH、磁盘空间与写权限；结果本身仍然有效",
             )
         )
+        rescore(result.validation)
 
 
 def run_plan(
@@ -625,6 +627,7 @@ def _run_plan(
                     ),
                 )
             )
+            rescore(report)
             break
         repairs += 1
         hint = build_repair_hint(report)
@@ -649,6 +652,7 @@ def _run_plan(
                     suggestion="检查 provider 输出格式与修复预算；本次结果未经过该轮修复",
                 )
             )
+            rescore(report)
             break
         # Never accept a regression -- and never accept a *swap*. The tuple
         # comparison below used to let a repair trade one hard violation for a

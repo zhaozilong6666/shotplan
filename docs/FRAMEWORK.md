@@ -230,7 +230,7 @@
 
 1. 写 ADR 0021（Plan IR）与 ADR 0022（Constraint Graph），只定接口，不写实现；
 2. 建 `docs/METRICS.md`，把上面 8 个指标的口径与数据源写死；
-3. 盘点现有 `Plan` / `PlanRequest` / 16 条规则，画一张“旅拍字段 → IR 字段”映射表；
+3. 盘点现有 `Plan` / `PlanRequest` / 17 条规则，画一张“旅拍字段 → IR 字段”映射表；
 4. 建 `src/shotplan/ir/` 空骨架 + 10 条 round-trip 测试（先红后绿）；
 5. 把旧 ROADMAP 的 P1/P2/P3 标记为“素材”，不再作为并行排期；
 6. 跑一次全量门禁，确认重置没有破坏任何现有行为。

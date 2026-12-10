@@ -1,6 +1,6 @@
 """How much of the rule set survives a different domain? Measure, don't guess.
 
-`docs/generality.md` claims 15 of the 16 rules are logically portable and 1 is
+`docs/generality.md` claims 16 of the 17 rules are logically portable and 1 is
 domain-specific. That claim should be checkable, not asserted -- so this script
 classifies every rule from the single rule table (`constraints.RULES`) by
 looking for domain vocabulary in its own text.
@@ -50,6 +50,7 @@ LOGIC_PORTABLE = {
     "LIGHT_MISUSE": "资源配置的可用窗口内应有主活动（换域即「可用时段」）",
     "NO_ALTERNATIVE": "需要给出备选方案",
     "END_AFTER_DEADLINE": "结束时间不晚于承诺的离开时刻，任何有时间窗的调度都成立",
+    "PARTY_SIZE_UNDISCLOSED": "成团口径必须在方案中披露，任何按人数计价的域都成立",
 }
 DOMAIN_LOGIC = {"STYLE_MISMATCH": "风格与场景的匹配是旅拍特有语义"}
 

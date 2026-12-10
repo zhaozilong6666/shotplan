@@ -6,6 +6,23 @@
 
 ### Fixed
 
+- **第三轮审查的转场与披露修复（2026-12-10）**：
+  - 转场下限一直是 `MIN_TRANSFER_MINUTES = 20` 的常数，而知识库自己的
+    `estimate_transfer` 对同一对地点估 20-55 分钟。校验器现在取
+    `max(常数, KB 估计)` 作为下限，所以「按 20 分钟排一段需要 40 分钟的转场」
+    会真的报 `TRANSFER_BUFFER`，而不是碰运气通过。
+  - 生成端跟着改：`MockProvider` 的 `transfer_strategy` 默认从 `fixed`
+    换成 `kb`，按同一份估计排块，否则新的下限会让离线规划的每一例都违约。
+    `fixed` 保留给变异实验做对照。
+  - 排不下时不再整段丢弃必去地点：先缩短可选的拍摄点，必去地点受保护
+    （此前收缩会把 `must_include` 一起裁掉，红队通过率掉到 20/24）。
+  - 新软规则 `PARTY_SIZE_UNDISCLOSED`：`party_size > 1` 而妆造说明里没有任何
+    人数口径（人/位/同行/人均/分摊/每人）时提示补齐。规则 16 → 17（11 硬 + 6 软）。
+  - `validate()` 之后再 append 问题（修复循环、`_safe_save`）现在会经 `rescore()`
+    重算分量与总分——此前新问题只进列表、不进分数，报告自相矛盾。
+  - 探针 `transfer` 组的下限从 30 提到 60（覆盖 KB 估计的最大值 55），
+    否则收紧后仍有一侧全部通过，探针失去区分度。
+
 - **第二轮审查的安全与算术修复（2026-12-09）**：
   - `/api/understand` 与 `/api/followup` 原来没有鉴权，而 `SHOTPLAN_API_KEY`
     已保护 `/api/plan`；`/api/followup` 在 model/hybrid/shadow 策略下真的会调模型，

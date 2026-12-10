@@ -236,6 +236,15 @@ RULES: list[dict[str, str]] = [
         "why": "唐制配现代极简场景会显得违和",
     },
     {
+        "code": "PARTY_SIZE_UNDISCLOSED",
+        "severity": "soft",
+        "rule": "多人同行时，方案须说明分组与分摊（知识库按整组计价）",
+        "why": (
+            "人数是用户给的硬约束，但知识库没有场地容量与人均计价数据；"
+            "静默按单人呈现会让调用方误以为已覆盖整组安排"
+        ),
+    },
+    {
         "code": "END_AFTER_DEADLINE",
         "severity": "hard",
         "rule": "方案结束时间不得晚于用户承诺的离开时刻（如「17:00前结束」）",

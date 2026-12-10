@@ -45,5 +45,7 @@ def test_an_unknown_strategy_is_refused_loudly():
 def test_the_offline_planner_accepts_a_strategy():
     provider = MockProvider(mode="good", transfer_strategy="rms")
     assert provider.transfer_strategy == "rms"
-    # Default stays unchanged, so nothing moves unless someone asks.
-    assert MockProvider(mode="good").transfer_strategy == "fixed"
+    # The default budgets the knowledge base's estimate, because that is the
+    # number the validator enforces; `fixed` survives only for the mutation lab.
+    assert MockProvider(mode="good").transfer_strategy == "kb"
+    assert MockProvider(mode="good", transfer_strategy="fixed").transfer_strategy == "fixed"

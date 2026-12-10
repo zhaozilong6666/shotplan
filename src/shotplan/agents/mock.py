@@ -24,6 +24,7 @@ from ..domain.constraints import (
     deadline_minutes,
     styling_minutes_for,
 )
+from ..domain.errors import KnowledgeError
 from ..domain.models import PlanRequest, fmt_minutes
 from ..domain.models import to_minutes as _to_minutes
 from ..domain.transfer import estimate
@@ -51,7 +52,7 @@ class MockProvider:
         self,
         mode: str = "good",
         prompt_version: str | None = None,
-        transfer_strategy: str = "fixed",
+        transfer_strategy: str = "kb",
     ) -> None:
         if mode not in ("good", "naive"):
             raise ValueError(f"unknown mock mode: {mode}")
@@ -59,7 +60,9 @@ class MockProvider:
         # Offline providers do not consume prompts, but the version is recorded
         # in every trace so v1/v2 eval runs stay comparable (see ADR 0004).
         self.prompt_version = prompt_version or f"mock-{mode}-v1"
-        # `fixed` reproduces the old behaviour; anything else is an experiment.
+        # `kb` budgets the knowledge base's district-aware estimate, which is
+        # the number the validator enforces; `fixed` reproduces the old
+        # constant-length behaviour and exists for the mutation lab.
         self.transfer_strategy = transfer_strategy
 
     def generate(
@@ -296,7 +299,61 @@ class MockProvider:
             free = [x for x in outdoor if int(x["cost_cny"]) == 0]
             points = free[:1] or [outdoor[0]]
 
-        shoot_total = remaining - len(points) * MIN_TRANSFER_MINUTES
+        # Makeup happens at an indoor fallback when one is allowed. If the user
+        # excluded the only studio, use the first allowed location instead of
+        # silently violating the avoidance list.
+        makeup_location_id = (
+            (context["indoor_fallback"] or [{}])[0].get("id")
+            or (points[0]["id"] if points else None)
+            or (context["candidate_locations"] or [{}])[0].get("id", "indoor_studio")
+        )
+        if context["indoor_fallback"]:
+            makeup_note = "室内妆造，避免户外补妆"
+        else:
+            makeup_note = "室内影棚被排除，妆造安排在首个外景集合点"
+
+        def route_gap(route: list[str]) -> int:
+            """Minutes the knowledge base says this route needs, floor included.
+
+            The validator enforces the same estimate, so the planner must
+            budget it: a route that "fits" on 20-minute hops but needs 25-40
+            between districts is a TIME_OVERRUN waiting to happen.
+            """
+            need = 0
+            for left, right in zip(route, route[1:], strict=False):
+                try:
+                    need += kb.estimate_transfer(req.city, left, right)
+                except KnowledgeError:
+                    need += MIN_TRANSFER_MINUTES
+            return need
+
+        # Drop trailing points until the route (makeup + transfers + blocks)
+        # actually fits the booking, using KB estimates rather than the floor.
+        # A required place is never dropped: `must_include` is a hard rule, so
+        # the honest answer for a booking that cannot hold one is a shorter
+        # shoot block, not a plan that silently omits what was asked for.
+        required_ids = {item["id"] for item in required}
+
+        def fits(route_points: list[dict[str, Any]]) -> bool:
+            return makeup_minutes + route_gap(
+                [makeup_location_id] + [p["id"] for p in route_points]
+            ) + len(route_points) * MIN_SHOOT_MINUTES <= total_minutes
+
+        while len(points) > 1 and not fits(points):
+            if points[-1]["id"] in required_ids:
+                break
+            points = points[:-1]
+        if points and not fits(points) and points[0]["id"] not in required_ids:
+            # Even one point does not fit once the knowledge base's transfer
+            # estimate is budgeted (a 1.5-hour booking is 60 minutes of
+            # styling plus a 40-minute hop to a distant temple). Shooting at
+            # the styling location itself is the honest answer, not a plan
+            # that overruns the booking.
+            points = []
+
+        shoot_total = remaining - route_gap(
+            [makeup_location_id] + [p["id"] for p in points]
+        )
         per_shoot = max(30, shoot_total // max(1, len(points)))
 
         loc_costs = sum(int(p["cost_cny"]) for p in points)
@@ -311,18 +368,6 @@ class MockProvider:
 
         slots: list[dict[str, Any]] = []
         style_ref = f"styles.json#{style['id']}"
-        # Makeup happens at an indoor fallback when one is allowed. If the user
-        # excluded the only studio, use the first allowed location instead of
-        # silently violating the avoidance list.
-        makeup_location_id = (
-            (context["indoor_fallback"] or [{}])[0].get("id")
-            or (points[0]["id"] if points else None)
-            or (context["candidate_locations"] or [{}])[0].get("id", "indoor_studio")
-        )
-        if context["indoor_fallback"]:
-            makeup_note = "室内妆造，避免户外补妆"
-        else:
-            makeup_note = "室内影棚被排除，妆造安排在首个外景集合点"
 
         def push(
             start: int,
@@ -356,6 +401,7 @@ class MockProvider:
         cursor += makeup_minutes
 
         previous_radius = _radius(makeup_location_id, all_locations)
+        previous_location_id = makeup_location_id
         for index, point in enumerate(points):
             ref = f"locations.json#{point['id']}"
             transfer_cost = TRANSFER_COST_CNY if index == 0 else 0
@@ -365,6 +411,20 @@ class MockProvider:
                 # mutation lab patches `MIN_TRANSFER_MINUTES` here to prove the
                 # validator catches a planner that drops transfers.
                 gap = MIN_TRANSFER_MINUTES
+            elif self.transfer_strategy == "kb":
+                # The knowledge base's district-aware estimate is exactly what
+                # the validator enforces, so schedule precisely that. Fall back
+                # to the geometric estimate only for pairs the KB cannot price.
+                try:
+                    gap = max(
+                        MIN_TRANSFER_MINUTES,
+                        kb.estimate_transfer(req.city, previous_location_id, point["id"]),
+                    )
+                except KnowledgeError:
+                    gap = max(
+                        MIN_TRANSFER_MINUTES,
+                        int(round(estimate(previous_radius, here, "rms"))),
+                    )
             else:
                 # A geometric estimate can land below the physical floor: two
                 # places 10 minutes from the centre are 14 apart under rms. No
@@ -381,6 +441,7 @@ class MockProvider:
             )
             cursor += gap
             previous_radius = here
+            previous_location_id = point["id"]
 
             duration = per_shoot
             if index == len(points) - 1:
@@ -393,6 +454,20 @@ class MockProvider:
                 f"{point['notes']}；建议光线 {light_start}-{light_end}",
             )
             cursor = min(cursor + duration, end_limit)
+
+        if not points:
+            # No outdoor point fits the booking: shoot where the styling
+            # happened, so the plan still has a shoot block, a citation and a
+            # cost instead of silently producing a styling-only itinerary.
+            studio = kb.location(req.city, makeup_location_id or "") or {}
+            push(
+                cursor, end_limit, "shoot", makeup_location_id,
+                f"{studio.get('name', '室内影棚')}拍摄", photography,
+                [f"locations.json#{makeup_location_id}"],
+                "外景转场超出预约时长，改为在妆造地拍摄；"
+                f"建议光线 {light_start}-{light_end}",
+            )
+            cursor = end_limit
 
         fallback = (context["indoor_fallback"] or points or [{}])[0]
         fallback_id = fallback.get("id", "indoor_studio")
@@ -411,6 +486,12 @@ class MockProvider:
             styling_cost + photography + loc_costs + TRANSFER_COST_CNY
         )
         refs = [style_ref] + [f"locations.json#{p['id']}" for p in points]
+        # A slot-level citation must be reflected at plan level: when no outdoor
+        # point fits, the shoot block cites the styling venue, so the plan has
+        # to cite it too or the traceability rules see an uncited reference.
+        studio_ref = f"locations.json#{makeup_location_id}" if makeup_location_id else ""
+        if not points and studio_ref and studio_ref not in refs:
+            refs.append(studio_ref)
         included_required = [
             item["id"] for item in required if any(p["id"] == item["id"] for p in points)
         ]

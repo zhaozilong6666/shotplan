@@ -4,7 +4,7 @@
 
 ## 这一页要证明什么
 
-`docs/generality.md` 当年用「数领域词」论证可迁移：16 条规则里 15 条逻辑可迁移。
+`docs/generality.md` 当年用「数领域词」论证可迁移：17 条规则里 16 条逻辑可迁移。
 那是**口径**。这一页换成**实现**：内核只认三个原语——
 
 ```
@@ -32,9 +32,9 @@ perturb(state, p) -> state               # 扰动之后的世界
 | --- | ---: | ---: | --- | --- |
 | 12:26-14:32 唐制妆造 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
 | 14:32-14:52 转场至青龙寺 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
-| 14:52-16:29 青龙寺拍摄 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
-| 16:29-16:49 转场至广仁寺 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
-| 16:49-18:26 广仁寺拍摄 | 15 | 15 | 是 | TIME_OVERRUN / TIME_OVERRUN |
+| 14:52-16:26 青龙寺拍摄 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
+| 16:26-16:51 转场至广仁寺 | 0 | 0 | 是 | TIME_OVERLAP / TIME_OVERLAP |
+| 16:51-18:26 广仁寺拍摄 | 15 | 15 | 是 | TIME_OVERRUN / TIME_OVERRUN |
 
 解析解给出的半径 **0 分**，通用解给出 **0 分**。
 

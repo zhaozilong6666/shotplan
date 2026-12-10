@@ -36,7 +36,7 @@
 | `tracing.py` 可观测性 | 92 | **0** | 通用 |
 | `storage.py` 持久化 | 647 | **1** | 通用 |
 | `agents/openai_compatible.py` provider | 262 | 0 | 通用 |
-| `domain/constraints.py` 16 条规则 | 271 | 28 | **领域适配** |
+| `domain/constraints.py` 17 条规则 | 271 | 28 | **领域适配** |
 | `agents/validator.py` 校验器 | 373 | 45 | **领域适配** |
 
 `export.py`（226 行、6 处领域词）是展示适配层，只有标签映射依赖旅拍，未计入内核。
@@ -46,9 +46,9 @@
 规则的划分不靠感觉，靠 `python -m evals.domain_portability` 实测：
 
 ```
-16 rules
-  wording without domain words : 5/16 = 31%
-  logic reusable in another domain: 15/16 = 94%
+17 rules
+  wording without domain words : 6/17 = 35%
+  logic reusable in another domain: 16/17 = 94%
 -> STYLE_MISMATCH (soft) logic=domain-specific
 ```
 
@@ -62,7 +62,7 @@
 | 要改 | 具体内容 | 规模 |
 | --- | --- | --- |
 | 知识库 schema | `locations.json` → `rooms.json`（容量、设备、楼层、可预约时段） | 1 个文件 |
-| 规则表 | 16 条里 **15 条逻辑可迁移**（`python -m evals.domain_portability` 实测）：按关键词扫描 **11 条文案含领域词**（「拍摄」→「会议」）、5 条文案也完全通用；1 条真正领域特有（`STYLE_MISMATCH`：风格与场景的匹配）。**文案层面只有 5/16 完全不含领域词**——这正是要改的部分 | `constraints.py` 约 270 行 |
+| 规则表 | 17 条里 **16 条逻辑可迁移**（`python -m evals.domain_portability` 实测）：按关键词扫描 **11 条文案含领域词**（「拍摄」→「会议」）、6 条文案也完全通用；1 条真正领域特有（`STYLE_MISMATCH`：风格与场景的匹配）。**文案层面只有 6/17 完全不含领域词**——这正是要改的部分 | `constraints.py` 约 270 行 |
 | 校验器 | 规则文案与 `activity` 枚举（`makeup/shoot` → `setup/meeting`） | `validator.py` 约 60 行 |
 | prompt | 系统提示词换域，输出 schema 不变 | `prompts.py` 1 段 |
 | 离线规划器 | `mock.py` 的选点启发式 | 1 个文件 |

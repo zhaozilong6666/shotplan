@@ -1,8 +1,8 @@
 {
   "baseline": {
     "cases_failed": 0,
-    "delta": 0.6822,
-    "good_avg": 0.9796,
+    "delta": 0.6776,
+    "good_avg": 0.975,
     "good_hard_pass_rate": 1.0,
     "naive_avg": 0.2974,
     "naive_hard_pass_rate": 0.1375,
@@ -23,58 +23,58 @@
   "mutant_count": 9,
   "mutants": [
     {
-      "cases_failed": 69,
+      "cases_failed": 66,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": -0.1599,
+      "delta": -0.1276,
       "description": "生成端不再插入转场时间块（校验端仍要求 20 分钟）",
       "disabled_rules": [],
-      "good_avg": 0.1375,
-      "good_hard_pass_rate": 0.1375,
+      "good_avg": 0.1698,
+      "good_hard_pass_rate": 0.175,
       "key": "planner/no-transfer",
       "naive_avg": 0.2974,
-      "score_delta": -0.8421,
+      "score_delta": -0.8052,
       "side": "planner",
       "signals": [
-        "avg_score 0.1375 is below threshold 0.8",
-        "hard_pass_rate 0.1375 is below 0.9",
-        "69 case(s) failed their expectation",
+        "avg_score 0.1698 is below threshold 0.8",
+        "hard_pass_rate 0.175 is below 0.9",
+        "66 case(s) failed their expectation",
         "control group scored at or above the planner: measurement is broken",
-        "control delta -0.1599 is below 0.45: good and bad outputs are no longer distinguishable"
+        "control delta -0.1276 is below 0.45: good and bad outputs are no longer distinguishable"
       ]
     },
     {
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.4293,
+      "delta": 0.4257,
       "description": "转场费从 50 元抬到 5000 元",
       "disabled_rules": [],
-      "good_avg": 0.7267,
+      "good_avg": 0.7231,
       "good_hard_pass_rate": 0.1375,
       "key": "planner/transfer-cost-5000",
       "naive_avg": 0.2974,
-      "score_delta": -0.2529,
+      "score_delta": -0.2519,
       "side": "planner",
       "signals": [
-        "avg_score 0.7267 is below threshold 0.8",
+        "avg_score 0.7231 is below threshold 0.8",
         "hard_pass_rate 0.1375 is below 0.9",
         "69 case(s) failed their expectation",
-        "control delta 0.4293 is below 0.45: good and bad outputs are no longer distinguishable"
+        "control delta 0.4257 is below 0.45: good and bad outputs are no longer distinguishable"
       ]
     },
     {
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.5932,
+      "delta": 0.5888,
       "description": "生成端删掉必需的妆造时间块",
       "disabled_rules": [],
-      "good_avg": 0.8906,
+      "good_avg": 0.8862,
       "good_hard_pass_rate": 0.1375,
       "key": "planner/no-makeup",
       "naive_avg": 0.2974,
-      "score_delta": -0.089,
+      "score_delta": -0.0888,
       "side": "planner",
       "signals": [
         "hard_pass_rate 0.1375 is below 0.9",
@@ -85,12 +85,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.5092,
+      "delta": 0.5046,
       "description": "预算容差改成 10^9，BUDGET_EXCEEDED 永不触发",
       "disabled_rules": [
         "BUDGET_EXCEEDED"
       ],
-      "good_avg": 0.9796,
+      "good_avg": 0.975,
       "good_hard_pass_rate": 1.0,
       "key": "validator/budget-tolerance",
       "naive_avg": 0.4704,
@@ -105,31 +105,31 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.668,
+      "delta": 0.6724,
       "description": "转场下限改成 0，TRANSFER_BUFFER 永不触发",
       "disabled_rules": [
         "TRANSFER_BUFFER"
       ],
-      "good_avg": 0.9796,
+      "good_avg": 0.975,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-transfer-rule",
-      "naive_avg": 0.3116,
+      "naive_avg": 0.3026,
       "score_delta": 0.0,
       "side": "validator",
       "signals": [
-        "control rule TRANSFER_BUFFER fired 0 times, expected >= 100: a validator rule appears to be disabled"
+        "control rule TRANSFER_BUFFER fired 21 times, expected >= 100: a validator rule appears to be disabled"
       ]
     },
     {
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6822,
+      "delta": 0.6776,
       "description": "时长宽限改成 10^6 分钟，TIME_OVERRUN 永不触发",
       "disabled_rules": [
         "TIME_OVERRUN"
       ],
-      "good_avg": 0.9796,
+      "good_avg": 0.975,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-time-limit",
       "naive_avg": 0.2974,
@@ -143,10 +143,10 @@
       "cases_failed": 1,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.6822,
+      "delta": 0.6776,
       "description": "取消 1.5 小时可行性下限，排不下的 brief 也进入排期",
       "disabled_rules": [],
-      "good_avg": 0.9671,
+      "good_avg": 0.9625,
       "good_hard_pass_rate": 0.9875,
       "key": "feasibility/no-min-hours",
       "naive_avg": 0.2849,
@@ -160,12 +160,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6817,
+      "delta": 0.6771,
       "description": "所有地点 id 都视为存在，UNKNOWN_LOCATION 永不触发",
       "disabled_rules": [
         "UNKNOWN_LOCATION"
       ],
-      "good_avg": 0.9796,
+      "good_avg": 0.975,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-grounding",
       "naive_avg": 0.2979,
@@ -194,7 +194,7 @@
       "good_hard_pass_rate": 1.0,
       "key": "validator/always-pass",
       "naive_avg": 1.0,
-      "score_delta": 0.0204,
+      "score_delta": 0.025,
       "side": "validator",
       "signals": [
         "control group scored at or above the planner: measurement is broken",
@@ -212,7 +212,7 @@
     }
   ],
   "restored": true,
-  "restored_avg": 0.9796,
+  "restored_avg": 0.975,
   "restored_cases_failed": 0,
   "restored_checks": 9,
   "restored_hard_pass_rate": 1.0,

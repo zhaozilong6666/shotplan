@@ -35,8 +35,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:103`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L209）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L403）
-- 同文件内使用：L264
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L403）
+- 同文件内使用：L273
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
 - 变异：`validator/budget-tolerance`
@@ -46,8 +46,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/validator.py`（L132）；`src/shotplan/robustness.py`（L235, L433）；`evals/robustness_lab.py`（L56）
-- 同文件内使用：L154, L258
+- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/validator.py`（L153）；`src/shotplan/robustness.py`（L235, L433）；`evals/robustness_lab.py`（L56）
+- 同文件内使用：L154, L267
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）
 - 变异：`validator/no-time-limit`
@@ -57,8 +57,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:115`
 - 注释：A credible plan offers at least one fallback when weather or crowds interfere.
-- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L387, L390）
-- 同文件内使用：L223, L266
+- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L419, L422）
+- 同文件内使用：L223, L275
 - 规则：`soft:NO_ALTERNATIVE`
 - 探针：`alternatives`（3 条 brief）
 - 变异：无
@@ -69,7 +69,7 @@
 - 定义：`src/shotplan/domain/constraints.py:58`
 - 注释：Below this, makeup + one transfer + one shoot cannot fit at all.
 - 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L112, L118, L119, L207）
-- 同文件内使用：L261
+- 同文件内使用：L270
 - 规则：`gate:feasibility`
 - 探针：`hours-floor`（3 条 brief）
 - 变异：`feasibility/no-min-hours`
@@ -92,7 +92,7 @@
 - 定义：`src/shotplan/domain/constraints.py:22`
 - 注释：A shoot block shorter than this is not worth setting up lights for. This is the CEILING: with time to spare, a block should be at least this long.
 - 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L94）
-- 同文件内使用：L34, L210, L260
+- 同文件内使用：L34, L210, L269
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`
 - 探针：`shoot-floor`（4 条 brief）
@@ -103,8 +103,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:118`
 - 注释：Every generated plan must cite the knowledge entries it used.
-- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L394, L398, L444）
-- 同文件内使用：L229, L267
+- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L426, L430, L504）
+- 同文件内使用：L229, L276
 - 规则：`soft:NO_SOURCE_REF`
 - 探针：`source-refs`（3 条 brief）
 - 变异：无
@@ -114,8 +114,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:61`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
-- 按名绑定（3 个模块 / 5 处使用）：`src/shotplan/agents/mock.py`（L34）；`src/shotplan/domain/feasibility.py`（L88, L210）；`src/shotplan/knowledge/tools.py`（L125, L135）
-- 同文件内使用：L262
+- 按名绑定（3 个模块 / 5 处使用）：`src/shotplan/agents/mock.py`（L35）；`src/shotplan/domain/feasibility.py`（L88, L210）；`src/shotplan/knowledge/tools.py`（L125, L135）
+- 同文件内使用：L271
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）
 - 变异：无
@@ -125,8 +125,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 18 处使用）：`src/shotplan/agents/mock.py`（L43, L44, L287, L299…）；`src/shotplan/agents/validator.py`（L173, L179）；`src/shotplan/domain/feasibility.py`（L188）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/recovery.py`（L334）；`src/shotplan/robustness.py`（L228）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
-- 同文件内使用：L172, L259
+- 按名绑定（10 个模块 / 21 处使用）：`src/shotplan/agents/mock.py`（L44, L45, L290, L327…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L188）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L167）；`src/shotplan/recovery.py`（L334）；`src/shotplan/robustness.py`（L228）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 同文件内使用：L172, L268
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
 - 变异：`planner/no-transfer`、`validator/no-transfer-rule`

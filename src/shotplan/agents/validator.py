@@ -42,6 +42,27 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
+def rescore(report: ValidationReport) -> ValidationReport:
+    """Recompute constraints/score after an issue was appended post-hoc.
+
+    The pipeline appends issues after `validate` returned (repair budget
+    exceeded, repair failed, persistence failed). Without this the report
+    claims a score computed from fewer issues than it now carries -- an
+    internal inconsistency a caller could not reproduce. Only the
+    constraints component depends on the issue counts, so the other four
+    components are kept as reported.
+    """
+    hard = sum(1 for i in report.issues if i.severity == "hard")
+    soft = sum(1 for i in report.issues if i.severity == "soft")
+    constraints = _clamp(1.0 - 0.25 * hard - 0.05 * soft)
+    scores = dict(report.scores, constraints=round(constraints, SCORE_DECIMALS))
+    report.scores = scores
+    report.score = round(
+        fsum(SCORE_WEIGHTS[k] * v for k, v in scores.items()), SCORE_DECIMALS
+    )
+    return report
+
+
 def source_ref_exists(ref: str, plan: Plan, kb: KnowledgeTools) -> bool:
     """A citation is only real if the id resolves in the knowledge base."""
     text = str(ref).strip()
@@ -170,13 +191,24 @@ def validate(
         # clock, which turned a reported TIME_OVERLAP into a traceback. The
         # parse loop above is the single place that decides what a bad time means.
         gap = parsed[right][0] - parsed[left][1]
-        if gap < MIN_TRANSFER_MINUTES:
+        # The floor is the knowledge base's own estimate, not a flat 20: two
+        # wall locations really need ~40 minutes, and a plan that leaves 20
+        # passes every rule while being physically impossible. An unknown pair
+        # (already reported as UNKNOWN_LOCATION) falls back to the documented
+        # minimum rather than letting one bad id disable the whole check.
+        transfer_floor = MIN_TRANSFER_MINUTES
+        try:
+            transfer_floor = max(MIN_TRANSFER_MINUTES, kb.estimate_transfer(plan.city, a.location_id, b.location_id))
+        except KnowledgeError:
+            transfer_floor = MIN_TRANSFER_MINUTES
+        if gap < transfer_floor:
             add(
                 "TRANSFER_BUFFER", "hard",
-                f"从 {a.location_id} 到 {b.location_id} 只留了 {gap} 分钟转场",
+                f"从 {a.location_id} 到 {b.location_id} 只留了 {gap} 分钟转场"
+                f"（知识库估算至少 {transfer_floor} 分钟）",
                 slot_index=right,
                 actual=f"{gap} min",
-                expected=f">= {MIN_TRANSFER_MINUTES} min",
+                expected=f">= {transfer_floor} min",
                 suggestion="在两段拍摄之间插入一个 travel 时间块",
             )
 
@@ -398,6 +430,34 @@ def validate(
             expected=f">= {MIN_SOURCE_REFS} 条",
             suggestion="在 source_refs 中列出用到的 locations.json / styles.json 条目",
         )
+
+    # --- 6c. Group disclosure --------------------------------------------------
+    # party_size is a user-stated hard fact, but the KB prices styling as one
+    # package and carries no venue capacity data, so nothing downstream can
+    # derive per-person handling from the plan alone. Require disclosure
+    # rather than inventing capacity rules nobody can evidence: with N > 1
+    # people the plan must at least say how the group is handled.
+    party = int(request.party_size or 1)
+    if party > 1:
+        disclosed = any(
+            marker in text
+            for text in (
+                str(plan.styling.get("notes", "") or ""),
+                *(
+                    f"{s.label} {s.notes}"
+                    for s in slots
+                    if s.activity == "makeup"
+                ),
+            )
+            for marker in ("人", "位", "同行", "人均", "分摊", "每人")
+        )
+        if not disclosed:
+            add(
+                "PARTY_SIZE_UNDISCLOSED", "soft",
+                f"{party} 人同行：知识库按整组计价且未建模场地容量，方案未说明分组与分摊",
+                expected="妆造说明中体现人数与分摊方式",
+                suggestion="在妆造说明中写明每位客人的分摊与场地容量确认",
+            )
 
     style_id = str(plan.styling.get("style_id", ""))
     style = kb.style(style_id) if style_id else None

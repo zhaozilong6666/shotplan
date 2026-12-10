@@ -296,6 +296,54 @@ def test_multiple_paid_shoot_venues_are_summed_not_maxed(valid_plan, tools):
     assert "BUDGET_EXCEEDED" in codes(plan, cheap, tools)
 
 
+def test_transfer_buffer_uses_the_knowledge_base_estimate(valid_plan, brief, tools):
+    """A 20-minute gap is not enough when the KB says the move needs 40."""
+    from shotplan.domain.models import TimeSlot
+
+    estimate = tools.estimate_transfer("xian", "city_wall", "daming_palace")
+    assert estimate > 20, "pick a pair whose KB estimate exceeds the hard floor"
+    plan = copy.deepcopy(valid_plan)
+    plan.slots = [plan.slots[0], plan.slots[1]]  # makeup + travel
+    plan.slots.append(TimeSlot("16:26", "16:46", "shoot", "city_wall", "城墙", 120, [], ""))
+    # gap of exactly 20 minutes: above the old constant, below the KB estimate
+    plan.slots.append(
+        TimeSlot("16:46", "17:46", "shoot", "daming_palace", "大明宫", 60,
+                 ["locations.json#daming_palace"], "")
+    )
+    report = validate(plan, brief, tools)
+    transfer = [issue for issue in report.issues if issue.code == "TRANSFER_BUFFER"]
+    assert len(transfer) == 1
+    assert f"{estimate}" in transfer[0].message
+
+
+def test_party_size_disclosure_is_a_soft_rule(valid_plan, brief, tools):
+    """99 people used to pass every hard rule silently; disclosure is the honest floor."""
+    group = PlanRequest(**{**brief.to_dict(), "party_size": 2})
+    plan = copy.deepcopy(valid_plan)
+    codeset = codes(plan, group, tools)
+    assert "PARTY_SIZE_UNDISCLOSED" in codeset
+    issue = next(i for i in validate(plan, group, tools).issues
+                 if i.code == "PARTY_SIZE_UNDISCLOSED")
+    assert issue.severity == "soft"
+    # Disclosure in the styling notes satisfies the rule; no capacity data exists.
+    plan.styling["notes"] = "两人同行，人均分摊，场地容量需另行确认"
+    assert "PARTY_SIZE_UNDISCLOSED" not in codes(plan, group, tools)
+
+
+def test_rescore_makes_an_appended_issue_visible_in_the_score(valid_plan, brief, tools):
+    """An issue appended after validate() must move the score, not just the list."""
+    from shotplan.agents.validator import rescore
+    from shotplan.domain.models import ValidationIssue
+
+    report = validate(valid_plan, brief, tools)
+    report.issues.append(ValidationIssue(code="LATE_APPENDED", severity="soft", message="m"))
+    rescore(report)
+    assert report.scores["constraints"] == round(1 - 0.05, SCORE_DECIMALS)
+    assert report.score == round(
+        fsum(SCORE_WEIGHTS[k] * v for k, v in report.scores.items()), SCORE_DECIMALS
+    )
+
+
 def test_an_unreadable_light_window_is_reported_not_silently_skipped(
     valid_plan, brief, tools, monkeypatch
 ):

@@ -67,6 +67,11 @@ MIN_HARD_PASS_RATE = 0.90
 def _planner_no_transfer(stack: ExitStack) -> None:
     """Planner stops inserting travel blocks; validator still demands 20 min."""
     stack.enter_context(patch.object(mock_module, "MIN_TRANSFER_MINUTES", 0))
+    # The `kb` strategy budgets the knowledge base's estimate, so zeroing the
+    # constant alone no longer drops the gaps: silence the estimate too.
+    stack.enter_context(
+        patch.object(KnowledgeTools, "estimate_transfer", return_value=0)
+    )
 
 
 def _planner_transfer_cost(stack: ExitStack) -> None:

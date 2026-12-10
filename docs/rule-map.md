@@ -11,7 +11,7 @@
 | `TIME_OVERRUN` | hard | 64 | 0 | `test_validator.py::test_time_overrun_is_hard`, `test_pipeline.py::test_naive_pipeline_fails_in_the_expected_ways` | 超出拍摄时长意味着要临时加钱或砍环节 |
 | `MISSING_ACTIVITY` | hard | 0 | 0 | `test_validator.py::test_missing_activity_is_hard`, `test_execution.py::test_dropping_the_makeup_venue_leaves_an_invalid_plan` | 汉服拍摄没有妆造就不成立 |
 | `MAKEUP_ORDER` | hard | 0 | 0 | `test_validator.py::test_makeup_order_is_hard`, `test_ir_rules.py::test_ir_catches_overlap_and_makeup_order` | 顺序错误是自由文本生成的高频错误 |
-| `TRANSFER_BUFFER` | hard | 198 | 0 | `test_validator.py::test_transfer_buffer_is_hard`, `test_ir_rules.py::test_ir_catches_transfer_buffer` | 西安景区之间转场 + 补妆实际需要 20 分钟以上 |
+| `TRANSFER_BUFFER` | hard | 198 | 0 | `test_validator.py::test_transfer_buffer_is_hard`, `test_validator.py::test_transfer_buffer_uses_the_knowledge_base_estimate` | 西安景区之间转场 + 补妆实际需要 20 分钟以上 |
 | `BUDGET_EXCEEDED` | hard | 69 | 0 | `test_validator.py::test_budget_exceeded_is_hard`, `test_validator.py::test_budget_uses_slot_cost_even_if_declared_total_is_low` | 预算是用户给的硬约束，不是建议 |
 | `UNKNOWN_LOCATION` | hard | 186 | 0 | `test_validator.py::test_unknown_location_is_hard`, `test_validator.py::test_empty_travel_location_is_allowed` | 用于检测模型编造不存在的地点 |
 | `MISSING_REQUIRED_LOCATION` | hard | 6 | 0 | `test_validator.py::test_missing_required_location_is_hard`, `test_ir_rules.py::test_ir_catches_budget_and_missing_required_location` | 用户明确要求的地点被忽略，方案即使自洽也不可交付 |
@@ -22,6 +22,7 @@
 | `NO_ALTERNATIVE` | soft | 0 | 0 | `test_validator.py::test_soft_rules_fire`, `test_constant_checklist.py::test_rule_table_reads_the_fstrings_not_a_second_list` | 户外拍摄受天气与客流影响，必须有 Plan B |
 | `NO_SOURCE_REF` | soft | 0 | 0 | `test_validator.py::test_soft_rules_fire` | 可溯源是判断输出是否可信的前提 |
 | `STYLE_MISMATCH` | soft | 0 | 2 | `test_domain_portability.py::test_only_style_matching_is_declared_domain_specific`, `test_validator.py::test_soft_rules_fire` | 唐制配现代极简场景会显得违和 |
+| `PARTY_SIZE_UNDISCLOSED` | soft | 0 | 0 | `test_validator.py::test_party_size_disclosure_is_a_soft_rule` | 人数是用户给的硬约束，但知识库没有场地容量与人均计价数据；静默按单人呈现会让调用方误以为已覆盖整组安排 |
 | `END_AFTER_DEADLINE` | hard | 0 | 0 | `test_validator.py::test_a_stated_departure_time_is_checked_not_just_recorded`, `test_validator.py::test_a_deadline_the_plan_already_meets_raises_nothing` | 赶高铁/飞机是真实硬约束；识别到却不校验，等于没识别 |
 
 ## 缺口
