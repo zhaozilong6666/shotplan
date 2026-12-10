@@ -54,6 +54,9 @@ def plan_to_markdown(payload: dict[str, Any]) -> str:
     validation = payload.get("validation") or {}
     slots = plan.get("slots") or []
     title = f"{_city(payload)} · {_date(payload)} 拍摄行程".strip(" ·")
+    # A payload without a date leaves a doubled space in the heading; collapse
+    # runs of whitespace so the title reads the same whether date is present.
+    title = " ".join(title.split())
     feasibility = payload.get("feasibility") or {}
     lines = [
         f"# {title}",
@@ -178,6 +181,10 @@ def plan_to_ics(payload: dict[str, Any]) -> str:
             "use the Markdown export for the reasons"
         )
     date = _date(payload)
+    if not date:
+        # _ics_time would strptime(" 16:26") and raise a confusing format error;
+        # say what is actually missing instead.
+        raise ValueError("plan has no date; an ICS export needs one (use the Markdown export)")
     run_id = str((payload.get("trace") or {}).get("run_id") or "plan")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = [

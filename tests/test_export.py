@@ -107,6 +107,28 @@ def test_ics_refuses_an_infeasible_run_without_slots():
         plan_to_ics(payload)
 
 
+def test_ics_refuses_a_plan_without_a_date():
+    payload = {
+        **PAYLOAD,
+        "request": {"city": "xian"},
+        "plan": {**PAYLOAD["plan"], "date": None},
+    }
+    with pytest.raises(ValueError, match="no date"):
+        plan_to_ics(payload)
+
+
+def test_markdown_title_collapses_the_gap_when_no_date_is_present():
+    payload = {
+        **PAYLOAD,
+        "request": {"city": "xian"},
+        "plan": {**PAYLOAD["plan"], "date": None},
+    }
+    text = plan_to_markdown(payload)
+    assert text.startswith("# 西安 · 拍摄行程")
+    assert "·  拍摄" not in text
+    assert "  " not in text.splitlines()[0]
+
+
 def test_markdown_explains_an_infeasible_brief():
     payload = {
         "status": "infeasible",
