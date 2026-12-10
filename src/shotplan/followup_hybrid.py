@@ -37,20 +37,28 @@ def apply_followup_hybrid(
 ) -> HybridFollowup:
     old = apply_followup(previous, text)
     if provider is None:
-        return HybridFollowup(old, used_model=False,
-                              fallback_reason="" if old.recognized else "old refused; no provider")
+        # old.recognized here means the fast path asked for clarification, not
+        # that it refused; keep the two apart in the reason either way.
+        if old.recognized and not old.uncertain:
+            reason = ""
+        else:
+            reason = "old refused or asked for clarification; no provider"
+        return HybridFollowup(old, used_model=False, fallback_reason=reason)
     if old.recognized and not old.uncertain:
         return HybridFollowup(old, used_model=False, fallback_reason="")
     graph = ConstraintGraph(constraints=constraints_from_request(previous))
     compiled: CompilerFollowup = apply_compiled_turn(provider, graph, previous, text)
     if compiled.recognized:
+        # The gate above only lets an uncertain fast-path answer reach the
+        # model, so old.recognized here implies old.uncertain — but branch on
+        # uncertainty itself so neither message can become dead code again.
         followup = Followup(
             compiled.request,
             True,
             [f"模型提案：{patch.field} → {patch.value}" for patch in compiled.compiled.accepted],
             (
                 "旧规则识别到歧义：" + "；".join(old.uncertainty) + "。已按模型提案调整，请核对。"
-                if old.recognized
+                if old.uncertain
                 else "旧规则未识别，模型提案通过编译器；请核对字段。"
             ),
         )
@@ -60,7 +68,9 @@ def apply_followup_hybrid(
         used_model=True,
         graph=compiled.graph,
         compiled=compiled.compiled,
-        fallback_reason="model proposal rejected or unresolved"
-        if not old.recognized
-        else "model disagreed with an uncertain fast-path answer; kept the fast path",
+        fallback_reason=(
+            "model disagreed with an uncertain fast-path answer; kept the fast path"
+            if old.uncertain
+            else "model proposal rejected or unresolved"
+        ),
     )

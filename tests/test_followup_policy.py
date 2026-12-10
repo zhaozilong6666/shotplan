@@ -58,6 +58,7 @@ def test_unknown_policy_falls_back_to_rules():
     outcome = apply_policy(_base(), "四小时", policy="nope", provider=provider)
     assert provider.calls == 0
     assert outcome.policy == "rules"
+    assert any("未知 policy" in note for note in outcome.notes)
 
 
 def test_model_policy_falls_back_when_the_proposal_is_rejected():

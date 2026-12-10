@@ -29,6 +29,7 @@ from .followup_graph import GraphFollowup, apply_followup_with_graph, apply_turn
 from .followup_hybrid import apply_followup_hybrid
 from .ir.agent import ProposalProvider, apply_compiled_turn
 from .ir.constraints import ConstraintGraph
+from .ir.patch import ConstraintPatch
 from .ir.travel import constraints_from_request
 
 POLICIES = ("rules", "hybrid", "model", "shadow")
@@ -49,7 +50,7 @@ def _model_followup(
     text: str,
     provider: ProposalProvider,
     graph: ConstraintGraph | None,
-) -> tuple[Followup, ConstraintGraph, list[str]]:
+) -> tuple[Followup, ConstraintGraph, list[ConstraintPatch], list[str]]:
     """Ask the model, compile the proposal, and keep the graph if it accepted."""
     base_graph = graph or ConstraintGraph(constraints=constraints_from_request(previous))
     compiled = apply_compiled_turn(provider, base_graph, previous, text)
@@ -57,16 +58,21 @@ def _model_followup(
         return (
             Followup(previous, False, [], "模型提案未通过编译器。"),
             base_graph,
+            [],
             list(compiled.compiled.rejected) + list(compiled.compiled.unresolved),
         )
     notes = [f"模型提案：{patch.field} → {patch.value}" for patch in compiled.compiled.accepted]
     followup = Followup(compiled.request, True, notes, "已按模型提案调整：" + "；".join(notes))
-    return followup, compiled.graph, notes
+    return followup, compiled.graph, list(compiled.compiled.accepted), notes
 
 
 def _diff_payload(rules: Followup, model: Followup) -> dict[str, Any]:
     """Only the fields the two parsers disagree on."""
-    before, after = rules.request.to_dict(), model.request.to_dict()
+    # Both sides go through normalized() first: comparing a raw "Xi'an" against
+    # a normalised "xian" would log a disagreement that never existed and pollute
+    # any decision made from this log.
+    before = rules.request.normalized().to_dict()
+    after = model.request.normalized().to_dict()
     fields = [
         name
         for name in set(before) | set(after)
@@ -105,8 +111,12 @@ def apply_policy(
     shadow_path: Path | str | None = None,
 ) -> PolicyOutcome:
     """Answer one follow-up turn under the configured policy."""
-    policy = policy if policy in POLICIES else "rules"
     notes: list[str] = []
+    if policy not in POLICIES:
+        # A typo'd env var must not silently behave like rules: the operator
+        # would otherwise believe a policy is active that never runs.
+        notes.append(f"未知 policy={policy!r}，已退回 rules")
+        policy = "rules"
     if policy not in ("rules",) and provider is None:
         notes.append(f"policy={policy} 但未配置模型，已退回 rules")
         policy = "rules"
@@ -134,7 +144,9 @@ def apply_policy(
             else apply_followup_with_graph(previous, text)
         )
         assert provider is not None
-        model_followup, _model_graph, model_notes = _model_followup(previous, text, provider, graph)
+        model_followup, _model_graph, _model_patches, model_notes = _model_followup(
+            previous, text, provider, graph
+        )
         payload = {
             "text": text,
             "previous": previous.to_dict(),
@@ -143,15 +155,28 @@ def apply_policy(
             "diff": _diff_payload(rules_result.followup, model_followup),
             "notes": model_notes,
         }
+        if not shadow_path:
+            # Shadow exists to collect evidence; silently skipping the write
+            # means paying ~4s per turn and learning nothing, so say it out loud.
+            notes.append("shadow: 未配置 shadow_path，本轮只付模型调用、不留证据")
         _record_shadow(shadow_path, payload)
-        return PolicyOutcome(rules_result, policy, False, ["shadow: 仅记录差异，回答仍用 rules"], payload)
+        return PolicyOutcome(
+            rules_result, policy, False, notes + ["shadow: 仅记录差异，回答仍用 rules"], payload
+        )
 
     assert provider is not None
-    model_followup, model_graph, model_notes = _model_followup(previous, text, provider, graph)
+    model_followup, model_graph, _model_patches, model_notes = _model_followup(
+        previous, text, provider, graph
+    )
     if model_followup.recognized:
+        # The compiler stamped provenance onto model_graph already; carry it
+        # through the re-diff so the final graph does not claim a rule parsed
+        # what was actually a model proposal.
+        provenance = {constraint.field: constraint.provenance for constraint in model_graph.constraints}
         result = (
-            apply_turn(model_graph, previous, text, model_followup) if graph is not None
-            else apply_followup_with_graph(previous, text, model_followup)
+            apply_turn(model_graph, previous, text, model_followup, patch_provenance=provenance)
+            if graph is not None
+            else apply_followup_with_graph(previous, text, model_followup, patch_provenance=provenance)
         )
         return PolicyOutcome(result, policy, True, model_notes)
 

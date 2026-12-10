@@ -114,8 +114,19 @@ def _variants(req: PlanRequest, minimums: dict[str, Any], city_ids: list[str]) -
         if req.hours < min_hours:
             roomy["hours"] = min_hours + 1
         if roomy != combined_changes:
+            # The label must describe the offer actually made: budget and hours
+            # may or may not have room to spare, and a fixed "both" label
+            # misleads the user about what they are being asked to accept.
+            parts = [
+                f"预算 +{roomy['budget_cny'] - req.budget_cny:g} 元"
+                if "budget_cny" in roomy
+                else "",
+                f"时长 +{roomy['hours'] - req.hours:g} 小时"
+                if "hours" in roomy
+                else "",
+            ]
             out.append(Negotiation(
-                label="留点余量（预算 +300 元、时长 +1 小时）",
+                label=f"留点余量（{'、'.join(p for p in parts if p)}）",
                 changes=roomy,
                 request=replace(req, **roomy),
                 tradeoff="更从容的妆造与转场时间，代价是多花钱与时间",

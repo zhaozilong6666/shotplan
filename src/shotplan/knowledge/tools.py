@@ -114,8 +114,13 @@ class KnowledgeTools:
             latitude = city_data.get("latitude")
             longitude = city_data.get("longitude")
             if isinstance(latitude, (int, float)) and isinstance(longitude, (int, float)):
-                start, end = solar_golden_window(day, float(latitude), float(longitude))
-                return fmt_minutes(start), fmt_minutes(end)
+                solar = solar_golden_window(day, float(latitude), float(longitude))
+                # Polar day/night has no sunset, so there is no golden window to
+                # report; fall back to the seasonal table rather than unpacking
+                # None or returning an inverted window.
+                if solar is not None:
+                    start, end = solar
+                    return fmt_minutes(start), fmt_minutes(end)
         start, end = seasonal_golden_window(day.month)
         return fmt_minutes(start * 60), fmt_minutes(end * 60)
 

@@ -26,8 +26,13 @@ def sunset_minutes(
     latitude: float,
     longitude: float,
     timezone_hours: float = DEFAULT_TIMEZONE_HOURS,
-) -> int:
-    """Local sunset in minutes after midnight (NOAA approximation)."""
+) -> int | None:
+    """Local sunset in minutes after midnight (NOAA approximation).
+
+    Returns ``None`` when the sun never sets (polar day) or never rises
+    (polar night) — those days have no sunset to report, and the caller must
+    say so rather than receive a clamped number.
+    """
     day_of_year = day.timetuple().tm_yday
     gamma = 2 * math.pi / 365 * (day_of_year - 1)
     equation_of_time = 229.18 * (
@@ -51,10 +56,18 @@ def sunset_minutes(
         math.cos(math.radians(90.833)) / (math.cos(lat_rad) * math.cos(declination))
         - math.tan(lat_rad) * math.tan(declination)
     )
-    # Clamp for polar day/night; the current knowledge base never hits these.
-    hour_angle = math.degrees(math.acos(max(-1.0, min(1.0, cos_hour_angle))))
+    if cos_hour_angle > 1.0:
+        # Sun never sets: the whole day is lit, there is no golden window.
+        return None
+    if cos_hour_angle < -1.0:
+        # Sun never rises: no light at all, there is no golden window either.
+        return None
+    hour_angle = math.degrees(math.acos(cos_hour_angle))
     utc_minutes = 720 - 4 * (longitude - hour_angle) - equation_of_time
-    return int(round(utc_minutes + timezone_hours * 60))
+    minutes = int(round(utc_minutes + timezone_hours * 60))
+    # A timezone shift can still push a real sunset past midnight; clamp so the
+    # caller never formats "28:41".
+    return max(0, min(24 * 60, minutes))
 
 
 def golden_window(
@@ -63,7 +76,14 @@ def golden_window(
     longitude: float,
     timezone_hours: float = DEFAULT_TIMEZONE_HOURS,
     lead_minutes: int = GOLDEN_LEAD_MINUTES,
-) -> tuple[int, int]:
-    """(start, end) of the golden window, in minutes after midnight."""
+) -> tuple[int, int] | None:
+    """(start, end) of the golden window, in minutes after midnight.
+
+    ``None`` when the sun never sets or never rises — there is no sunset to
+    anchor the window on, and a clamped pair like (1721, 1440) would be a
+    fabricated window with start after end.
+    """
     sunset = sunset_minutes(day, latitude, longitude, timezone_hours)
-    return max(0, sunset - lead_minutes), min(24 * 60, sunset)
+    if sunset is None:
+        return None
+    return max(0, sunset - lead_minutes), sunset

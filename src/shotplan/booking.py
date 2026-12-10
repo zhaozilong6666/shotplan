@@ -76,13 +76,19 @@ class BookingReport:
         }
 
 
-def _bounds(plan: Plan) -> list[tuple[int, int]]:
+def _bounds(plan: Plan) -> list[tuple[int, int]] | None:
+    """(start, end) minutes per slot, or None when a time cannot be read.
+
+    A malformed plan must not be priced. Silently substituting (0, 0) used to
+    make `booking_for` quote a confident "延长预约即可" for a plan whose times
+    it had just failed to read.
+    """
     out: list[tuple[int, int]] = []
     for slot in plan.slots:
         try:
             out.append((to_minutes(slot.start), to_minutes(slot.end)))
         except ValueError:
-            out.append((0, 0))
+            return None
     return out
 
 
@@ -106,7 +112,10 @@ def pad_gaps(plan: Plan, delta: int) -> Plan | None:
             to_minutes(slot.end)
         except ValueError:
             return None
-    slots = list(plan.slots)
+    # 按时间排序而不是按索引：校验器只在 headroom 的基线里强制有序，
+    # 直接调用本函数传入乱序槽位时，顺延必须跟时间走，否则会把后面的
+    # 块往回推，产出一个"成功返回"的坏方案。
+    slots = sorted(plan.slots, key=lambda slot: to_minutes(slot.start))
     for index in range(len(slots) - 1):
         gap = to_minutes(slots[index + 1].start) - to_minutes(slots[index].end)
         need = max(0, delta - gap)
@@ -125,6 +134,10 @@ def pad_gaps(plan: Plan, delta: int) -> Plan | None:
 def booking_for(plan: Plan, request: PlanRequest, target: int) -> BookingOption:
     """买 ``target`` 分钟容错要订多久；算不出来就说买不到，不猜。"""
     bounds = _bounds(plan)
+    if bounds is None:
+        return BookingOption(
+            target=target, achievable=False, note="方案里有读不出来的时间，无法报价"
+        )
     if not bounds:
         return BookingOption(target=target, achievable=False, note="空方案")
 
@@ -143,6 +156,15 @@ def booking_for(plan: Plan, request: PlanRequest, target: int) -> BookingOption:
             achievable=False,
             required_hours=required_hours,
             note=f"需要 {required_hours:.2f} 小时，超出单日上限 {MAX_BOOKING_HOURS:g} 小时",
+        )
+    # 12 小时上限过了也不代表买得到：留白可能跨过午夜。headroom 事后会
+    # 用真校验器复核，但 booking_for 是公开 API，单独调用时必须同样诚实。
+    if pad_gaps(plan, target) is None:
+        return BookingOption(
+            target=target,
+            achievable=False,
+            required_hours=required_hours,
+            note="留白会跨过午夜，这一天装不下",
         )
     return BookingOption(
         target=target,
