@@ -11,6 +11,18 @@
   覆盖率徽章也还印着 91.29%。全部对齐到当前值；`check_doc_claims` 的覆盖率口径补上
   shields 徽章的匹配（`coverage-90%25` 的百分号是转义的，不匹配就永远发现不了漂移），
   现在四份文档一致报 90。
+- **IR 编译器的敌意输入防御（2026-12-10）**：`ir/compiler.py` 的 docstring 承诺
+  「schema 之外的一切带原因拒绝」，但探测发现模型输出里的几类输入会绕过去：
+  - `field` 是 dict/list 时，`field not in FIELDS` 直接抛 TypeError（未捕获的 500）；
+  - `confidence: NaN/inf` 因为 `nan < threshold` 恒为 False 而绕过置信度门控；
+  - `delta: NaN` 一路走到 `int(round(nan))` 抛 ValueError，NaN hours 甚至能写进图；
+  - list 字段的元素是 dict 时能通过类型检查，之后 materialise 成满屏 dict 的
+    PlanRequest；
+  - `city: ""`、`date: "2026-10-4"` 这类能通过类型检查的内容垃圾，会把一条 patch
+    变成整轮拒绝；
+  - `unresolved` 无限堆积，模型重复同一个问题五十次就是五十条。
+  全部在编译器边界拦截（field 必须是 str、confidence/delta 必须有限、list 元素必须
+  是 str、city 非空、date 严格 `YYYY-MM-DD`、unresolved 去重），并补了 7 个回归测试。
 - **第三轮审查的转场与披露修复（2026-12-10）**：
   - 转场下限一直是 `MIN_TRANSFER_MINUTES = 20` 的常数，而知识库自己的
     `estimate_transfer` 对同一对地点估 20-55 分钟。校验器现在取

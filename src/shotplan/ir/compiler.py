@@ -11,7 +11,9 @@ after the model returns JSON, and the same tests run offline.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
 
 from .constraints import ConstraintGraph
@@ -33,6 +35,9 @@ FIELDS = {
 OPS = {"upsert", "remove", "delta"}
 DELTA_FIELDS = {"hours", "budget_cny", "party_size"}
 HOURS_FLOOR, HOURS_CEILING = 1.0, 12.0
+# `date.fromisoformat` loosened its parser in 3.11, so a hand-rolled pattern keeps
+# the accepted spelling identical on every supported interpreter.
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 HARD_FIELDS = {"city", "date", "hours", "budget_cny", "party_size", "styles"}
 # Changing a user's hard constraint is more dangerous than adding a preference:
 # a hallucinated `city=harbin` or `budget=1` silently rewrites the brief. Such
@@ -60,7 +65,14 @@ def _type_ok(field_name: str, value: Any) -> bool:
     expected = FIELDS[field_name]
     if value is None and field_name in ("must_include", "avoid", "preferences", "styles"):
         return True
-    return isinstance(value, expected) and not isinstance(value, bool)
+    if not isinstance(value, expected) or isinstance(value, bool):
+        return False
+    # A list field whose elements are not plain strings passes the isinstance
+    # check above but materialises into a PlanRequest full of dicts, which the
+    # planner then either crashes on or silently drops. Reject at the boundary.
+    if isinstance(value, list) and not all(isinstance(item, str) for item in value):
+        return False
+    return True
 
 
 def _plausible_value(field_name: str, value: Any) -> bool:
@@ -101,6 +113,12 @@ def _resolve_delta(
         delta = float(delta)
     except (TypeError, ValueError):
         result.rejected.append(f"patch {index}: delta is not a number")
+        return None
+    # NaN and infinity survive the float() above and then poison every later
+    # comparison (`abs(nan) > 10000` is False), so they are rejected here
+    # instead of crashing int(round(...)) two lines later.
+    if not isfinite(delta):
+        result.rejected.append(f"patch {index}: delta is not a finite number")
         return None
     if delta == 0 or abs(delta) > 10000:
         result.rejected.append(f"patch {index}: implausible delta {delta}")
@@ -143,7 +161,10 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
             continue
         field_name = item.get("field")
         op = item.get("op")
-        if field_name not in FIELDS:
+        # A dict or list field is unhashable and would raise TypeError on the
+        # membership test below; the caller is a model, so it has to be a
+        # string before it can be looked up at all.
+        if not isinstance(field_name, str) or field_name not in FIELDS:
             result.rejected.append(f"patch {index}: unknown field {field_name!r}")
             continue
         if op not in OPS:
@@ -160,6 +181,9 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
                 confidence = float(confidence)
             except (TypeError, ValueError):
                 confidence = 0.0
+            if not isfinite(confidence):
+                result.rejected.append(f"patch {index}: confidence is not finite")
+                continue
             if field_name in HARD_FIELDS and graph.by_field(field_name) and confidence < MIN_HARD_CONFIDENCE:
                 result.unresolved.append(
                     f"patch {index}: {field_name} 是用户硬约束，置信度 {confidence:.2f} "
@@ -181,11 +205,25 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         if not _type_ok(field_name, value):
             result.rejected.append(f"patch {index}: bad value type for {field_name}")
             continue
+        # Type checks pass for `city=""` and `date="banana"`; both materialise
+        # into a PlanRequest the feasibility check then refuses, which turns a
+        # one-patch problem into a whole-turn refusal. Validate content here.
+        if field_name == "city" and not value:
+            result.rejected.append(f"patch {index}: city must be a non-empty name")
+            continue
+        if field_name == "date" and not _ISO_DATE.fullmatch(str(value)):
+            result.rejected.append(f"patch {index}: date must be YYYY-MM-DD")
+            continue
         confidence = item.get("confidence", 1.0)
         try:
             confidence = float(confidence)
         except (TypeError, ValueError):
             result.rejected.append(f"patch {index}: confidence is not a number")
+            continue
+        # NaN compares False against every threshold, so `confidence: NaN`
+        # used to sail past the gate; infinity is equally meaningless.
+        if not isfinite(confidence):
+            result.rejected.append(f"patch {index}: confidence is not finite")
             continue
         threshold = (
             MIN_HARD_CONFIDENCE
@@ -216,7 +254,14 @@ def compile_proposal(raw: Any, graph: ConstraintGraph) -> CompileResult:
         )
     unresolved = raw.get("unresolved")
     if isinstance(unresolved, list):
-        result.unresolved.extend(str(item) for item in unresolved)
+        # A model repeating the same question fifty times must not turn one
+        # ambiguity into fifty; keep the first spelling of each.
+        seen: set[str] = set()
+        for item in unresolved:
+            text = str(item)
+            if text not in seen:
+                seen.add(text)
+                result.unresolved.append(text)
     return result
 
 

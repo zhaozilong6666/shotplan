@@ -138,3 +138,83 @@ def test_hours_delta_respects_the_ceiling():
         graph,
     )
     assert any("超出" in reason for reason in result.rejected)
+
+
+# --- hostile model output: the compiler is the boundary, so it must not crash ---
+
+
+def test_non_string_field_is_rejected_not_crashed():
+    """A dict or list field is unhashable; `in FIELDS` would raise TypeError."""
+    for bad_field in ({"a": 1}, ["a"], 3):
+        result = compile_proposal(
+            {"patches": [{"op": "upsert", "field": bad_field, "value": 1}]},
+            _graph(),
+        )
+        assert result.rejected and result.accepted == []
+
+
+def test_non_finite_confidence_is_rejected():
+    """NaN compares False against every threshold, so it used to sail past."""
+    for bad_confidence in (float("nan"), float("inf"), "nan"):
+        result = compile_proposal(
+            {"patches": [{"op": "upsert", "field": "preferences", "value": ["x"],
+                          "confidence": bad_confidence}]},
+            _graph(),
+        )
+        assert result.rejected and result.accepted == []
+        assert any("finite" in reason for reason in result.rejected)
+
+
+def test_non_finite_delta_is_rejected_not_crashed():
+    """NaN delta used to reach int(round(nan)) and raise ValueError."""
+    graph = _graph_with_budget(1500)
+    for bad_delta in (float("nan"), float("inf"), "nan"):
+        result = compile_proposal(
+            {"patches": [{"op": "delta", "field": "budget_cny", "delta": bad_delta}]},
+            graph,
+        )
+        assert result.rejected and result.accepted == []
+    hours_graph = ConstraintGraph(constraints=constraints_from_request(PlanRequest(hours=5)))
+    result = compile_proposal(
+        {"patches": [{"op": "delta", "field": "hours", "delta": float("nan")}]},
+        hours_graph,
+    )
+    assert result.rejected and result.accepted == []
+
+
+def test_list_field_with_non_string_elements_is_rejected():
+    """Dicts inside must_include materialise into a PlanRequest the planner
+    then crashes on or silently drops."""
+    for field_name in ("must_include", "styles", "avoid", "preferences"):
+        result = compile_proposal(
+            {"patches": [{"op": "upsert", "field": field_name,
+                          "value": [{"id": "city_wall"}]}]},
+            _graph(),
+        )
+        assert result.rejected and result.accepted == [], field_name
+
+
+def test_empty_city_and_malformed_date_are_rejected():
+    """Type checks pass for "" and "banana"; both turn one patch into a
+    whole-turn refusal downstream."""
+    result = compile_proposal(
+        {"patches": [{"op": "upsert", "field": "city", "value": "   "}]},
+        _graph(),
+    )
+    assert any("non-empty" in reason for reason in result.rejected)
+    result = compile_proposal(
+        {"patches": [{"op": "upsert", "field": "date", "value": "2026-10-4"}]},
+        _graph(),
+    )
+    assert any("YYYY-MM-DD" in reason for reason in result.rejected)
+    result = compile_proposal(
+        {"patches": [{"op": "upsert", "field": "date", "value": "banana"}]},
+        _graph(),
+    )
+    assert result.rejected
+
+
+def test_repeated_unresolved_questions_are_deduplicated():
+    """A model repeating one question fifty times must not create fifty."""
+    result = compile_proposal({"patches": [], "unresolved": ["预算?" ] * 50}, _graph())
+    assert result.unresolved == ["预算?"]
