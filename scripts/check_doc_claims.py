@@ -167,7 +167,11 @@ def claims(text: str) -> list[tuple[str, int, str]]:
 # quote the same one. The observed failure was four documents drifting apart,
 # and disagreement is unambiguous evidence that at least one is wrong.
 HANDWRITTEN = {
-    "coverage": r"(\d+(?:\.\d+)?)\s*%\s*覆盖(?:率)?",
+    # The shields badge writes the percent sign escaped (`coverage-90%25`), so
+    # the badge form has to be matched too or it drifts unnoticed -- which is
+    # exactly what happened with 91.29% surviving three releases after the
+    # number moved to 90.
+    "coverage": r"(\d+(?:\.\d+)?)\s*%\s*覆盖(?:率)?|coverage-(\d+(?:\.\d+)?)%25?",
 }
 
 

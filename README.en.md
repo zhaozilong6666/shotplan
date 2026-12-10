@@ -5,7 +5,7 @@
 **Latest real-model run (2026-11-27):** 67/69 hard-pass (97.1%) on 80 cases, 63/69 first-pass, mean 0.9158, total cost ¥5.89 ([full report](docs/real-model-full-2026-11-27.md)).
 > An evaluable agent system, not another chat box.
 
-[中文 README](README.md) · [Live demo](https://shotplan-demo-lydp.onrender.com) · ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/zhaozilong6666/shotplan/actions/workflows/ci.yml/badge.svg) ![coverage](https://img.shields.io/badge/coverage-91.29%25-brightgreen)
+[中文 README](README.md) · [Live demo](https://shotplan-demo-lydp.onrender.com) · ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/zhaozilong6666/shotplan/actions/workflows/ci.yml/badge.svg) ![coverage](https://img.shields.io/badge/coverage-90%25-brightgreen)
 
 ---
 
@@ -20,11 +20,11 @@ Hanfu travel photography was chosen because its constraints are real: golden-hou
 | | Common approach | This project |
 | --- | --- | --- |
 | Output | Free text | Structured `Plan`: time blocks, costs, citations |
-| Quality | Try another prompt | 15 deterministic rules + dimension scores |
+| Quality | Try another prompt | 17 deterministic rules + dimension scores |
 | Impossible brief | Fabricate a plan anyway | Pre-generation check returns reasons, gaps, suggestions and theoretical minimums |
 | Failure handling | Regenerate once | Validation report becomes a repair hint; **worse drafts are rejected** |
-| Evidence | Screenshots | 80 regression cases + 320 holdout briefs + real HTTP load test + three-arm persistence experiment + 27 CI gates |
-| Gate validity | "CI is green" | 8 injected mutations must all be caught by the real gate |
+| Evidence | Screenshots | 80 regression cases + 320 holdout briefs + real HTTP load test + three-arm persistence experiment + 46 CI gates (heavy gates run on one Python version) |
+| Gate validity | "CI is green" | 9 injected mutations must all be caught by the real gate |
 | Unseen inputs | One hand-written suite | 320 mined holdout briefs, kept separate so baselines stay comparable |
 | Grounding | None | Every location id must exist in the knowledge base |
 | Why this slot | Model narration or nothing | Each shoot block reads back style tags, the solar window, crowd and weather risk from the knowledge base |
@@ -217,9 +217,9 @@ Deployment guards are opt-in: set `SHOTPLAN_API_KEY` and `SHOTPLAN_RATE_LIMIT_PE
 - Feasibility minimums (350 CNY / 1.5 h) are theoretical values derived from static data; no real-time prices, closures, weather or availability.
 - The offline `good` provider is a **deterministic implementation written against the rules**; its high score is an upper-bound reference, not evidence of model quality.
 - Estimated cost is 0 in offline mode; real-model cost/latency comparisons are not yet measured.
-- Real booking/payment, authentication and concurrent writes are out of scope. The knowledge base covers five cities (Xi'an, Luoyang, Hangzhou, Suzhou, Nanjing); adding a city means adding data, cases and a baseline together.
-- The 8 mutations are hand-picked and prove those specific regressions are caught, not that the gate is infallible.
-- The 200 holdout briefs come from a fixed grid (combination diversity, not real customer distribution); they show the judgement chain generalises, not that a real model would score well.
+- Real booking/payment, authentication and concurrent writes are out of scope. The knowledge base covers eight cities (Xi'an, Luoyang, Hangzhou, Suzhou, Nanjing, Beijing, Chengdu, Kaifeng); adding a city means adding data, cases and a baseline together.
+- The 9 mutations are hand-picked and prove those specific regressions are caught, not that the gate is infallible.
+- The 320 holdout briefs come from a fixed grid (combination diversity, not real customer distribution); they show the judgement chain generalises, not that a real model would score well.
 - The HTTP load test is a single-machine loopback sample with no TLS, reverse proxy or real-model latency; two runs on the same machine can differ by nearly 2x for 4 workers, so these numbers are a scale reference, not production QPS.
 - Only "synchronous persistence is the largest cost" reproduced reliably in the A/B experiment; "the write lock causes the 4-worker fall-off" is conditional and one independent run did not reproduce the fall-off at all.
 - Performance and concurrency numbers come from a single machine (concurrency 1/4/8, threads vs processes), not production QPS; the pipeline is synchronous and the API moves it off the event loop with a thread pool.
@@ -227,7 +227,7 @@ Deployment guards are opt-in: set `SHOTPLAN_API_KEY` and `SHOTPLAN_RATE_LIMIT_PE
 
 ## For interviews
 
-> "I built an evaluable planning agent. The point wasn't calling a model — it was writing 'executable' as 15 testable hard constraints, checking satisfiability *before* generation, grading outputs with a validator that never uses a model, feeding the report back as a repair hint, and refusing worse rewrites. To make quality comparable I built 80 eval cases across five cities plus a deliberately broken control provider. I didn't stop at '80/80 green': I mutation-tested the gate itself with 8 injected faults and found the old gate missed 4 cases where a single validation rule was silently deleted — the control plan is so broken that losing one issue barely moves its score. After adding rule-level coverage, all 8 are caught. I also mined 200 briefs the main suite had never seen, kept in a separate holdout so the historical baselines stay comparable. Finally I ran the real service under load and found adding workers made it slower. Instead of stopping at a plausible story about SQLite contention, I added a switch and ran an on/off controlled experiment — and let the verdict be 'inconclusive' when the slowdown itself failed to reproduce. A deterministic fuzzer also guarantees no malformed brief can crash the service."
+> "I built an evaluable planning agent. The point wasn't calling a model — it was writing 'executable' as 17 testable rules (11 hard constraints plus 6 soft scores), checking satisfiability *before* generation, grading outputs with a validator that never uses a model, feeding the report back as a repair hint, and refusing worse rewrites. To make quality comparable I built 80 eval cases across eight cities (plus 12 three-city gap-fill cases) and a deliberately broken control provider. I didn't stop at '80/80 green': I mutation-tested the gate itself with 9 injected faults and found the old gate missed 4 cases where a single validation rule was silently deleted — the control plan is so broken that losing one issue barely moves its score. After adding rule-level coverage, all 9 are caught. I also mined 320 briefs the main suite had never seen, kept in a separate holdout so the historical baselines stay comparable. Finally I ran the real service under load and found adding workers made it slower. Instead of stopping at a plausible story about SQLite contention, I added a switch and ran an on/off controlled experiment — and let the verdict be 'inconclusive' when the slowdown itself failed to reproduce. A deterministic fuzzer also guarantees no malformed brief can crash the service."
 
 Detailed Q&A: [docs/portfolio/interview-notes.md](docs/portfolio/interview-notes.md).
 

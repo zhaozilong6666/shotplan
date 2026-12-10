@@ -4,9 +4,12 @@ Why this exists
 ---------------
 An 80/80 green eval run is not evidence that the gate works. It only says the
 current code passes the current checks. To test the CHECKS themselves we inject
-eight controlled mutations at runtime (no source file is ever modified), rerun
+controlled mutations at runtime (no source file is ever modified), rerun
 the exact same 80 cases through the exact same pipeline, and require the real
-``evals.scorers.eval_gate_problems`` to reject every single one.
+``evals.scorers.eval_gate_problems`` to reject every single one. Nine mutations
+today (three on the planner, five on the validator, one on the feasibility
+floor); the count grows with the rule table, so read `MUTANTS` rather than
+this sentence.
 
 The lab found a real hole. With only "good must score above a threshold" and
 "the control group must not beat the planner", four validator-weakening
