@@ -50,12 +50,18 @@ class TravelPack:
 
     def label(self, state: Any, target: str) -> str:
         plan, _ = state
-        slot = plan.slots[int(target)]
+        try:
+            slot = plan.slots[int(target)]
+        except (TypeError, ValueError, IndexError):
+            return f"未知目标 {target}"
         return f"{slot.start}-{slot.end} {slot.label or slot.activity}"
 
     def perturb(self, state: Any, perturbation: Perturbation) -> Any | None:
         plan, request = state
-        index = int(perturbation.target)
+        try:
+            index = int(perturbation.target)
+        except (TypeError, ValueError):
+            return None
         if not (0 <= index < len(plan.slots)):
             return None
         try:

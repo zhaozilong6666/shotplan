@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 
 from shotplan.core.packs import Perturbation, across_channels, radius_by_search
+from shotplan.domain_packs.meetingroom import ROOMS
 from shotplan.packs import MeetingPack, TravelPack
 from shotplan.robustness import fragility
 
@@ -89,3 +90,52 @@ def test_channel_report_shapes_match_across_domains():
     for shape in shapes:
         for keys in shape.values():
             assert keys == sorted(shapes[0][next(iter(shapes[0]))])
+
+
+def test_perturbed_state_is_still_a_valid_state():
+    """扰动产出的状态必须能被同一批原语继续消费。
+
+    room_down 的 perturb 返回 (bookings, rooms) 元组，而 overrun 的三个原语
+    曾经直接假定 list——「一间房停用后再延误」因此崩在
+    'list' object has no attribute 'room_id'。内核会在 perturb 之后接着调
+    validate / targets / label，所以这不是边缘情况。
+    """
+    pack = MeetingPack()
+    moved = pack.perturb(pack.demo(), Perturbation("room_down", "R1", 1))
+    assert isinstance(moved, tuple)
+
+    assert pack.validate(moved).hard_pass is False, "R1 有预订，停用当天即不成立"
+    assert pack.targets(moved, "overrun") == ["0", "1", "2", "3"]
+    assert pack.label(moved, "0")
+    again = pack.perturb(moved, Perturbation("overrun", "0", 400))
+    assert again is None or isinstance(again, tuple)
+    if again is not None:
+        assert pack.validate(again) is not None
+
+
+def test_disabling_a_room_keeps_the_other_rooms_available():
+    """停用一间房只该少一间，不该把房间表重置回全集。"""
+    pack = MeetingPack()
+    moved = pack.perturb(pack.demo(), Perturbation("room_down", "R1", 1))
+    _, rooms = moved
+    assert len(rooms) == len(ROOMS) - 1
+    assert "R1" not in {room.id for room in rooms}
+
+
+def test_label_does_not_infer_channel_from_id_prefix():
+    """target 是房间还是序号，由状态里的房间集合决定，不由 'R' 前缀猜。
+
+    前缀推断在房间编号换写法（B1、厅-01）时会静默错位：房间被当成序号去
+    索引 bookings，或者反过来。
+    """
+    pack = MeetingPack()
+    assert "不可用" in pack.label(pack.demo(), "R3")
+    assert "人" in pack.label(pack.demo(), "1")
+    assert "未知目标" in pack.label(pack.demo(), "zzz")
+
+
+def test_non_numeric_target_is_unreachable_not_a_crash():
+    """两个领域都得扛住非数字 target：不可达 ≠ 崩。"""
+    for pack in (TravelPack(), MeetingPack()):
+        assert pack.perturb(pack.demo(), Perturbation("overrun", "abc", 5)) is None
+        assert pack.label(pack.demo(), "abc")

@@ -28,6 +28,25 @@ def _demo_bookings() -> list[Booking]:
     ]
 
 
+def _split(state: Any) -> tuple[list[Booking], Any]:
+    """状态有两种形状：只有预订（默认全部房间可用），或 (预订, 可用房间)。
+
+    每个原语都必须先过这里。之前 overrun 的三个原语直接假定 list——
+    而 room_down 的 perturb 返回的正是 tuple，于是「一间房停用后再延误」
+    会崩在 'list' object has no attribute 'room_id'。形状不是调用方的约定，
+    是这个包自己产出的两种状态之一。
+    """
+    if isinstance(state, tuple):
+        bookings, rooms = state
+        return list(bookings), rooms
+    return list(state), ROOMS
+
+
+def _wrap(bookings: list[Booking], rooms: Any, original: Any) -> Any:
+    """按输入的形状回写：tuple 进 tuple 出，别把「房间停用」这个事实丢掉。"""
+    return (bookings, rooms) if isinstance(original, tuple) else bookings
+
+
 class MeetingPack:
     name = "meeting"
     channels = ("overrun", "room_down")
@@ -38,30 +57,37 @@ class MeetingPack:
         return _demo_bookings()
 
     def validate(self, state: Any) -> Any:
-        # 状态有两种形状：只有预订（默认全部房间可用），或 (预订, 可用房间)。
-        # 内核不关心这件事，它只把 perturb 的返回值原样递回来。
-        if isinstance(state, tuple):
-            bookings, rooms = state
-            return meeting_validate(bookings, rooms)
-        return meeting_validate(state)
+        bookings, rooms = _split(state)
+        return meeting_validate(bookings, rooms)
 
     def targets(self, state: Any, channel: str) -> list[str]:
+        bookings, rooms = _split(state)
         if channel == "overrun":
-            return [str(index) for index in range(len(state))]
+            return [str(index) for index in range(len(bookings))]
         if channel == "room_down":
-            return sorted({booking.room_id for booking in state})
+            return sorted({booking.room_id for booking in bookings})
         return []
 
     def label(self, state: Any, target: str) -> str:
-        if target.startswith("R"):
+        # 目标到底是房间还是预订序号，由当前状态决定，不由 id 前缀决定：
+        # 前缀推断在房间编号换一种写法时会静默错位。
+        bookings, rooms = _split(state)
+        room_ids = {room.id for room in rooms}
+        if target in room_ids:
             return f"房间 {target} 今天不可用"
-        booking = state[int(target)]
-        return f"{booking.room_id} {booking.start}-{booking.end}（{booking.people} 人）"
+        if target.isdigit() and int(target) < len(bookings):
+            booking = bookings[int(target)]
+            return f"{booking.room_id} {booking.start}-{booking.end}（{booking.people} 人）"
+        return f"未知目标 {target}"
 
     def perturb(self, state: Any, perturbation: Perturbation) -> Any | None:
-        bookings = list(state)
+        bookings, rooms = _split(state)
         if perturbation.channel == "overrun":
-            index = int(perturbation.target)
+            try:
+                index = int(perturbation.target)
+            except (TypeError, ValueError):
+                # 目标不是序号就是不可达，不是「崩给它看」。
+                return None
             if not (0 <= index < len(bookings)):
                 return None
             booking = bookings[index]
@@ -72,10 +98,11 @@ class MeetingPack:
             if end > 23 * 60 + 59:
                 return None
             bookings[index] = replace(booking, end=fmt_minutes(end))
-            return bookings
+            return _wrap(bookings, rooms, state)
         if perturbation.channel == "room_down":
-            remaining = [room for room in ROOMS if room.id != perturbation.target]
-            if len(remaining) == len(ROOMS):
+            remaining = [room for room in rooms if room.id != perturbation.target]
+            if len(remaining) == len(rooms):
                 return None
             return bookings, remaining
         return None
+
