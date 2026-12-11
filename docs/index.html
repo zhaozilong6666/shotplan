@@ -118,7 +118,7 @@
     </div>
     <div class="metrics">
       <div class="metric good"><b>80 / 80</b><span>评测用例通过</span></div>
-      <div class="metric good"><b>0.975</b><span>规则 Agent 均分</span></div>
+      <div class="metric good"><b>0.9750</b><span>规则 Agent 均分</span></div>
       <div class="metric good"><b>100%</b><span>硬约束通过率</span></div>
       <div class="metric bad"><b>0.6776</b><span>与对照组的差值</span></div>
     </div>
@@ -157,10 +157,10 @@
       </thead>
       <tbody>
         <tr><td>normal</td><td class="num">30</td><td class="num pass">100%</td><td class="num">0.9832</td><td class="num">30 / 30</td></tr>
-        <tr><td>conflict</td><td class="num">23</td><td class="num pass">100%</td><td class="num">0.965</td><td class="num">23 / 23</td></tr>
+        <tr><td>conflict</td><td class="num">23</td><td class="num pass">100%</td><td class="num">0.9650</td><td class="num">23 / 23</td></tr>
         <tr><td>edge</td><td class="num">16</td><td class="num pass">100%</td><td class="num">0.9566</td><td class="num">16 / 16</td></tr>
         <tr><td>infeasible</td><td class="num">11</td><td class="num pass">100%</td><td class="num">1.0000</td><td class="num">11 / 11</td></tr>
-        <tr><td><strong>合计</strong></td><td class="num"><strong>80</strong></td><td class="num pass"><strong>100%</strong></td><td class="num"><strong>0.975</strong></td><td class="num"><strong>80 / 80</strong></td></tr>
+        <tr><td><strong>合计</strong></td><td class="num"><strong>80</strong></td><td class="num pass"><strong>100%</strong></td><td class="num"><strong>0.9750</strong></td><td class="num"><strong>80 / 80</strong></td></tr>
       </tbody>
     </table>
     <p class="section-note" style="margin-top:14px">
@@ -222,9 +222,9 @@
         <tr><th>模型</th><th class="num">单次成本</th><th class="num">P50 / P95</th><th class="num">每天 100 次</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>gpt-4o-mini</code></td><td class="num">0.002499 元</td><td class="num">800 / 800 ms</td><td class="num">0.25 元</td></tr>
-        <tr><td><code>deepseek-chat</code></td><td class="num">0.004613 元</td><td class="num">1200 / 1200 ms</td><td class="num">0.46 元</td></tr>
-        <tr><td><code>gpt-4o</code></td><td class="num">0.041520 元</td><td class="num">2500 / 2500 ms</td><td class="num">4.15 元</td></tr>
+        <tr><td><code>gpt-4o-mini</code></td><td class="num">0.002481 元</td><td class="num">800 / 800 ms</td><td class="num">0.25 元</td></tr>
+        <tr><td><code>deepseek-chat</code></td><td class="num">0.004580 元</td><td class="num">1200 / 1200 ms</td><td class="num">0.46 元</td></tr>
+        <tr><td><code>gpt-4o</code></td><td class="num">0.041220 元</td><td class="num">2500 / 2500 ms</td><td class="num">4.12 元</td></tr>
       </tbody>
     </table>
   </section>
@@ -313,7 +313,7 @@
       <div class="metric bad"><b>0%</b><span>盲测集 naive 硬约束通过率</span></div>
     </div>
     <p class="section-note challenge-note">
-      360 个候选中 40 个「同一地点既指定又排除」被生成前可行性判定挡下；其余全部与主集不重复。good 均分 0.9884、naive 0.1771，最小差值 0.7613。挑战集独立存放，不影响 v1–v6 基线的可比性。
+      360 个候选中 40 个「同一地点既指定又排除」被生成前可行性判定挡下；其余全部与主集不重复。good 均分 0.9823、naive 0.1771，最小差值 0.7437。挑战集独立存放，不影响 v1–v6 基线的可比性。
     </p>
   </section>
 
