@@ -53,9 +53,14 @@ BACKOFF_BASE_S = 0.5
 _SECRET_PATTERN = re.compile(r"sk-[A-Za-z0-9]{8,}|Bearer\s+\S+", re.IGNORECASE)
 
 
+def _scrub_secrets(text: str) -> str:
+    """Remove credentials without limiting length (for stored raw payloads)."""
+    return _SECRET_PATTERN.sub("***", str(text))
+
+
 def _redact(text: str) -> str:
     """Trim and strip credentials before an error message reaches trace/DB."""
-    return _SECRET_PATTERN.sub("***", str(text))[:200]
+    return _scrub_secrets(text)[:200]
 
 
 def _endpoint_label(url: str) -> str:
@@ -313,6 +318,17 @@ class OpenAICompatibleProvider:
         tokens_out = int(usage.get("completion_tokens") or 0)
         elapsed = (time.perf_counter() - started) * 1000
 
+        # A parse failure is only debuggable from the raw completion. Keep the
+        # full text (no length cap) so the exact bytes that broke the parser
+        # survive; scrub credentials first, because this preview is attached to
+        # the persisted run trace by the pipeline.
+        metadata = {
+            "prompt_version": prompt_used,
+            "repair": bool(repair_hint),
+            "output_budget": budget_used,
+            "truncated_retries": truncated,
+            "raw_completion": _scrub_secrets(content),
+        }
         return GenerationResult(
             payload=content,
             tokens_in=tokens_in,
@@ -321,10 +337,5 @@ class OpenAICompatibleProvider:
             duration_ms=elapsed,
             model=self.settings.llm_model,
             prompt_version=prompt_used,
-            metadata={
-                "prompt_version": prompt_used,
-                "repair": bool(repair_hint),
-                "output_budget": budget_used,
-                "truncated_retries": truncated,
-            },
+            metadata=metadata,
         )

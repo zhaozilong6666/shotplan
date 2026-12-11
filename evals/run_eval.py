@@ -232,6 +232,28 @@ def build_report(
             f"{stats['avg_score']} | {stats['passed']}/{stats['cases']} |"
         )
 
+    by_difficulty = good.get("by_difficulty") or {}
+    if by_difficulty:
+        lines += [
+            "", "## 难度分层结果", "",
+            "分组按需求类型（正常/冲突/边界/不可满足）切，难度是独立轴；"
+            "同一分组里也可能有易有难。硬约束通过率随难度上升的下降幅度"
+            "（`下降率 = (上一级通过率 − 本级通过率) / 上一级通过率`）单独列出，"
+            "避免只报一个总平均把难题上的退化掩盖掉。",
+            "",
+            "| 难度 | 用例数 | 硬约束通过率 | 平均分 | 用例通过 | 对上一级下降率 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        degradations = good.get("difficulty_degradation") or {}
+        tiers = list(by_difficulty)
+        for index, tier in enumerate(tiers):
+            decline = "—" if index == 0 else _denominator(degradations.get(f"{tiers[index - 1]}->{tier}"))
+            stats = by_difficulty[tier]
+            lines.append(
+                f"| {tier} | {stats['cases']} | {_fmt_pct(stats['hard_pass_rate'])} | "
+                f"{stats['avg_score']} | {stats['passed']}/{stats['cases']} | {decline} |"
+            )
+
     lines += [
         "", "## 不可满足需求识别", "",
         f"共 **{len(infeasible)}** 个用例的 brief 在数学上无法同时满足"
@@ -258,6 +280,21 @@ def build_report(
         "离线 provider 的估算成本恒为 0。这一节验证的是可观测链路与报告格式，"
         "接入真实模型后才是有效的成本/延迟对比。",
     ]
+
+    injected = good.get("candidates_injected") or {}
+    if injected.get("runs_measured"):
+        lines += [
+            "",
+            "## 上下文注入候选数",
+            "",
+            "检索阶段交给模型的候选地点数量。方案仍可能通过全部硬约束，"
+            "但候选池悄悄缩小时可选空间会退化，因此单列这一项，便于在"
+            "修改检索策略或知识库后发现这类隐性回归。",
+            "",
+            f"- 记录了候选数的运行：**{injected['runs_measured']}/{good['case_count']}**",
+            f"- 均值：**{injected['mean']}**，最小：**{injected['min']}**，最大：**{injected['max']}**",
+            "",
+        ]
 
     lines += [
         "", "## 逐用例明细（规则 Agent）", "",

@@ -25,6 +25,38 @@ def test_aggregate_handles_empty_suite():
     assert aggregate([]) == {"case_count": 0}
 
 
+def test_aggregate_reports_difficulty_and_degradation():
+    outcomes = [
+        _outcome("A", 0.9, True, True),
+        _outcome("B", 0.8, True, True),
+        _outcome("C", 0.6, False, False),
+        _outcome("D", 0.5, False, False),
+    ]
+    outcomes[0].difficulty = "easy"
+    outcomes[1].difficulty = "easy"
+    outcomes[2].difficulty = "hard"
+    outcomes[3].difficulty = "hard"
+    metrics = aggregate(outcomes)
+    assert metrics["by_difficulty"]["easy"]["cases"] == 2
+    assert metrics["by_difficulty"]["hard"]["hard_pass_rate"] == 0.0
+    assert metrics["difficulty_degradation"]["easy->hard"] == 1.0
+    # Group and difficulty are independent slices: every case still has a group.
+    assert set(metrics["by_group"]) == {"normal"}
+
+
+def test_difficulty_falls_back_to_group_and_explicit_wins():
+    from evals.scorers import _difficulty_for
+
+    assert _difficulty_for({"group": "edge"}) == "hard"
+    assert _difficulty_for({"group": "normal", "difficulty": "expert"}) == "expert"
+
+
+def test_eval_difficulty_labels_are_known_when_present():
+    for case in load_cases():
+        if "difficulty" in case:
+            assert case["difficulty"] in {"easy", "medium", "hard", "expert"}, case["id"]
+
+
 def test_regression_check_catches_low_score():
     metrics = aggregate([_outcome("A", 0.5, True, True)])
     problems = regression_check(metrics, min_score=0.8)
@@ -65,6 +97,21 @@ def test_infeasible_case_scores_a_structured_refusal():
     assert outcome.score == 1.0
     assert outcome.status == "infeasible"
     assert outcome.issues == ["INFEASIBLE"]
+
+
+def test_candidates_injected_is_extracted_from_retrieve_trace():
+    from evals.scorers import _candidates_injected
+
+    from shotplan.domain.models import RunTrace, TraceEvent
+
+    class _Result:
+        pass
+
+    trace = RunTrace(provider="fake", prompt_version="v")
+    trace.events.append(TraceEvent(step=1, name="retrieve", duration_ms=1.0, detail={"candidates": 4}))
+    result = _Result()
+    result.trace = trace
+    assert _candidates_injected(result) == 4
 
 
 def test_aggregate_reports_latency_percentiles_and_tokens():

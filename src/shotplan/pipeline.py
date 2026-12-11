@@ -527,6 +527,14 @@ def _run_plan(
         cost_cny=generation.cost_cny,
         model=generation.model,
         prompt_version=effective_prompt,
+        # A provider that exposes its raw completion lets a parse failure be
+        # diagnosed without rerunning a paid call. Only the first 2000 chars:
+        # this detail lands in the persisted run trace, and an unbounded model
+        # payload would balloon every stored run.
+        raw_completion_preview=(
+            str(generation.metadata.get("raw_completion") or "")[:2000]
+            or None
+        ),
     )
     # A provider that does not support deadlines can still overrun; do not
     # spend the remaining budget parsing a plan that can never be delivered.

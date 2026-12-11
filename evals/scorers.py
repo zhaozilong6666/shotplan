@@ -23,6 +23,24 @@ from typing import Any
 from shotplan.pipeline import PlanResult
 from shotplan.robustness import fragility
 
+# When a case has no explicit difficulty label, the suite directory is a
+# deliberate proxy: normal < conflict < edge < infeasible is the order in which
+# the suite increases pressure on the planner. This is a *reporting* fallback,
+# not a change to pass/fail: an explicit `difficulty` on a case always wins.
+_GROUP_DIFFICULTY = {
+    "normal": "easy",
+    "conflict": "medium",
+    "edge": "hard",
+    "infeasible": "expert",
+}
+
+
+def _difficulty_for(case: dict[str, Any]) -> str:
+    explicit = case.get("difficulty")
+    if isinstance(explicit, str) and explicit:
+        return explicit
+    return _GROUP_DIFFICULTY.get(str(case.get("group", "")), "unspecified")
+
 
 def _percentile(values: list[float], q: float) -> float:
     if not values:
@@ -40,6 +58,10 @@ class CaseOutcome:
     provider: str
     hard_pass: bool
     score: float
+    # Difficulty is an independent axis from group: a conflict case can be
+    # trivial or hard. Keeping it separate lets the report show whether quality
+    # degrades as the brief gets harder, which a single group average hides.
+    difficulty: str = "unspecified"
     scores: dict[str, float] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
     hard_issue_count: int = 0
@@ -68,6 +90,7 @@ class CaseOutcome:
     radius_verified: bool = False
     zero_slack: int = 0
     spare_minutes: float | None = None
+    candidates_injected: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -79,6 +102,22 @@ def _trace_totals(result: PlanResult) -> tuple[int, int]:
         sum(event.tokens_in for event in events),
         sum(event.tokens_out for event in events),
     )
+
+
+def _candidates_injected(result: PlanResult) -> int | None:
+    """Number of KB locations actually handed to the provider, if recorded.
+
+    A shrinking candidate list is an invisible quality regression: the plan can
+    still pass every hard rule while the model is choosing from fewer options.
+    The retrieve trace carries the count, so surface it per case and in the
+    aggregate instead of leaving it buried in event details.
+    """
+    for event in result.trace.events:
+        if event.name == "retrieve":
+            value = (event.detail or {}).get("candidates")
+            if isinstance(value, int):
+                return value
+    return None
 
 
 def evaluate_case(case: dict[str, Any], result: PlanResult) -> CaseOutcome:
@@ -93,6 +132,7 @@ def evaluate_case(case: dict[str, Any], result: PlanResult) -> CaseOutcome:
         "case_id": case["id"],
         "group": case.get("group", "default"),
         "description": case.get("description", ""),
+        "difficulty": _difficulty_for(case),
         "provider": result.trace.provider,
         "duration_ms": round(result.trace.total_duration_ms, 2),
         "repair_count": result.trace.repair_count,
@@ -102,6 +142,7 @@ def evaluate_case(case: dict[str, Any], result: PlanResult) -> CaseOutcome:
         "status": getattr(result, "status", "ok"),
         "error": "",
         "initial_hard_codes": initial_codes,
+        "candidates_injected": _candidates_injected(result),
         "prompt_version_effective": (
             result.trace.prompt_version_effective or result.trace.prompt_version
         ),
@@ -167,6 +208,7 @@ def failed_case(case: dict[str, Any], provider: str, error: str) -> CaseOutcome:
         case_id=case["id"],
         group=case.get("group", "default"),
         description=case.get("description", ""),
+        difficulty=case.get("difficulty", "unspecified"),
         provider=provider,
         hard_pass=False,
         score=0.0,
@@ -204,6 +246,34 @@ def aggregate(outcomes: list[CaseOutcome]) -> dict[str, Any]:
             "passed": sum(i.passed for i in items),
         }
 
+    # Difficulty axis: an independent slice so a flat group average cannot
+    # hide a collapse on hard briefs. Unspecified cases are reported too, but
+    # never silently merged into a named tier.
+    difficulties: dict[str, list[CaseOutcome]] = defaultdict(list)
+    for outcome in outcomes:
+        difficulties[outcome.difficulty].append(outcome)
+    tier_order = ["easy", "medium", "hard", "expert", "unspecified"]
+    named = [t for t in tier_order if t in difficulties]
+    named += sorted(t for t in difficulties if t not in tier_order)
+    by_difficulty = {}
+    for tier in named:
+        items = difficulties[tier]
+        by_difficulty[tier] = {
+            "cases": len(items),
+            "hard_pass_rate": round(fsum(i.hard_pass for i in items) / len(items), 4),
+            "avg_score": round(fsum(i.score for i in items) / len(items), 4),
+            "passed": sum(i.passed for i in items),
+        }
+    degradations: dict[str, float | None] = {}
+    for prev, nxt in zip(named, named[1:], strict=False):
+        prev_acc = by_difficulty[prev]["hard_pass_rate"]
+        nxt_acc = by_difficulty[nxt]["hard_pass_rate"]
+        degradations[f"{prev}->{nxt}"] = (
+            round((prev_acc - nxt_acc) / prev_acc, 4) if prev_acc > 0 else None
+        )
+
+    injected = [o.candidates_injected for o in outcomes if o.candidates_injected is not None]
+
     durations = [o.duration_ms for o in outcomes]
     radii = [o.radius_minutes for o in outcomes if o.radius_minutes is not None]
     spares = [o.spare_minutes for o in outcomes if o.spare_minutes is not None]
@@ -221,11 +291,19 @@ def aggregate(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         "total_tokens_in": sum(o.tokens_in for o in outcomes),
         "total_tokens_out": sum(o.tokens_out for o in outcomes),
         "total_cost_cny": round(fsum(o.cost_cny for o in outcomes), 6),
+        "candidates_injected": {
+            "runs_measured": len(injected),
+            "mean": round(fsum(injected) / len(injected), 2) if injected else None,
+            "min": min(injected) if injected else None,
+            "max": max(injected) if injected else None,
+        },
         "dimension_averages": {
             k: round(fsum(v) / len(v), 4) for k, v in sorted(dimensions.items())
         },
         "issue_frequency": dict(issue_counter.most_common()),
         "by_group": by_group,
+        "by_difficulty": by_difficulty,
+        "difficulty_degradation": degradations,
         # Robustness is reported next to quality, not folded into it: the score
         # says whether the plan is executable, this says how long it stays that
         # way under a delay.

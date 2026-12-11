@@ -47,6 +47,31 @@ def _run(monkeypatch, **overrides) -> dict:
     return body
 
 
+def test_raw_completion_is_kept_in_memory_for_parse_debugging(monkeypatch):
+    provider = OpenAICompatibleProvider(_settings())
+    _capture(monkeypatch, provider)
+    result = provider.generate(PlanRequest(), _context())
+    assert result.metadata["raw_completion"] == json.dumps({"slots": []})
+
+
+def test_raw_completion_scrubs_credentials_without_truncating(monkeypatch):
+    provider = OpenAICompatibleProvider(_settings())
+    payload = '{"key": "sk-abcdefghijklmnop", "long": "' + ("x" * 2000) + '"}'
+
+    def fake_post(body, timeout):
+        return {
+            "choices": [{"message": {"content": payload}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        }
+
+    monkeypatch.setattr(provider, "_post", fake_post)
+    result = provider.generate(PlanRequest(), _context())
+    scrubbed = result.metadata["raw_completion"]
+    assert "sk-abcdefghijklmnop" not in scrubbed
+    assert "***" in scrubbed
+    assert scrubbed.endswith('"}')
+
+
 def test_levers_are_absent_by_default(monkeypatch):
     body = _run(monkeypatch)
     assert "max_tokens" not in body
