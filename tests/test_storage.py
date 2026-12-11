@@ -194,6 +194,30 @@ def test_the_init_error_does_not_leak_the_deployment_path(tmp_path):
     assert str(tmp_path) not in str(caught.value)
 
 
+def test_the_path_scrubber_covers_both_platforms():
+    """sqlite3 appends the path on POSIX and omits it on Windows.
+
+    The regression test above failed only on Linux CI because Windows'
+    message happened to carry no path at all; the scrubber is therefore
+    tested directly instead of relying on the local sqlite build.
+    """
+    from shotplan.storage import _scrub_paths
+
+    posix = "unable to open database file: /tmp/pytest-of-runner/pytest-0/runs.db"
+    windows = r"unable to open database file: C:\Users\runner\AppData\runs.db"
+    assert "/tmp/" not in _scrub_paths(posix)
+    assert "C:\\Users" not in _scrub_paths(windows)
+    assert _scrub_paths(posix).count("<path>") == 1
+    assert _scrub_paths(windows).count("<path>") == 1
+
+
+def test_the_path_scrubber_leaves_ordinary_text_alone():
+    from shotplan.storage import _scrub_paths
+
+    for text in ("database is locked", "disk I/O error", "read/write mismatch"):
+        assert _scrub_paths(text) == text
+
+
 def test_summary_quality_metrics_ignore_provider_outages(tmp_path):
     from dataclasses import replace
 

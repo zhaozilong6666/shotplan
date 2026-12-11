@@ -27,6 +27,7 @@ import json
 import logging
 import os
 import queue
+import re
 import sqlite3
 import threading
 import time
@@ -40,6 +41,18 @@ from .domain.errors import StorageError
 from .domain.models import PlanResult
 
 logger = logging.getLogger(__name__)
+
+# Storage errors reach HTTP clients through the 503 handler, so anything that
+# echoes an exception's own text must not carry the deployment's filesystem
+# layout. sqlite3 is platform-dependent here: on POSIX it appends the database
+# path to "unable to open database file", on Windows it does not. Scrubbing the
+# text rather than only the arguments we pass keeps the guarantee portable.
+_ABSOLUTE_PATH = re.compile(r"(?<![\w./\\-])(?:[A-Za-z]:[\\/]|/)[^\s'\"]*")
+
+
+def _scrub_paths(message: str) -> str:
+    """Replace absolute filesystem paths in *message* with ``<path>``."""
+    return _ABSOLUTE_PATH.sub("<path>", message)
 
 # Bump together with a migration. `PRAGMA user_version` is the only schema
 # marker SQLite stores for us; without it, adding a column silently breaks
@@ -203,8 +216,11 @@ class RunStore:
                     break
             # No absolute path in the message: this string is returned verbatim
             # to HTTP clients through the 503 handler, and it leaked the
-            # deployment's filesystem layout.
-            raise StorageError(f"cannot initialise the run database: {last}") from last
+            # deployment's filesystem layout. The exception's own text carries
+            # the path on POSIX, so scrubbing our argument alone is not enough.
+            raise StorageError(
+                f"cannot initialise the run database: {_scrub_paths(str(last))}"
+            ) from last
 
     def _init_once(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -284,10 +300,10 @@ class RunStore:
                     message = str(exc).lower()
                     retryable = "locked" in message or "readonly" in message or "busy" in message
                     if not retryable or attempt == self._RETRIES - 1:
-                        raise StorageError(f"cannot save run: {exc}") from exc
+                        raise StorageError(f"cannot save run: {_scrub_paths(str(exc))}") from exc
                     time.sleep(0.05 * (attempt + 1))
                 except sqlite3.Error as exc:
-                    raise StorageError(f"cannot save run: {exc}") from exc
+                    raise StorageError(f"cannot save run: {_scrub_paths(str(exc))}") from exc
         raise StorageError("cannot save run: retries exhausted")
 
     @staticmethod
