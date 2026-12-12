@@ -356,6 +356,10 @@ CONTROL_RULE_MIN_COUNTS: dict[str, int] = {
     "SHOOT_TOO_SHORT": 30,    # observed 69 (soft)
     "NO_ALTERNATIVE": 30,     # observed 69 (soft)
     "NO_SOURCE_REF": 30,      # observed 69 (soft)
+    "STYLE_MISMATCH": 10,     # observed 20 (soft)
+    "PARTY_SIZE_UNDISCLOSED": 3,  # observed 7 (soft)
+    "MISSING_REQUIRED_LOCATION": 3,  # observed 6 (hard)
+    "AVOIDED_LOCATION": 2,     # observed 4 (hard)
 }
 
 MIN_CONTROL_DELTA = 0.45

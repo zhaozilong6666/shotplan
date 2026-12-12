@@ -6,10 +6,10 @@ An 80/80 green eval run is not evidence that the gate works. It only says the
 current code passes the current checks. To test the CHECKS themselves we inject
 controlled mutations at runtime (no source file is ever modified), rerun
 the exact same 80 cases through the exact same pipeline, and require the real
-``evals.scorers.eval_gate_problems`` to reject every single one. Nine mutations
+``evals.scorers.eval_gate_problems`` to reject every single one. Nineteen mutations
 today (three on the planner, five on the validator, one on the feasibility
-floor); the count grows with the rule table, so read `MUTANTS` rather than
-this sentence.
+floor, ten more covering every remaining rule); the count grows with the rule
+table, so read `MUTANTS` rather than this sentence.
 
 The lab found a real hole. With only "good must score above a threshold" and
 "the control group must not beat the planner", four validator-weakening
@@ -141,6 +141,124 @@ def _validator_always_pass(stack: ExitStack) -> None:
     stack.enter_context(patch.object(pipeline, "validate", _always_pass))
 
 
+def _validator_no_style_mismatch(stack: ExitStack) -> None:
+    """STYLE_MISMATCH never fires: every style matches every location."""
+    stack.enter_context(
+        patch.object(KnowledgeTools, "style", lambda self, sid: None)
+    )
+
+
+def _validator_no_party_disclosure(stack: ExitStack) -> None:
+    """PARTY_SIZE_UNDISCLOSED never fires: party_size is always 1."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        req.party_size = 1
+        return original_validate(plan, req, kb)
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_required_location(stack: ExitStack) -> None:
+    """MISSING_REQUIRED_LOCATION never fires: must_include is always empty."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        req.must_include = []
+        return original_validate(plan, req, kb)
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_avoided(stack: ExitStack) -> None:
+    """AVOIDED_LOCATION never fires: avoid is always empty."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        req.avoid = []
+        return original_validate(plan, req, kb)
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_time_overlap(stack: ExitStack) -> None:
+    """TIME_OVERLAP fires on every plan (false positive): hard_pass_rate collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("TIME_OVERLAP", "hard", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_missing_activity(stack: ExitStack) -> None:
+    """MISSING_ACTIVITY fires on every plan (false positive): hard_pass_rate collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("MISSING_ACTIVITY", "hard", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_makeup_order(stack: ExitStack) -> None:
+    """MAKEUP_ORDER fires on every plan (false positive): hard_pass_rate collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("MAKEUP_ORDER", "hard", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_source_ref(stack: ExitStack) -> None:
+    """UNKNOWN_SOURCE_REF fires on every plan (false positive): hard_pass_rate collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("UNKNOWN_SOURCE_REF", "hard", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_light(stack: ExitStack) -> None:
+    """LIGHT_MISUSE fires on every plan (false positive): score collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("LIGHT_MISUSE", "soft", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
+def _validator_no_deadline(stack: ExitStack) -> None:
+    """END_AFTER_DEADLINE fires on every plan (false positive): hard_pass_rate collapses."""
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import Issue
+        report.issues.append(Issue("END_AFTER_DEADLINE", "hard", "false positive"))
+        return report
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
 @dataclass(frozen=True)
 class Mutant:
     key: str
@@ -185,6 +303,46 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         "validator/always-pass", "validator",
         "校验器直接返回满分且无问题", _validator_always_pass,
+    ),
+    Mutant(
+        "validator/no-style-mismatch", "validator",
+        "风格与地点匹配检查失效，STYLE_MISMATCH 永不触发", _validator_no_style_mismatch,
+    ),
+    Mutant(
+        "validator/no-party-disclosure", "validator",
+        "人数披露检查失效，PARTY_SIZE_UNDISCLOSED 永不触发", _validator_no_party_disclosure,
+    ),
+    Mutant(
+        "validator/no-required-location", "validator",
+        "必去地点检查失效，MISSING_REQUIRED_LOCATION 永不触发", _validator_no_required_location,
+    ),
+    Mutant(
+        "validator/no-avoided", "validator",
+        "排除地点检查失效，AVOIDED_LOCATION 永不触发", _validator_no_avoided,
+    ),
+    Mutant(
+        "validator/no-time-overlap", "validator",
+        "TIME_OVERLAP 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_time_overlap,
+    ),
+    Mutant(
+        "validator/no-missing-activity", "validator",
+        "MISSING_ACTIVITY 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_missing_activity,
+    ),
+    Mutant(
+        "validator/no-makeup-order", "validator",
+        "MAKEUP_ORDER 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_makeup_order,
+    ),
+    Mutant(
+        "validator/no-source-ref", "validator",
+        "UNKNOWN_SOURCE_REF 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_source_ref,
+    ),
+    Mutant(
+        "validator/no-light", "validator",
+        "LIGHT_MISUSE 误报：每份计划都触发，分数崩塌", _validator_no_light,
+    ),
+    Mutant(
+        "validator/no-deadline", "validator",
+        "END_AFTER_DEADLINE 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_deadline,
     ),
 )
 

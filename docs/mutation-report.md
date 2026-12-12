@@ -7,8 +7,8 @@
 
 评测集 80/80 全绿、均分 0.975，只能说明「当前代码通过了当前检查」，不能说明**检查本身有效**。一个永远返回满分的校验器，同样能让 CI 全绿。
 
-本实验注入 9 处受控故障，用同一套用例、同一条流水线重跑，要求真实门禁 `evals.scorers.eval_gate_problems` 每一次都拒绝：**9/9 被拦截，存活 0 处**。
-作为对照，修复前的旧门禁（均分下限 + 对照组不能更好）只能拦住 **5/9** 处。
+本实验注入 19 处受控故障，用同一套用例、同一条流水线重跑，要求真实门禁 `evals.scorers.eval_gate_problems` 每一次都拒绝：**19/19 被拦截，存活 0 处**。
+作为对照，修复前的旧门禁（均分下限 + 对照组不能更好）只能拦住 **11/19** 处。
 
 盲点很具体：故意犯错的对照组同时违反多条硬规则，`constraints` 维度早就被 clamp 到 0；此时悄悄删掉一条规则，对照组均分几乎不动，好方案也没变化——旧门禁看不出任何异常。所以 ADR 0009 给对照组加了**规则级覆盖下限**：每条已知缺陷都必须被报出来。
 
@@ -31,9 +31,19 @@
 | `validator/no-time-limit` | 时长宽限改成 10^6 分钟，TIME_OVERRUN 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.2974 | 0.6776 | 拦截：control rule TIME_OVERRUN fired 0 times, expected >= 30: a validator rule appears to be disabled |
 | `feasibility/no-min-hours` | 取消 1.5 小时可行性下限，排不下的 brief 也进入排期 | 0.9625 (-0.0125) | 99% | 1 | 0.2849 | 0.6776 | 拦截：1 case(s) failed their expectation |
 | `validator/no-grounding` | 所有地点 id 都视为存在，UNKNOWN_LOCATION 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.2979 | 0.6771 | 拦截：control rule UNKNOWN_LOCATION fired 0 times, expected >= 90: a validator rule appears to be disabled |
-| `validator/always-pass` | 校验器直接返回满分且无问题 | 1.0000 (+0.0250) | 100% | 0 | 1.0000 | 0.0000 | 拦截：control group scored at or above the planner: measurement is broken 等 11 项 |
+| `validator/always-pass` | 校验器直接返回满分且无问题 | 1.0000 (+0.0250) | 100% | 0 | 1.0000 | 0.0000 | 拦截：control group scored at or above the planner: measurement is broken 等 15 项 |
+| `validator/no-style-mismatch` | 风格与地点匹配检查失效，STYLE_MISMATCH 永不触发 | 0.9567 (-0.0183) | 100% | 0 | 0.2974 | 0.6593 | 拦截：control rule STYLE_MISMATCH fired 0 times, expected >= 10: a validator rule appears to be disabled |
+| `validator/no-party-disclosure` | 人数披露检查失效，PARTY_SIZE_UNDISCLOSED 永不触发 | 0.9762 (+0.0012) | 100% | 0 | 0.2974 | 0.6788 | 拦截：control rule PARTY_SIZE_UNDISCLOSED fired 0 times, expected >= 3: a validator rule appears to be disabled |
+| `validator/no-required-location` | 必去地点检查失效，MISSING_REQUIRED_LOCATION 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.2974 | 0.6776 | 拦截：control rule MISSING_REQUIRED_LOCATION fired 0 times, expected >= 3: a validator rule appears to be disabled |
+| `validator/no-avoided` | 排除地点检查失效，AVOIDED_LOCATION 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.2974 | 0.6776 | 拦截：control rule AVOIDED_LOCATION fired 0 times, expected >= 2: a validator rule appears to be disabled |
+| `validator/no-time-overlap` | TIME_OVERLAP 误报：每份计划都触发，hard_pass_rate 崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
+| `validator/no-missing-activity` | MISSING_ACTIVITY 误报：每份计划都触发，hard_pass_rate 崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
+| `validator/no-makeup-order` | MAKEUP_ORDER 误报：每份计划都触发，hard_pass_rate 崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
+| `validator/no-source-ref` | UNKNOWN_SOURCE_REF 误报：每份计划都触发，hard_pass_rate 崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
+| `validator/no-light` | LIGHT_MISUSE 误报：每份计划都触发，分数崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
+| `validator/no-deadline` | END_AFTER_DEADLINE 误报：每份计划都触发，hard_pass_rate 崩塌 | 0.1375 (-0.8375) | 14% | 69 | 0.1375 | 0.0000 | 拦截：avg_score 0.1375 is below threshold 0.8 等 16 项 |
 
-前 3 行是**生成端**变坏：分数、通过率、失败用例数直接掉下来，任何像样的阈值都能拦住。其余 6 行是**可行性/校验端**被悄悄削弱：好方案的指标几乎不变，只有对照组的规则覆盖发生了变化。
+前 3 行是**生成端**变坏：分数、通过率、失败用例数直接掉下来，任何像样的阈值都能拦住。其余 16 行是**可行性/校验端**被悄悄削弱：好方案的指标几乎不变，只有对照组的规则覆盖发生了变化。
 
 ## 新增的检查
 
@@ -53,18 +63,22 @@
 | `SHOOT_TOO_SHORT` | 30 | 63 |
 | `NO_ALTERNATIVE` | 30 | 69 |
 | `NO_SOURCE_REF` | 30 | 69 |
+| `STYLE_MISMATCH` | 10 | 20 |
+| `PARTY_SIZE_UNDISCLOSED` | 3 | 7 |
+| `MISSING_REQUIRED_LOCATION` | 3 | 6 |
+| `AVOIDED_LOCATION` | 2 | 4 |
 
 下限约为实测次数的一半：新增用例不会让门槛漂移，但删掉一条规则必然让命中次数归零。
 
 ## 回滚验证
 
-每次变异退出后都重跑基线并逐字段比对，共 9 次，结论：**全部与基线一致**。最终 good 均分 0.975、硬约束通过率 100%、失败用例 0。
+每次变异退出后都重跑基线并逐字段比对，共 19 次，结论：**全部与基线一致**。最终 good 均分 0.975、硬约束通过率 100%、失败用例 0。
 
 这也顺带在 [eval-report.md](eval-report.md) 里留下了一个可复核的「改动 → 分数下降 → 门禁拦截 → 回滚复原」实例，而不是一句口头承诺。
 
 ## 边界
 
-变异体是人为构造的，覆盖不了所有可能的实现缺陷；它证明的是**这 9 类回归一定会被发现**，不是「门禁万无一失」。另外实验只使用离线 provider，真实模型接入后应把新的失败模式补成新的变异体。
+变异体是人为构造的，覆盖不了所有可能的实现缺陷；它证明的是**这 19 类回归一定会被发现**，不是「门禁万无一失」。另外实验只使用离线 provider，真实模型接入后应把新的失败模式补成新的变异体。
 
 ## 复现
 
