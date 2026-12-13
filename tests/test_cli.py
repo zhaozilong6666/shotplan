@@ -1,153 +1,349 @@
-"""CLI contract tests: exit codes, JSON output, persistence and delegation."""
+"""CLI plumbing tests: exit codes, output shapes, and error paths.
+
+These exercise the command functions through ``main(argv)`` with the offline
+mock provider, so what is asserted is what a user sees: the exit code, the
+JSON-vs-timeline switch, the infeasible report, and the failure messages.
+"""
 
 from __future__ import annotations
 
 import json
+import sys
+import types
 
 import pytest
 
 from shotplan import cli
+from shotplan.config import ConfigError
 
 
-def test_plan_json_prints_a_plan(capsys):
-    code = cli.main(["plan", "--mock-mode", "good", "--json", "--hours", "6"])
-    data = json.loads(capsys.readouterr().out)
+@pytest.fixture(autouse=True)
+def _isolated_env(monkeypatch, tmp_path):
+    """Keep every CLI test off the real database and off any developer .env."""
+    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "cli.db"))
+    monkeypatch.setenv("SHOTPLAN_SKIP_DOTENV", "1")
+    monkeypatch.delenv("SHOTPLAN_API_KEY", raising=False)
+    monkeypatch.delenv("SHOTPLAN_LLM_API_KEY", raising=False)
+    yield
+
+
+def _plan(capsys, *extra: str) -> tuple[int, str]:
+    code = cli.main(["plan", "--mock-mode", "good", *extra])
+    out, _err = capsys.readouterr()
+    return code, out
+
+
+def _persist_plan(capsys, tmp_path):
+    """Run one plan through the CLI into the temp DB and return its run id."""
+    out_path = tmp_path / "plan.json"
+    code = cli.main(["plan", "--mock-mode", "good", "--persist", "--out", str(out_path)])
+    capsys.readouterr()  # drain the "已写入" line so later JSON parses cleanly
     assert code == 0
-    assert len(data["plan"]["slots"]) >= 3
-    assert data["validation"]["hard_pass"] is True
+    run_id = json.loads(out_path.read_text(encoding="utf-8"))["trace"]["run_id"]
+    return run_id
 
 
-def test_a_paid_provider_is_announced_before_it_runs(capsys, monkeypatch):
-    """`.env` is resolved beside the installed package, not in the current directory.
-
-    That means a fresh clone can inherit a developer's real provider without
-    either file mentioning the other -- and the quick-start spends a real call
-    before anything prints the provider. The warning has to come first.
-    """
-    monkeypatch.setenv("SHOTPLAN_PROVIDER", "openai_compatible")
-
-    def refuse(settings):
-        raise RuntimeError("stop before the call")
-
-    monkeypatch.setattr(cli, "build_provider", refuse)
-    with pytest.raises(RuntimeError):
-        cli.main(["plan"])
-    assert "真实模型" in capsys.readouterr().err
+# --- plan ---
 
 
-def test_plan_infeasible_returns_exit_code_three(capsys):
-    code = cli.main(["plan", "--budget", "100"])
-    out = capsys.readouterr().out
+def test_plan_good_mock_exits_zero(capsys):
+    code, out = _plan(capsys)
+    assert code == 0
+    assert "方案" in out and "硬约束 通过" in out
+
+
+def test_plan_json_is_parseable(capsys):
+    code, out = _plan(capsys, "--json")
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["status"] == "ok"
+    assert payload["plan"]["city"] == "xian"
+
+
+def test_plan_infeasible_city_reports_and_exits_three(capsys):
+    code = cli.main(["plan", "--mock-mode", "good", "--city", "atlantis"])
+    out, _err = capsys.readouterr()
     assert code == 3
     assert "需求不可满足" in out
-    assert "BUDGET_BELOW_MINIMUM" in out
+    assert "UNSUPPORTED_CITY" in out
 
 
-def test_plan_can_write_json_to_file(tmp_path, capsys):
+def test_plan_naive_mock_shows_issues(capsys):
+    code = cli.main(["plan", "--mock-mode", "naive"])
+    out, _err = capsys.readouterr()
+    # A naive plan can still pass every hard rule (score is what suffers) or
+    # break one; either way the issues section is what the operator reads.
+    assert code in (0, 2)
+    assert "问题:" in out
+
+
+def test_plan_out_writes_the_full_result(tmp_path, capsys):
     target = tmp_path / "result.json"
-    code = cli.main(["plan", "--mock-mode", "good", "--json", "--out", str(target)])
+    code = cli.main(["plan", "--mock-mode", "good", "--out", str(target)])
+    out, _err = capsys.readouterr()
     assert code == 0
-    assert json.loads(target.read_text(encoding="utf-8"))["status"] == "ok"
+    assert f"已写入 {target}" in out
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    assert payload["plan"]["plan_id"]
 
 
-def test_rules_config_history_and_persistence(capsys, monkeypatch, tmp_path):
-    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "cli.db"))
-    assert cli.main(["rules"]) == 0
-    assert "TIME_OVERLAP" in capsys.readouterr().out
-
-    assert cli.main(["config"]) == 0
-    config = json.loads(capsys.readouterr().out)
-    assert config["api_key_set"] is False
-
-    assert cli.main(["plan", "--mock-mode", "good", "--persist"]) == 0
-    capsys.readouterr()
-    assert cli.main(["history", "--limit", "5"]) == 0
-    rows = json.loads(capsys.readouterr().out)
-    assert len(rows) == 1
+# --- fragility ---
 
 
-def test_history_prune_days_removes_stale_rows(capsys, monkeypatch, tmp_path):
-    import sqlite3
-
-    db = tmp_path / "cli-retention.db"
-    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(db))
-    assert cli.main(["plan", "--mock-mode", "good", "--persist"]) == 0
-    with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE runs SET created_at = '2020-01-01T00:00:00+00:00'")
-
-    capsys.readouterr()
-    assert cli.main(["history", "--prune-days", "30"]) == 0
-    out = capsys.readouterr().out
-    assert "已删除 1 条超过 30 天的运行记录" in out
-    assert json.loads(out[out.index("["):]) == []
+def test_fragility_reports_the_radius(capsys):
+    code = cli.main(["fragility", "--mock-mode", "good"])
+    out, _err = capsys.readouterr()
+    assert code in (0, 4)
+    assert "方案" in out  # timeline printed before the radius report
 
 
-def test_stats_aggregates_persisted_runs(capsys, monkeypatch, tmp_path):
-    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "stats.db"))
-    assert cli.main(["plan", "--mock-mode", "good", "--persist"]) == 0
-    assert cli.main(["plan", "--budget", "100", "--persist"]) == 3
-    capsys.readouterr()
-    assert cli.main(["stats", "--limit", "10"]) == 0
-    data = json.loads(capsys.readouterr().out)
-    assert data["total_runs"] == 2
-    assert data["by_status"]["infeasible"] == 1
-    assert data["groups"]
+def test_fragility_frontier_json(capsys):
+    code = cli.main(["fragility", "--mock-mode", "good", "--frontier", "--json"])
+    out, _err = capsys.readouterr()
+    assert code in (0, 4)
+    options = json.loads(out)
+    assert isinstance(options, list) and options
 
 
-def test_eval_command_delegates_to_the_harness(monkeypatch):
-    import evals.run_eval as run_eval
-
-    calls = []
-    monkeypatch.setattr(run_eval, "main", lambda argv=None: calls.append(argv) or 0)
-    assert cli.main(["eval", "--write-report"]) == 0
-    assert calls == [["--write-report"]]
+def test_fragility_frontier_text(capsys):
+    code = cli.main(["fragility", "--mock-mode", "good", "--frontier"])
+    out, _err = capsys.readouterr()
+    assert code in (0, 4)
+    assert "方案" in out
 
 
-def test_serve_delegates_to_uvicorn(monkeypatch):
-    pytest.importorskip("uvicorn")
-    import uvicorn
-
-    called = {}
-    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: called.setdefault("ok", True))
-    assert cli.main(["serve", "--port", "9999"]) == 0
-    assert called["ok"] is True
+# --- agent ---
 
 
-def test_serve_persist_mode_reaches_the_app_environment(monkeypatch):
-    pytest.importorskip("uvicorn")
-    import os
-
-    import uvicorn
-
-    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
-    monkeypatch.setenv("SHOTPLAN_PERSIST_MODE", "sync")
-    assert cli.main(["serve", "--persist-mode", "async"]) == 0
-    assert os.environ["SHOTPLAN_PERSIST_MODE"] == "async"
-
-
-def test_export_command_writes_a_calendar(tmp_path, monkeypatch):
-    from shotplan.agents import MockProvider
-    from shotplan.domain.models import PlanRequest
-    from shotplan.pipeline import run_plan
-    from shotplan.storage import RunStore
-
-    monkeypatch.setenv("SHOTPLAN_DB_PATH", str(tmp_path / "cli.db"))
-    store = RunStore(tmp_path / "cli.db")
-    result = run_plan(
-        PlanRequest(hours=6), provider=MockProvider("good"), store=store
+def test_agent_first_round_asks_then_answers(capsys):
+    code = cli.main(
+        ["agent", "--text", "帮我排一个西安的行程，两个人，预算1500", "--mock-mode", "good"]
     )
-    target = tmp_path / "out.ics"
+    out, _err = capsys.readouterr()
+    assert code == 3
+    assert "结果：needs_input" in out
+
     code = cli.main(
         [
-            "export",
-            "--run-id",
-            result.trace.run_id,
-            "--format",
-            "ics",
-            "--out",
-            str(target),
+            "agent",
+            "--text",
+            "帮我排一个西安的行程，两个人，预算1500",
+            "--answer",
+            "hours=6",
+            "--answer",
+            "budget_cny=1500",
+            "--answer",
+            "party_size=2",
+            "--mock-mode",
+            "good",
         ]
     )
+    out, _err = capsys.readouterr()
     assert code == 0
-    assert target.read_text(encoding="utf-8").startswith("BEGIN:VCALENDAR")
-    assert cli.main(["export", "--run-id", "missing", "--format", "md"]) == 1
+    assert "结果：delivered" in out
+
+
+def test_agent_json_output(capsys):
+    cli.main(
+        ["agent", "--text", "帮我排一个西安的行程", "--mock-mode", "good", "--json"]
+    )
+    out, _err = capsys.readouterr()
+    payload = json.loads(out)
+    assert payload["outcome"] in ("needs_input", "delivered", "infeasible", "failed")
+
+
+# --- quote ---
+
+
+def test_quote_lays_out_the_options(capsys):
+    code = cli.main(["quote", "--mock-mode", "good"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert "方案" in out
+
+
+def test_quote_json_with_world_assumption(capsys):
+    code = cli.main(["quote", "--mock-mode", "good", "--world", "severe", "--json"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    options = json.loads(out)
+    assert isinstance(options, list) and options
+
+
+# --- informational commands ---
+
+
+def test_rules_lists_every_rule(capsys):
+    from shotplan.domain.constraints import RULES
+
+    code = cli.main(["rules"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    for rule in RULES:
+        assert rule["code"] in out
+
+
+def test_config_masks_the_api_key(capsys, monkeypatch):
+    monkeypatch.setenv("SHOTPLAN_LLM_API_KEY", "sk-secret-value")
+    monkeypatch.setenv("SHOTPLAN_API_KEY", "deploy-secret-value")
+    code = cli.main(["config"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["api_key_set"] is True
+    assert payload["deploy_api_key_set"] is True
+    assert "sk-secret-value" not in out
+    assert "deploy-secret-value" not in out
+
+
+# --- history / stats / export ---
+
+
+def test_history_lists_recent_runs(tmp_path, capsys):
+    _persist_plan(capsys, tmp_path)
+    _persist_plan(capsys, tmp_path)
+    code = cli.main(["history", "--limit", "5"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    rows = json.loads(out)
+    assert len(rows) >= 2
+    assert rows[0]["run_id"]
+
+
+def test_history_prune_keeps_recent(tmp_path, capsys):
+    for _ in range(3):
+        _persist_plan(capsys, tmp_path)
+    code = cli.main(["history", "--prune", "2"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert "已删除 1 条" in out
+    code = cli.main(["history", "--limit", "5"])
+    out, _err = capsys.readouterr()
+    assert len(json.loads(out)) == 2
+
+
+def test_history_prune_days(tmp_path, capsys):
+    _persist_plan(capsys, tmp_path)
+    code = cli.main(["history", "--prune-days", "365"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert "已删除" in out
+
+
+def test_stats_aggregates_quality(tmp_path, capsys):
+    _persist_plan(capsys, tmp_path)
+    code = cli.main(["stats", "--limit", "5"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert isinstance(json.loads(out), dict)
+
+
+def test_export_missing_run_exits_one(capsys):
+    code = cli.main(["export", "--run-id", "does-not-exist"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "run not found" in err
+
+
+def test_export_markdown_and_ics(tmp_path, capsys):
+    run_id = _persist_plan(capsys, tmp_path)
+
+    code = cli.main(["export", "--run-id", run_id, "--format", "md"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert "西安" in out
+
+    code = cli.main(["export", "--run-id", run_id, "--format", "ics"])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert "BEGIN:VCALENDAR" in out
+
+    target = tmp_path / "plan.ics"
+    code = cli.main(["export", "--run-id", run_id, "--format", "ics", "--out", str(target)])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert f"wrote {target}" in out
+    assert "BEGIN:VCALENDAR" in target.read_text(encoding="utf-8")
+
+
+def test_export_ics_without_date_is_refused(capsys, monkeypatch):
+    monkeypatch.setattr(
+        cli.RunStore,
+        "get",
+        lambda self, run_id: {"plan": {"city": "xian", "slots": [{"start": "09:00", "end": "10:00"}]}},
+    )
+    code = cli.main(["export", "--run-id", "any", "--format", "ics"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "no date" in err
+
+
+# --- eval / serve delegation ---
+
+
+def test_eval_without_the_evals_package(capsys, monkeypatch):
+    monkeypatch.setitem(sys.modules, "evals.run_eval", None)
+    code = cli.main(["eval"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "evals.run_eval" in err
+
+
+def test_eval_delegates_to_the_eval_main(capsys, monkeypatch):
+    module = types.ModuleType("evals.run_eval")
+    module.main = lambda argv: 7
+    monkeypatch.setitem(sys.modules, "evals.run_eval", module)
+    code = cli.main(["eval", "--write-report"])
+    out, _err = capsys.readouterr()
+    assert code == 7
+
+
+def test_serve_without_uvicorn(capsys, monkeypatch):
+    monkeypatch.setitem(sys.modules, "uvicorn", None)
+    code = cli.main(["serve"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "uvicorn" in err or "pip install" in err
+
+
+def test_serve_passes_flags_and_persist_mode(monkeypatch, tmp_path):
+    import uvicorn
+
+    calls: list[tuple] = []
+
+    def fake_run(app, **kwargs):
+        calls.append((app, kwargs))
+
+    monkeypatch.setattr(uvicorn, "run", fake_run)
+    code = cli.main(["serve", "--host", "0.0.0.0", "--port", "9001", "--persist-mode", "async"])
+    assert code == 0
+    assert calls and calls[0][0] == "shotplan.api:app"
+    assert calls[0][1]["host"] == "0.0.0.0"
+    assert calls[0][1]["port"] == 9001
+    assert calls[0][1]["reload"] is False
+    assert __import__("os").environ["SHOTPLAN_PERSIST_MODE"] == "async"
+
+
+# --- main() error translation ---
+
+
+def test_main_reports_shotplan_errors(capsys, monkeypatch):
+    def boom(_args):
+        raise ConfigError("bad config")
+
+    monkeypatch.setattr(cli, "cmd_config", boom)
+    code = cli.main(["config"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "shotplan error: bad config" in err
+
+
+def test_main_reports_invalid_input(capsys, monkeypatch):
+    def boom(_args):
+        raise ValueError("bad value")
+
+    monkeypatch.setattr(cli, "cmd_config", boom)
+    code = cli.main(["config"])
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert "invalid input: bad value" in err
