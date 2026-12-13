@@ -66,7 +66,11 @@ def _collected_tests() -> int:
         )
     total = 0
     for line in result.stdout.splitlines():
-        match = re.match(r"^\S+\.py:\s*(\d+)\s*$", line.strip())
+        stripped = line.strip()
+        # Only count this project's test modules: a bare "\S+\.py: N" also
+        # matches warning tracebacks from site-packages (e.g.
+        # "...\fastapi\testclient.py:1"), which inflated the count by one.
+        match = re.match(r"^tests/\S+\.py:\s*(\d+)\s*$", stripped)
         if match:
             total += int(match.group(1))
     return total
