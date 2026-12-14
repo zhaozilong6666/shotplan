@@ -119,8 +119,10 @@ def _shift(
             return None
         shifted.append(replace(slot, start=fmt_minutes(start), end=fmt_minutes(end)))
 
+    # Shifting every slot by the same delta preserves the span, so the budget
+    # check above already covers this branch; kept as an invariant guard.
     span = to_minutes(shifted[-1].end) - to_minutes(shifted[0].start)
-    if span > req.hours * 60 + GRACE_MINUTES:
+    if span > req.hours * 60 + GRACE_MINUTES:  # pragma: no cover
         return None
     # Re-check the light itself: the whole point of the shift.
     if not any(
