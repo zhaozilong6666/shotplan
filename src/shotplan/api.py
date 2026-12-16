@@ -55,7 +55,7 @@ from .ir.constraints import ConstraintGraph
 from .ir.travel_conflicts import find_travel_conflicts
 from .knowledge.loader import knowledge_version
 from .knowledge.tools import get_tools
-from .negotiation import headroom, negotiate
+from .negotiation import headroom, negotiate, tradeoffs
 from .pipeline import run_plan
 from .recovery import recovery_headroom
 from .remote import RemoteRunSink
@@ -629,6 +629,10 @@ def understand_brief(payload: dict[str, Any]) -> dict[str, Any]:
     )
     result["headroom"] = (
         [option.to_dict() for option in headroom(parsed.request, tools=get_tools())]
+        if verdict.feasible else []
+    )
+    result["tradeoffs"] = (
+        [option.to_dict() for option in tradeoffs(parsed.request, tools=get_tools())]
         if verdict.feasible else []
     )
     return result

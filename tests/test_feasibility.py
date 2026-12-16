@@ -58,6 +58,55 @@ def test_excluding_every_location_is_refused(tools):
     assert "ALL_LOCATIONS_EXCLUDED" in reason_codes(report)
 
 
+def test_the_budget_floor_ignores_locations_the_brief_excludes(tools):
+    """The floor was computed over every location in the city, not the usable ones.
+
+    This is the exact shape `negotiation.tradeoffs()` produces: "keep only 西安城墙
+    as the outdoor spot". The cheapest usable venue is then 120 CNY, so the floor
+    is 300 (styling) + 120 + 50 (transfer) = 470, not the 350 the old code
+    computed over the whole city. Preflight still said "feasible" at 400, the
+    option was offered as *verified*, and generation then failed
+    BUDGET_EXCEEDED at 470. A preflight that certifies an option the pipeline
+    cannot deliver is worse than offering nothing.
+    """
+    keep = "city_wall"
+    avoid = [item["id"] for item in tools.locations("xian") if item["id"] != keep]
+    assert len(avoid) > 1, "this test depends on Xi'an having several other venues"
+
+    brief = PlanRequest(city="xian", hours=3, budget_cny=400, styles=["tang"], avoid=avoid)
+    report = check_feasibility(brief, tools)
+
+    assert report.feasible is False
+    assert "BUDGET_BELOW_MINIMUM" in reason_codes(report)
+    assert report.minimums["min_budget_cny"] == 470
+
+
+def test_a_required_venue_is_charged_even_when_cheaper_ones_exist(tools):
+    """`must_include` pins the venue, so the floor is that venue's price."""
+    brief = PlanRequest(
+        city="xian", hours=3, budget_cny=400, styles=["tang"], must_include=["city_wall"]
+    )
+    report = check_feasibility(brief, tools)
+
+    assert report.feasible is False
+    assert report.minimums["min_budget_cny"] == 470
+
+
+def test_a_required_free_venue_keeps_the_floor_at_the_styling_minimum(tools):
+    """The opposite direction: a required free venue must not inflate the floor."""
+    brief = PlanRequest(
+        city="xian",
+        hours=3,
+        budget_cny=400,
+        styles=["tang"],
+        must_include=["qinglong_temple"],
+    )
+    report = check_feasibility(brief, tools)
+
+    assert report.feasible is True
+    assert report.minimums["min_budget_cny"] == 350
+
+
 def test_required_places_that_do_not_fit_are_refused(tools):
     """Two 90-minute places plus styling and transfers exceed a three-hour booking.
 

@@ -84,7 +84,24 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
 
     min_styling = min(int(style["price_cny"][0]) for style in tools.styles())
     locations = tools.locations(req.city) if req.city in city_ids else []
-    min_location = min((int(item["cost_cny"]) for item in locations), default=0)
+    # The floor has to be computed over the places this brief can actually use.
+    # It used to be taken over *all* locations in the city, so a brief that
+    # excluded every free spot still "passed" the budget check while the only
+    # remaining venue cost 120 CNY -- `negotiation.tradeoffs()` then offered
+    # "keep one outdoor spot" as a verified option and generation failed with
+    # BUDGET_EXCEEDED. A verified option that cannot be generated is worse than
+    # no option: the user is told the plan works and then told it does not.
+    avoided = {str(item).strip() for item in req.avoid if str(item).strip()}
+    usable = [item for item in locations if item["id"] not in avoided]
+    required_ids = {str(item).strip() for item in req.must_include if str(item).strip()}
+    if required_ids:
+        # Every required place is mandatory, so their prices are the floor;
+        # they can also serve as the shoot location, so nothing is added on top.
+        min_location = sum(
+            int(item["cost_cny"]) for item in usable if item["id"] in required_ids
+        )
+    else:
+        min_location = min((int(item["cost_cny"]) for item in usable), default=0)
     min_budget = min_styling + min_location + MIN_TRANSFER_COST_CNY
 
     if req.city not in city_ids:

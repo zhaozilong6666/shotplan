@@ -11,7 +11,8 @@ from shotplan.brief import understand
 from shotplan.domain.feasibility import check_feasibility
 from shotplan.domain.models import PlanRequest
 from shotplan.knowledge.tools import get_tools
-from shotplan.negotiation import headroom, negotiate
+from shotplan.negotiation import headroom, negotiate, tradeoffs
+from shotplan.pipeline import run_plan
 
 TODAY = dt.date(2026, 11, 15)
 
@@ -104,6 +105,54 @@ def test_infeasible_brief_gets_no_headroom():
     assert headroom(PlanRequest(city="xian", hours=1, budget_cny=100)) == []
 
 
+def test_feasible_brief_with_several_outdoor_spots_gets_verified_tradeoffs():
+    """Content-structure options exist and are preflight-verified."""
+    request = PlanRequest(
+        city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"]
+    )
+    assert check_feasibility(request, get_tools()).feasible
+    options = tradeoffs(request)
+    assert options
+    assert any("avoid" in option.changes for option in options)
+    for option in options:
+        assert option.verified
+        assert check_feasibility(option.request, get_tools()).feasible, option.label
+        assert "以生成结果为准" in option.tradeoff
+
+
+def test_infeasible_brief_gets_no_tradeoffs():
+    assert tradeoffs(PlanRequest(city="xian", hours=1, budget_cny=100)) == []
+
+
+def test_every_verified_option_can_actually_be_generated():
+    """The invariant behind the whole negotiation layer, asserted end to end.
+
+    An option is shown as `verified` because preflight said the amended brief is
+    feasible. That claim is only worth something if the pipeline can honour it:
+    `check_feasibility` once ignored `avoid` when computing the cost floor, so
+    "keep only 西安城墙 as the outdoor spot" was certified feasible at 400 CNY and
+    then failed BUDGET_EXCEEDED at 470. Every option offered to a client has to
+    survive generation, not just the arithmetic.
+    """
+    from shotplan.agents import MockProvider
+
+    for request in (
+        PlanRequest(city="xian", date="2026-10-04", hours=2, budget_cny=400, styles=["tang"]),
+        PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"]),
+    ):
+        for option in headroom(request) + tradeoffs(request):
+            assert check_feasibility(option.request, get_tools()).feasible, option.label
+            result = run_plan(
+                option.request, provider=MockProvider(mode="good"), max_repairs=1
+            )
+            assert result.status == "ok", (option.label, result.status)
+            assert result.validation.hard_pass, (
+                option.label,
+                [issue.code for issue in result.validation.issues],
+            )
+            assert result.plan.slots, option.label
+
+
 def test_api_understand_endpoint_contract():
     with TestClient(app) as client:
         response = client.post("/api/understand", json={
@@ -115,6 +164,7 @@ def test_api_understand_endpoint_contract():
         assert data["negotiations"]
         assert all(o["verified"] for o in data["negotiations"])
         assert data["headroom"] == []
+        assert data["tradeoffs"] == []
         assert data["assumptions"] and data["raw_text"]
 
         tight = client.post("/api/understand", json={
@@ -126,6 +176,8 @@ def test_api_understand_endpoint_contract():
         assert tight_data["negotiations"] == []
         assert tight_data["headroom"]
         assert all(o["verified"] for o in tight_data["headroom"])
+        assert tight_data["tradeoffs"]
+        assert all(o["verified"] for o in tight_data["tradeoffs"])
 
         bad = client.post("/api/understand", json={"text": "  "})
         assert bad.status_code == 422

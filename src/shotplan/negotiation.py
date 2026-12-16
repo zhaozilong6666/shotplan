@@ -208,3 +208,73 @@ def headroom(
     verified = [o for o in options if check_feasibility(o.request, tools).feasible]
     return verified
 
+
+def tradeoffs(
+    request: PlanRequest, *, tools: KnowledgeTools | None = None
+) -> list[Negotiation]:
+    """Content-structure trade-offs for a feasible brief with several outdoor spots.
+
+    ``headroom`` buys margin when the brief sits near the theoretical floor.
+    This is the other axis: what the brief's *content* looks like under small
+    structural changes. Measured by ``evals/tradeoff_lab.py`` (2026-12-15,
+    5 cities x 6 variants, real planner runs): dropping one outdoor spot really
+    reduces the outdoor count (5/5 cities) and travel minutes (45 -> 25);
+    one extra hour really adds shooting minutes (189 -> 245) while styling
+    barely moves; extra budget alone moves nothing at all (styling stayed
+    126 minutes). So the expressive options are structural, not financial.
+
+    Same contract as ``headroom``: every option is verified by re-running the
+    preflight, and no claim is made about generated content beyond the
+    request-level change.
+    """
+    tools = tools or get_tools()
+    req = request.normalized()
+    report = check_feasibility(req, tools)
+    if not report.feasible:
+        return []
+    outdoor = [item for item in tools.locations(req.city) if not item["indoor"]]
+    if len(outdoor) < 2:
+        return []
+    keep_item, drop_items = outdoor[0], outdoor[1:]
+    drop = [item["id"] for item in drop_items]
+    keep_name = keep_item["name"]
+    options: list[Negotiation] = []
+    longer_hours = min(12.0, req.hours + HEADROOM_HOURS) if req.hours < 12 else None
+
+    fewer = replace(req, avoid=drop)
+    if check_feasibility(fewer, tools).feasible:
+        options.append(Negotiation(
+            label=f"外景只保留 {keep_name}（其余 {len(drop)} 个不去）",
+            changes={"avoid": drop},
+            request=fewer,
+            tradeoff=(
+                f"外景从 {len(outdoor)} 个减到 1 个，转场更少、拍摄更集中；"
+                "妆造时长与拍摄结构以生成结果为准"
+            ),
+        ))
+    if longer_hours is not None:
+        longer = replace(req, hours=longer_hours)
+        if check_feasibility(longer, tools).feasible:
+            options.append(Negotiation(
+                label=f"时长延长到 {longer_hours:g} 小时",
+                changes={"hours": longer_hours},
+                request=longer,
+                tradeoff=(
+                    "多一小时，妆造基本不变，多出的时间主要进拍摄；"
+                    "具体方案以生成结果为准"
+                ),
+            ))
+    if options and longer_hours is not None:
+        combined = replace(fewer, hours=longer_hours)
+        if check_feasibility(combined, tools).feasible:
+            options.append(Negotiation(
+                label=f"外景只保留 {keep_name} + 时长 {longer_hours:g} 小时",
+                changes={"avoid": drop, "hours": longer_hours},
+                request=combined,
+                tradeoff=(
+                    "两个结构改动叠加：外景更少、拍摄时间更多；"
+                    "妆造时长与拍摄结构以生成结果为准"
+                ),
+            ))
+    options.sort(key=lambda o: (len(o.changes), sum(len(str(v)) for v in o.changes.values())))
+    return options

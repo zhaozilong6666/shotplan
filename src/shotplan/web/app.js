@@ -179,6 +179,15 @@
       });
     }
 
+    if (data.tradeoffs && data.tradeoffs.length) {
+      html += "<h4>内容结构的选择（每项都已实跑预检）</h4>";
+      data.tradeoffs.forEach(function (option, index) {
+        html += '<div class="negotiation"><span class="label">' + esc(option.label) +
+          '<span class="tradeoff">' + esc(option.tradeoff) + '</span></span>' +
+          '<button data-tradeoff="' + index + '">采用</button></div>';
+      });
+    }
+
     el("brief-result").innerHTML = html;
     fillForm(data.request);
     rememberRequest(data.request);
@@ -749,6 +758,14 @@
       if (headroom) {
         fillForm(headroom.request);
         setStatus("已采纳余量建议，可重新生成", true);
+      }
+    }
+    if (target && target.dataset && target.dataset.tradeoff !== undefined &&
+        state.understanding) {
+      var tradeoff = state.understanding.tradeoffs[Number(target.dataset.tradeoff)];
+      if (tradeoff) {
+        fillForm(tradeoff.request);
+        setStatus("已采纳结构调整，可重新生成", true);
       }
     }
   });
