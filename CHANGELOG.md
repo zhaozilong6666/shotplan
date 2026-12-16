@@ -6,6 +6,14 @@
 
 ### Fixed
 
+- **报告按未跟踪语料生成，提交那一刻就过期（2026-12-16）**：`--write` 跑的时候
+  `docs/` 下还有 3 个 md 没 `git add`，报告按 140 份算；提交动作把它们纳入索引后
+  语料变 143 份，`tests/test_report_audit.py` 立刻报 `扫描报告 | 143 份` 对 `140 份`。
+  `tracked_only()` 只算已索引文件是对的（审计对象是仓库不是工作目录），错在脚本没有
+  检查语料是否已经完整。新增 `untracked_docs()`：`--check` 遇到未跟踪 md 退出码 2 并
+  **点名缺哪些文件**，`--write` 打印"本次统计不含它们"，同时给 `--write` 补
+  `newline="\n"`。记录见 [lessons.md](docs/lessons.md) L024。
+
 - **评测分数与单测数在文档里的漂移（2026-12-10）**：规则版 80 例的均分已从
   **0.9796** 变成 **0.975**、差值 **0.6822 → 0.6776**，但 README、README.en、
   resume/onepager/notes、`problem-and-metrics.md`、`ROADMAP.md`、`USER_TASKS.md`

@@ -482,6 +482,31 @@ def tracked_only(corpus: dict[str, str]) -> dict[str, str]:
     return {name: body for name, body in corpus.items() if name in known}
 
 
+def untracked_docs() -> list[str]:
+    """Docs in `docs/` that git does not know about yet.
+
+    `tracked_only` silently drops them, which is right for the corpus but wrong
+    for the report: a report generated while three new docs were untracked said
+    140, and the same command after `git add` said 143. The report is committed
+    with the docs, so the 140 version is stale the moment it lands -- the tree
+    is green locally and red for anyone who runs the test. Naming the files
+    turns a confusing "corpus changed" into the action that fixes it.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard", "docs"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return sorted(
+        Path(line).name for line in result.stdout.splitlines() if line.endswith(".md")
+    )
+
+
 def collect() -> tuple[dict[str, str], dict[str, str]]:
     """The corpus under audit, plus the root-level files that link into it."""
     corpus = {}
@@ -516,7 +541,17 @@ def main(argv: list[str] | None = None) -> int:
     tokens_by_name = {name: tokens(body) for name, body in text_by_name.items()}
     body = render(tokens_by_name, text_by_name, external)
 
+    pending = untracked_docs()
     if args.check:
+        if pending:
+            print(
+                "docs/ 下有未纳入索引的 md："
+                + "、".join(pending)
+                + "。先 git add 再 --write，否则这份报告统计的是旧语料，"
+                "提交后就过期（本地绿、CI 红）。",
+                file=sys.stderr,
+            )
+            return 2
         if not args.report_path.exists():
             print(f"缺少 {args.report_path}，先运行 --write", file=sys.stderr)
             return 2
@@ -531,7 +566,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.write:
-        args.report_path.write_text(body, encoding="utf-8")
+        if pending:
+            print(
+                "注意：以下 md 未被索引，本次统计不含它们，git add 后需重新 --write："
+                + "、".join(pending),
+                file=sys.stderr,
+            )
+        args.report_path.write_text(body, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path} ({len(body)} chars)", file=sys.stderr)
         return 0
 

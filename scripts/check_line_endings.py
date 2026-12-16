@@ -8,9 +8,13 @@ still compares stat sizes -- so the worktree reported 192 modified files while
 `git diff` could only show 35. That cost an afternoon to untangle, twice.
 
 The rule this gate enforces: a tracked text file must use the ending it is
-committed with. Three files are committed with CRLF on purpose (they were
+committed with. Two files are committed with CRLF on purpose (they were
 generated on Windows before this rule existed); rewriting them would produce a
 900-line diff that says nothing, so they are listed rather than silently fixed.
+`docs/report-audit.md` used to be a third entry: its writer now passes
+`newline="\n"`, so the file was converted once (172 lines, not 900) and dropped
+from the set. That is the intended way out -- fix the writer, convert once,
+remove the entry -- and it is why the set must only shrink.
 
     python scripts/check_line_endings.py
 """
@@ -26,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # Committed with CRLF. Do not add new entries: fix the writer instead.
 CRLF_BY_DESIGN = {
     "docs/mutation-report.md",
-    "docs/report-audit.md",
     "evals/mutation.json",
 }
 

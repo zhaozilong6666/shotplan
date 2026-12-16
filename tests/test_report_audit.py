@@ -94,3 +94,28 @@ def test_untracked_drafts_are_not_part_of_the_corpus():
     """
     corpus = {"report-audit.md": "x", "__untracked_draft__.md": "y"}
     assert list(ar.tracked_only(corpus)) == ["report-audit.md"]
+
+
+def test_an_untracked_draft_makes_check_fail_instead_of_comparing_stale_numbers(
+    monkeypatch, capsys
+):
+    """The failure this guards against has already happened once for real.
+
+    `--write` ran while three docs were still untracked, so the report said 140
+    documents. Committing it brought the corpus to 143 and the report was stale
+    on arrival: green locally, red in CI, and the message said only "语料变了".
+    """
+    monkeypatch.setattr(ar, "untracked_docs", lambda: ["__draft__.md"])
+    assert ar.main(["--check"]) == 2
+    err = capsys.readouterr().err
+    assert "__draft__.md" in err
+    assert "git add" in err
+
+
+def test_write_says_which_drafts_it_left_out(monkeypatch, capsys, tmp_path):
+    """Writing anyway is allowed -- the report is just not final yet."""
+    target = tmp_path / "report-audit.md"
+    monkeypatch.setattr(ar, "untracked_docs", lambda: ["__draft__.md"])
+    assert ar.main(["--write", "--report-path", str(target)]) == 0
+    assert "__draft__.md" in capsys.readouterr().err
+    assert "\r\n" not in target.read_bytes().decode("utf-8")

@@ -7,14 +7,14 @@
 
 | 承诺 | 证据 | 执行位置 |
 | --- | --- | --- |
-| 1116 个单测通过，覆盖率 ≥85% | `pytest --cov-fail-under=85`，当前 **93%** | CI × Python 3.10–3.13；Windows py3.12 另跑 unit + HTTP smoke |
+| 1118 个单测通过，覆盖率 ≥85% | `pytest --cov-fail-under=85`，当前 **93%** | CI × Python 3.10–3.13；Windows py3.12 另跑 unit + HTTP smoke |
 | 50 道质量门禁 | `make gates`，唯一清单在 Makefile | CI py3.12，25 分钟超时 |
 | 类型与风格 | `ruff check src tests evals scripts` + `mypy` | CI 每个 Python 版本 |
 | 80/80 主集 + 320/320 盲测 | `evals.run_eval` / `case_miner --check` | `make gates` |
 | 门禁自身有效 | 19 处受控变异，19/19 被拦截 | `evals.mutation_lab --check` |
 | 垃圾输入不崩 | 1000 条模糊输入，0 未捕获异常 | `evals.fuzz --check` |
 | 文档不漂移 | `check_doc_claims`（含从 `docs/eval-report.md` 回读的 good/naive/差值）/ `kb --check` / `audit_reports` / 生成物 `git diff` | CI |
-| 行尾不漂移 | `check_line_endings.py` 用 `git ls-files --eol` 比对 index 与 worktree，三个 by-design CRLF 文件显式列出 | `make gates` |
+| 行尾不漂移 | `check_line_endings.py` 用 `git ls-files --eol` 比对 index 与 worktree，两个 by-design CRLF 文件显式列出（该集合只应缩小） | `make gates` |
 
 ## 没有自动保证
 

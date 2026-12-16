@@ -30,6 +30,7 @@
 | L011 | 2026-11-26 | 以为 30s 卡在 commit，writer 内部却没有任何 >1s 日志 | 已记录 |
 | L022 | 2026-12-15 | 记忆探针第一版把「回指提问」当缺口，算出 27.7% | 已修 |
 | L023 | 2026-12-16 | 行尾 CRLF 让 `git status` 报 192 个改动，`git diff` 只有 35 个 | 已修 |
+| L024 | 2026-12-16 | 报告按未跟踪语料生成，提交那一刻就过期，本地绿 CI 红 | 已修 |
 
 ## L001 · 强杀长跑留下临时库
 
@@ -206,6 +207,14 @@
 - **修复**：① `git config core.autocrlf false`；② 对 `git diff --quiet HEAD` 为真的文件执行 `git add`（内容级 no-op，只为刷新 stat）；③ 给三个写入器补 `newline="\n"`：`evals/run_eval.py:473`（`docs/eval-report.md`）、`evals/collect_failures.py:193` 与 `:199`（`evals/failures/cases.jsonl` 与画廊页）；④ 新增 `scripts/check_line_endings.py`，用 `git ls-files --eol` 逐文件比对 index 与 worktree 的行尾，并扫 `docs/*.md` 里未跟踪的 CRLF 报告；⑤ 接成 `make gates` 第 50 道。
 - **验证**：注入验证——把 `docs/lessons.md` 用默认 `newline` 重写（变 CRLF）后门禁报 `FAIL docs/lessons.md: index=lf worktree=crlf` 且退出码 1，还原后 0 处不一致；`make gates` EXIT=0，`pytest` 1116 passed，`git status` modified 与 `git diff` 计数相等。
 - **防复发**：`scripts/check_line_endings.py` 是常规门禁（不是一次性脚本），新写的报告生成器必须传 `newline="\n"`，否则下一次 `make gates` 直接红。另外**不要用 `.gitattributes` + `git add --renormalize .` 事后补行尾规则**——试过一次，`evals/mutation.json` 572/572、`docs/report-audit.md` 171/171、`docs/mutation-report.md` 90/90 行假 diff，等于把噪音放大十倍。
+
+## L024 · 报告统计的是旧语料，一提交就过期
+
+- **症状**：`pytest` 里 `tests/test_report_audit.py::test_the_report_on_disk_matches_the_corpus` 报 `扫描报告 | 143 份（747 KB）` 对 `140 份（733 KB）`，`脚本生成 | 71 份` 对 `69 份`；报告是几分钟前刚 `--write` 出来的，本地 `--check` 通过。
+- **根因**：`scripts/audit_reports.py` 的 `tracked_only()` 只把 `git ls-files docs` 里的文件算进语料，这是对的——审计对象是仓库而不是工作目录。但我 `--write` 时 `docs/` 下还有 3 个 md 没 `git add`，报告按 140 份算；提交动作把这 3 份纳入索引，语料变 143 份，报告在落地那一刻就过期。脚本注释里已经写过这个陷阱，但没有门禁挡住，只靠人记得先 add。
+- **修复**：新增 `untracked_docs()`（`git ls-files --others --exclude-standard docs`，异常时返回空表），`--check` 遇到未跟踪 md 直接退出码 2 并点名文件，`--write` 打印"本次统计不含它们"；顺带给 `--write` 补 `newline="\n"`。补完这一处，`docs/report-audit.md` 就从 `check_line_endings.py` 的 by-design CRLF 白名单里除名了——它此前一直是 L023 那类 CRLF 写入器，只是被白名单挡住没暴露；`newline` 修好后文件一次转成 LF（172 行，不是 900 行），白名单从三个缩到两个。测试两条：`test_an_untracked_draft_makes_check_fail_instead_of_comparing_stale_numbers`、`test_write_says_which_drafts_it_left_out`。
+- **验证**：注入验证——`printf '# 临时草稿\n' > docs/__zz_probe_draft.md` 后 `--check` 退出码 2 并打印 `docs/ 下有未纳入索引的 md：__zz_probe_draft.md。先 git add 再 --write…`；删掉后退出码 0。`pytest tests/test_report_audit.py` 13 passed。
+- **防复发**：凡是"生成物要和语料一起提交"的脚本，都必须自己判断语料是否已经完整纳入索引，不能依赖作者记得先 `git add`；报错要点名缺哪些文件，只说"语料变了"等于没说。
 
 ## 新增一条的模板
 
