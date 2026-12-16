@@ -128,3 +128,42 @@ def test_disk_full_does_not_veto_a_valid_plan():
     assert result.status == "ok", "a valid plan must survive a full disk"
     assert any(issue.code == "PERSISTENCE_FAILED" and issue.severity == "soft"
                for issue in result.validation.issues)
+
+
+def test_the_repository_stores_one_line_ending_per_file():
+    """`git status` reported 192 modified files while `git diff` showed 35.
+
+    Windows `write_text` turns `\\n` into `\\r\\n` unless given `newline="\\n"`;
+    `core.autocrlf` then hid the change from `git diff` while `git status` kept
+    comparing stat sizes. The gate makes the next occurrence fail loudly instead
+    of costing another afternoon.
+    """
+    import scripts.check_line_endings as endings
+
+    problems, scanned = endings.audit()
+    assert scanned > 500, "git ls-files --eol should see the whole repository"
+    assert problems == [], problems
+    assert endings.untracked_generated_docs() == []
+
+
+def test_line_ending_gate_flags_drift_and_respects_the_declared_exceptions(monkeypatch):
+    import scripts.check_line_endings as endings
+
+    fake = "\n".join([
+        "i/lf    w/crlf  attr/                 \tdocs/drifted.md",
+        "i/lf    w/lf    attr/                 \tdocs/fine.md",
+        "i/crlf  w/crlf  attr/                 \tdocs/mutation-report.md",
+        "i/crlf  w/lf    attr/                 \tdocs/mutation-report.md",
+        "i/none  w/none  attr/                 \tvar/ignored.db",
+    ]) + "\n"
+    monkeypatch.setattr(endings, "_git", lambda *args: fake)
+    monkeypatch.setattr(endings, "untracked_generated_docs", lambda: [])
+
+    problems, scanned = endings.audit()
+    assert scanned == 4, "the .db row carries no ending and must be skipped"
+    assert any("docs/drifted.md" in p and "index=lf worktree=crlf" in p for p in problems)
+    assert not any("docs/fine.md" in p for p in problems)
+    assert any("docs/mutation-report.md" in p for p in problems), (
+        "a by-design CRLF file that lost its CRLF still has to be reported"
+    )
+

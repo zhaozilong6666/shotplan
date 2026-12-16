@@ -16,6 +16,8 @@ venv/
 .coverage
 htmlcov/
 evals/out/
+# 本地语料与运行日志（CrossWOZ 39MB test.json、gates.log），不进仓库
+var/
 .DS_Store
 .idea/
 .vscode/

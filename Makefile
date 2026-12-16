@@ -1,6 +1,6 @@
 .PHONY: help robustlab install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
-PYTHON ?= python
+PYTHON ?= $(if $(wildcard .venv/Scripts/python.exe),.venv/Scripts/python.exe,python)
 B ?= evals/out/latest.json
 URL ?= https://shotplan-demo-lydp.onrender.com
 
@@ -165,6 +165,9 @@ gates:
 	$(PYTHON) -m evals.product_lab --check
 	$(PYTHON) -m evals.domain_portability --check
 	$(PYTHON) -m evals.multi_turn_lab --check
+	$(PYTHON) -m evals.memory_probe --check
+	$(PYTHON) -m evals.tradeoff_lab --check
+	$(PYTHON) -m evals.preflight_gen_lab --check
 	$(PYTHON) -m evals.repair_attribution --check
 	$(PYTHON) scripts/check_knowledge_freshness.py --max-age-days 180
 	$(PYTHON) scripts/check_snapshot_hygiene.py
@@ -194,6 +197,7 @@ gates:
 	$(PYTHON) -m evals.policy_lab --check
 	$(PYTHON) -m evals.agent_lab --check
 	$(PYTHON) -m evals.generality_lab --check
+	$(PYTHON) scripts/check_line_endings.py
 
 kb:
 	$(PYTHON) scripts/kb.py --write
