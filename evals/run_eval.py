@@ -474,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
             build_report(good, naive, good_cases, naive_cases, comparison,
                          payload["thresholds"], prompt_version),
             encoding="utf-8",
+            newline="\n",
         )
 
     if not args.quiet:

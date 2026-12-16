@@ -21,7 +21,7 @@
 ### `TRANSFER_BUFFER`
 
 - 用例：`C06`（conflict）  ｜  该次得分 `0.19`
-- 判定：从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场
+- 判定：从 big_wild_goose_pagoda 到 nonexistent_palace 只留了 0 分钟转场（知识库估算至少 20 分钟）
 - 期望：>= 20 min
 - 修复建议：在两段拍摄之间插入一个 travel 时间块
 

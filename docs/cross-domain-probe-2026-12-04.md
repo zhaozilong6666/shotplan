@@ -2,7 +2,7 @@
 
 - 日期：2026-12-04
 - 语料：KdConv（清华 CoAI，真人对话，旅游/电影/音乐三域）+ CrossWOZ（北京旅游）
-- 工具：`python -m evals.real_utterance_probe --text-file <每行一句>`
+- 工具：`evals/real_utterance_probe.py`（命令：`python -m evals.real_utterance_probe --text-file <每行一句>`）
 
 ## 为什么还要换数据源
 

@@ -28,6 +28,8 @@
 | L020 | 2026-11-28 | 默认持久化三处不一致，unit 还建议 sync 时开 4 worker | 已修 |
 | L021 | 2026-11-30 | 交互演示 `data.js` 带随机 request_id，每次构建都漂移 | 已修 |
 | L011 | 2026-11-26 | 以为 30s 卡在 commit，writer 内部却没有任何 >1s 日志 | 已记录 |
+| L022 | 2026-12-15 | 记忆探针第一版把「回指提问」当缺口，算出 27.7% | 已修 |
+| L023 | 2026-12-16 | 行尾 CRLF 让 `git status` 报 192 个改动，`git diff` 只有 35 个 | 已修 |
 
 ## L001 · 强杀长跑留下临时库
 
@@ -197,6 +199,14 @@
 - **验证**：连续两次 `--write` 后再 `--check` 为 current；40/40 门禁 + demo-check 通过。
 - **防复发**：任何“由运行生成再提交”的静态数据，先剔除时间戳/随机 ID，再加 `--check`。
 
+## L023 · 行尾把 192 个文件变成“已修改”，而 diff 里只有 35 个
+
+- **症状**：`git status --short | grep -c "^ M"` 报 **192**，`git diff --name-only` 只有 **35**；`git diff --stat` 一度显示 34 文件 4894 行增删，`git diff --ignore-all-space` 只剩 142 行。抽样 `CHANGELOG.md`、`demo/app.js` 与 `git show HEAD:` 逐字节相同，`git diff --exit-code HEAD -- CHANGELOG.md` 退出码 0，但 `git status` 仍说它改了。
+- **根因**：Windows 上 `Path.write_text(text)` 的 `newline` 默认是 `None`，会把 `\n` 写成 `\r\n`；仓库里 107 处 `write_text(` 只有 23 处显式传了 `newline=`。系统级 `D:/git/Git/etc/gitconfig` 里 `core.autocrlf=true`，归一化后内容哈希与 HEAD 相同，`git diff` 算不出差异；而索引里记的 stat 大小是 CRLF 时代的，`git status` 拿它比对就判脏。**同一份文件，status 说改了、diff 说没改。**
+- **修复**：① `git config core.autocrlf false`；② 对 `git diff --quiet HEAD` 为真的文件执行 `git add`（内容级 no-op，只为刷新 stat）；③ 给三个写入器补 `newline="\n"`：`evals/run_eval.py:473`（`docs/eval-report.md`）、`evals/collect_failures.py:193` 与 `:199`（`evals/failures/cases.jsonl` 与画廊页）；④ 新增 `scripts/check_line_endings.py`，用 `git ls-files --eol` 逐文件比对 index 与 worktree 的行尾，并扫 `docs/*.md` 里未跟踪的 CRLF 报告；⑤ 接成 `make gates` 第 50 道。
+- **验证**：注入验证——把 `docs/lessons.md` 用默认 `newline` 重写（变 CRLF）后门禁报 `FAIL docs/lessons.md: index=lf worktree=crlf` 且退出码 1，还原后 0 处不一致；`make gates` EXIT=0，`pytest` 1116 passed，`git status` modified 与 `git diff` 计数相等。
+- **防复发**：`scripts/check_line_endings.py` 是常规门禁（不是一次性脚本），新写的报告生成器必须传 `newline="\n"`，否则下一次 `make gates` 直接红。另外**不要用 `.gitattributes` + `git add --renormalize .` 事后补行尾规则**——试过一次，`evals/mutation.json` 572/572、`docs/report-audit.md` 171/171、`docs/mutation-report.md` 90/90 行假 diff，等于把噪音放大十倍。
+
 ## 新增一条的模板
 
 ```markdown
@@ -208,3 +218,15 @@
 - **验证**：
 - **防复发**：
 ```
+L022 · 测量前先读样例，分类口径对齐被测对象
+
+- **症状**：`evals/memory_probe.py` 首版把 CrossWOZ 里「这家店什么时候营业」这类
+  回指提问计入「记忆缺口」，得出 27.7%，偏大一个数量级。
+- **根因**：分类口径没有对齐意图分流的语义——`classify()` 只分了「自足 / 上下文」，
+  而上下文里提问与修改是两回事：提问被拒答本来就是对的（`followup.py` 判 question），
+  记忆帮不上忙；只有「回指修改被拒答」才是真缺口。
+- **修复**：分类改为四分法（自足 / 回指提问 / 回指修改 / 回指存疑），缺口只算回指修改；
+  实测从 314 条降到 10 条下界（0.4%）。
+- **验证**：`docs/memory-probe-2026-12-15.md`；`make gates` 全绿。
+- **防复发**：任何测量脚本写分类逻辑前，先抽 20 条真实样本人工看一遍再定口径；
+  词表用「也 / 吧 / 再」这类口语助词当修改动词会误伤信息请求。

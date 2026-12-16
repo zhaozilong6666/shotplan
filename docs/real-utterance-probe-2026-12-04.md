@@ -2,7 +2,7 @@
 
 - 日期：2026-12-04
 - 语料：CrossWOZ（清华 CoAI，中文任务型对话，北京旅游场景）
-- 工具：`python -m evals.real_utterance_probe --corpus var/crosswoz/test.json`
+- 工具：`evals/real_utterance_probe.py`（命令：`python -m evals.real_utterance_probe --corpus var/crosswoz/test.json`）
 - 规模：500 段对话，4238 条用户话术，取 ≤25 字共 **2265 条**
 
 ## 为什么换数据源

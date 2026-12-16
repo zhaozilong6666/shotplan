@@ -9,16 +9,16 @@
 
 | 项 | 值 |
 | --- | ---: |
-| 参与统计的文档 | 98 |
+| 参与统计的文档 | 101 |
 | 引用失效 | **0**（另有 4 处登记豁免） |
-| 证据类型：实证 / 可复核 / 纯叙述 | 26 / 54 / 18 |
-| 引用实验编号的文档 | 16 |
-| 引用测量脚本或快照的文档 | 22 |
-| 实验台账 | 55 条，其中未结 0 条 |
-| 决策索引 | 22/23 份 ADR |
+| 证据类型：实证 / 可复核 / 纯叙述 | 29 / 62 / 10 |
+| 引用实验编号的文档 | 18 |
+| 引用测量脚本或快照的文档 | 35 |
+| 实验台账 | 57 条，其中未结 0 条 |
+| 决策索引 | 24/24 份 ADR |
 | 无文档解释的规则 | 0/17 |
 | 被实验检验过门槛的规则 | 3/17 |
-| CI 门禁 | 46 道 |
+| CI 门禁 | 50 道 |
 
 ## 引用失效
 
@@ -35,12 +35,13 @@
 
 | 类型 | 含义 | 数量 |
 | --- | --- | ---: |
-| 实证 | 引用了已结案的实验，结论可回溯到产物 | 26 |
-| 可复核 | 引用了存在的代码或文件 | 54 |
-| 纯叙述 | 没有机械可核验的锚点 | 18 |
+| 实证 | 引用了已结案的实验，结论可回溯到产物 | 29 |
+| 可复核 | 引用了存在的代码或文件 | 62 |
+| 纯叙述 | 没有机械可核验的锚点 | 10 |
 
 纯叙述文档（不等于错，但不能自动复核）：
 
+- `AGENTS.md`
 - `docs/adr/0001-core-zero-dependency.md`
 - `docs/adr/0003-exact-retrieval-over-vectors.md`
 - `docs/adr/0004-versioned-prompts.md`
@@ -49,28 +50,15 @@
 - `docs/adr/0015-reproducible-run-trace.md`
 - `docs/adr/0022-constraint-graph.md`
 - `docs/adr/0023-followup-default-rules.md`
-- `docs/cross-domain-probe-2026-12-04.md`
-- `docs/measurement.md`
 - `docs/p1-multi-turn-acceptance.md`
-- `docs/problem-and-metrics.md`
-- `docs/real-model-smoke-2026-11-16.md`
-- `docs/real-utterance-probe-2026-12-04.md`
-- `docs/redteam-analysis.md`
-- `docs/repair-experiment.md`
-- `docs/router-validation.md`
-- `docs/soak-partial-4h24.md`
 
 ## 实验台账
-
-无法判定的记录（写法问题，不是数据问题）：
-
-- `E08`: expect 里含「或」：两个可能指标等于没有指标
 
 台账里没有未结项。
 
 ## 决策索引
 
-已索引 22 / 23 份 ADR（96%）。未索引的 ADR 不是错的，只是还没有写出「什么情况下该推翻它」。
+已索引 24 / 24 份 ADR（100%）。未索引的 ADR 不是错的，只是还没有写出「什么情况下该推翻它」。
 
 | 决策 | ADR | 依据 | 案例 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -96,6 +84,8 @@
 | D20 | `docs/adr/0020-domain-pack.md` | — | — | active |
 | D21 | `docs/adr/0021-plan-ir.md` | — | — | active |
 | D22 | `docs/adr/0022-constraint-graph.md` | — | — | active |
+| D23 | `docs/adr/0023-followup-default-rules.md` | — | — | active |
+| D24 | `docs/adr/0024-preflight-cost-floor.md` | — | `E57` | active |
 
 ## 规则覆盖
 

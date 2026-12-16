@@ -24,6 +24,7 @@
 | 知识库不会悄悄过期 | `check_knowledge_freshness.py`，超 180 天 CI 红 |
 | 快照无法悄悄含凭据 | `check_snapshot_hygiene.py`，历史例外显式列出 |
 | 门禁数量与文档不会漂移 | `check_gate_count.py` 让 README 的声明与 Makefile 同源 |
+| 行尾不会悄悄漂移 | `check_line_endings.py` 比对 index 与 worktree，CRLF 例外显式列出 |
 | Prometheus 抓取与告警配置 | `deploy/prometheus/`：15s 抓取、5 条告警；规则由 `docs/slo.md` 生成，`check_deploy_config.py` 校验结构与指标名 |
 | 质量与成本可见 | `make gates` 全过、mypy/ruff 干净、全量测试通过 |
 | 有可报警的线 | SLO 由 7 份快照推出，附 PromQL 与告警规则 |

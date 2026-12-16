@@ -193,10 +193,11 @@ def main(argv: list[str] | None = None) -> int:
     args.cases_path.write_text(
         "\n".join(json.dumps(r, ensure_ascii=False, sort_keys=True) for r in records) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     if args.write_report:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(build_gallery(records), encoding="utf-8")
+        args.report_path.write_text(build_gallery(records), encoding="utf-8", newline="\n")
 
     counts = Counter(r["code"] for r in records)
     print(f"failures: {len(records)} records, {len(counts)} distinct codes")

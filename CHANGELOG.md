@@ -98,6 +98,18 @@
 
 ### Added
 
+- **行尾一致性门禁（2026-12-16）**：`git status` 报 192 个 modified 而 `git diff` 只有 35 个，
+  抽样文件与 HEAD 逐字节相同。根因是 Windows 上 `Path.write_text` 的 `newline` 默认 `None`
+  会把 `\n` 写成 `\r\n`，而 `core.autocrlf=true` 让内容归一化后与 HEAD 同哈希——
+  `git diff` 算不出差异，`git status` 却拿 CRLF 时代的 stat 大小判脏。修掉三个写入器
+  （`evals/run_eval.py`、`evals/collect_failures.py`、`evals/preflight_gen_lab.py`、
+  `evals/tradeoff_lab.py`、`evals/memory_probe.py`）的 `newline`，并新增
+  `scripts/check_line_endings.py`：用 `git ls-files --eol` 逐文件比对 index 与 worktree，
+  三个 HEAD 本就是 CRLF 的生成物显式列为 by-design，未跟踪的 CRLF 报告也一并扫出。
+  接成 `make gates` 第 50 道（`gate_count` 49 → 50），文档与作品集里的门禁数、
+  单测数（1114 → 1116）同步。注入验证：把 `docs/lessons.md` 写成 CRLF 后门禁红并退出 1，
+  还原后 0 处不一致。记录见 [lessons.md](docs/lessons.md) L023。
+
 - **stop 分支有证据了（2026-12-08）**：决策表 14 → 17 条，新增一组对照（同一 brief、
   只换生成器）：naive → plan→stop/failed，good → plan→deliver，naive + 不可行 brief →
   negotiate（先判可行再生成）。A15 的理由锚定真实模型 80 例里的 C28/C62（修 1 次仍不合格），

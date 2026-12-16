@@ -3,7 +3,7 @@
 > **本次目的**：知识库扩到 6 城后，第一次用真实模型跑一遍产品链路，确认「零依赖可运行」不是唯一优点——也要知道换真模型会掉多少分。
 > **不能外推**：只有 8 例（smoke），且样本构成与全量不同；结论仅用于「真实模型 vs 规则规划器」的相对比较，不代表整体通过率。
 
-命令：`python -m evals.real_model_lab --profile smoke --concurrency 4 --write` ｜ 数据源：本次运行的临时快照（`evals/out/` 不入库，如需复跑见上方命令） ｜ 历史对照：[real-model-comparison.md](real-model-comparison.md)
+命令：`python -m evals.real_model_lab --profile smoke --concurrency 4 --write` ｜ 数据源：本次运行的临时快照（`evals/out/` 不入库；生成器 `evals/real_model_lab.py`，如需复跑见上方命令） ｜ 历史对照：[real-model-comparison.md](real-model-comparison.md)
 
 模型 `deepseek-v4.1-flash`（<relay-base-url>（私有中转站，不公开），temperature 0.2，并发 4）｜ prompt `planner-v2` ｜ 实际分布：`planner-v2` × 8 ｜ 8 个用例，其中 7 个需要生成方案
 

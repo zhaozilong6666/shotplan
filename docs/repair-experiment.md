@@ -37,4 +37,4 @@
 python -m evals.repair_lab --write-report
 ```
 
-报告与 `evals/out/repair-experiment.json` 均由代码生成，请勿手工编辑。
+报告与 `evals/out/repair-experiment.json` 均由 `evals/repair_lab.py` 生成，请勿手工编辑。
