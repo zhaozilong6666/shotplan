@@ -110,3 +110,24 @@ def test_ir_json_round_trip_is_idempotent():
     once = PlanIR.from_dict(ir.to_dict())
     twice = PlanIR.from_dict(once.to_dict())
     assert once.to_dict() == twice.to_dict()
+
+
+def test_round_trip_keeps_the_order_the_plan_cites_its_sources_in():
+    """Sorted refs made `to_plan(to_ir(p)) != p` on every offline plan.
+
+    The values matched, so the rule-level dual run stayed green and the
+    round-trip contract quietly stopped holding: the plan cites styling first
+    and locations after, and rebuilding it re-sorted the list. Evidence order
+    is the only surviving record of that order, so the adapter must read it
+    back rather than sort.
+    """
+    plan = _plan()
+    plan.source_refs = ["styles.json#tang", "locations.json#city_wall"]
+    rebuilt = to_plan(to_ir(plan, _request()))
+    assert rebuilt.source_refs == ["styles.json#tang", "locations.json#city_wall"]
+
+
+def test_round_trip_is_field_identical_not_just_value_identical():
+    plan = _plan()
+    plan.source_refs = ["styles.json#tang", "locations.json#city_wall"]
+    assert to_plan(to_ir(plan, _request())).to_dict() == plan.to_dict()

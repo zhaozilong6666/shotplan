@@ -6,6 +6,19 @@
 
 ### Fixed
 
+- **IR round-trip 丢掉来源引用顺序（2026-12-16）**：`to_plan(to_ir(plan))` 在
+  **69 个可生成的离线方案上全部**与原方案不等，唯一差异字段是 `source_refs`——
+  值集合完全一致，只是被重新排序（`['styles.json#tang', 'locations.json#guangren_temple']`
+  变成 `['locations.json#guangren_temple', 'styles.json#tang']`）。根因是
+  `src/shotplan/ir/travel.py` 的 `to_plan()` 用
+  `sorted({item.ref for item in ir.evidence ...})` 重建，把 `to_ir()` 按 slot 顺序
+  建立的 evidence 顺序丢了。为什么两道检查都没报：`evals/ir_dual_run.py` 只比对
+  **硬约束码集合**（规则不看 ref 顺序），`tests/test_plan_ir.py` 只断言了
+  `slots[0].source_refs`，没人断言 plan 级。现在 `to_plan()` 改走新的
+  `_evidence_refs_in_order()` 按 evidence 顺序去重还原（已验证 evidence 顺序在
+  69/69 上与原 `source_refs` 顺序一致），`ir_dual_run` 增加 round-trip 逐字段比对，
+  `tests/test_plan_ir.py` 补 2 条回归测试（去掉修复后两条都红）。
+
 - **报告按未跟踪语料生成，提交那一刻就过期（2026-12-16）**：`--write` 跑的时候
   `docs/` 下还有 3 个 md 没 `git add`，报告按 140 份算；提交动作把它们纳入索引后
   语料变 143 份，`tests/test_report_audit.py` 立刻报 `扫描报告 | 143 份` 对 `140 份`。

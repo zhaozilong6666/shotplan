@@ -86,6 +86,25 @@ def to_ir(plan: Plan, request: PlanRequest | None = None) -> PlanIR:
     )
 
 
+def _evidence_refs_in_order(ir: PlanIR) -> list[str]:
+    """Plan-level refs in the order the plan cites them, not sorted.
+
+    `to_ir` builds evidence slot by slot, so its order is the order the plan
+    cites its sources (styling ref first, then locations). Sorting here made
+    `to_plan(to_ir(plan)) != plan` on 69 of 69 offline plans -- the values
+    matched, only the order moved -- which quietly broke the round-trip
+    contract P1 rests on. Evidence order is the only surviving record of the
+    original order, so read it back instead of re-sorting.
+    """
+    seen: set[str] = set()
+    refs: list[str] = []
+    for item in ir.evidence:
+        if item.kind == "source_ref" and item.ref and item.ref not in seen:
+            seen.add(item.ref)
+            refs.append(item.ref)
+    return refs
+
+
 def to_plan(ir: PlanIR) -> Plan:
     ir.validate()
     if ir.domain != "travel":
@@ -122,7 +141,7 @@ def to_plan(ir: PlanIR) -> Plan:
         total_cost_cny=int(total if total is not None else sum(slot.cost_cny for slot in slots)),
         alternatives=list(metadata.get("alternatives") or []),
         assumptions=list(ir.assumptions),
-        source_refs=sorted({item.ref for item in ir.evidence if item.kind == "source_ref"}),
+        source_refs=_evidence_refs_in_order(ir),
         provider=str(metadata.get("provider", "mock")),
         prompt_version=str(metadata.get("prompt_version", "planner-v1")),
     )
