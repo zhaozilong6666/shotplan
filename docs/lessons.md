@@ -216,6 +216,14 @@
 - **验证**：注入验证——`printf '# 临时草稿\n' > docs/__zz_probe_draft.md` 后 `--check` 退出码 2 并打印 `docs/ 下有未纳入索引的 md：__zz_probe_draft.md。先 git add 再 --write…`；删掉后退出码 0。`pytest tests/test_report_audit.py` 13 passed。
 - **防复发**：凡是"生成物要和语料一起提交"的脚本，都必须自己判断语料是否已经完整纳入索引，不能依赖作者记得先 `git add`；报错要点名缺哪些文件，只说"语料变了"等于没说。
 
+## L025 · 文档承诺了一个不存在的 flag，两个月没人发现
+
+- **症状**：`docs/FRAMEWORK.md:121` 把「`plan --ir` 只读输出，API 行为不变」列为 P1 交付项，而 `rg -n -- "--ir"` 全仓**只命中这一行文档**，`src/shotplan/cli.py` 的 `plan` 子命令里没有这个参数。读者照着敲就是 `error: unrecognized arguments: --ir`。
+- **根因**：不是「忘了实现」，而是**承诺与实现之间没有任何机械连接**。这行只出现在一个地方，没有测试引用它、没有门禁扫它、跑 CLI 的人不会去敲一个自己没见过的 flag——于是它可以长期为假而不触发任何信号。人工 review 也拦不住：检查者读的是 diff，不是「文档 vs argparse」的全集比对。
+- **修复**：两头都补。① 实现 `--ir`：`src/shotplan/cli.py` 新增 `_emit_plan_ir(result, args)`，经 `shotplan.ir.travel.to_ir` 输出 `ir/1` 只读视图，`--out` 写 IR、`--persist` 照常写历史，`status != "ok"` 或没有 slots 时向 stderr 说明并退回普通报告，退出码语义不变（infeasible 仍是 3，硬约束不过仍是 2）。② 新增 `scripts/check_doc_flags.py`：从 `build_parser()` 的 `_SubParsersAction` 直接读每个子命令真实的 `option_strings`（不 grep `add_argument`，这样别名、parent parser、默认值全都自动跟上），再扫全部 `*.md` 比对，不一致退出 1。接成 `make gates` 第 51 道。
+- **验证**：注入验证两次。① 删掉 `--ir` 的 `add_argument` 块 → 门禁点名 `docs/FRAMEWORK.md` 与 `docs/runbook.md` 并退出 1，还原后 0 处；② 第一版门禁只认 `shotplan.cli <sub> --flag` 前缀写法，而 FRAMEWORK 写的是裸代码段 `` `plan --ir` ``——**门禁在真正出问题的那处是瞎的**，补上 `SPAN` 匹配后两种写法都能抓到。`tests/test_boundaries.py` 两条测试锁住两种写法与「仓库当前全绿」。
+- **防复发**：文档里出现「某个命令支持某个 flag」时，先跑一次确认它真的能解析，再把这句话写进去；一个只被文档提到一次的接口，默认当成不存在。凡是有单一事实源的东西（argparse、schema、枚举），都值得一条从事实源出发的反向扫描门禁——正向的「实现有没有测试」拦不住「文档写了没实现」。
+
 ## 新增一条的模板
 
 ```markdown

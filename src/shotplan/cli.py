@@ -114,13 +114,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
         provider = build_provider(settings)
     store = RunStore(settings.db_path) if args.persist else None
     result = run_plan(request, provider=provider, store=store, settings=settings)
-    if args.json:
+    if args.ir:
+        _emit_plan_ir(result, args)
+    elif args.json:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         _print_plan(result)
-    if args.out:
-        from pathlib import Path
-
+    if args.out and not args.ir:
         Path(args.out).write_text(
             json.dumps(result.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -128,6 +128,36 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if result.status == "infeasible":
         return 3
     return 0 if result.validation.hard_pass else 2
+
+
+def _emit_plan_ir(result: Any, args: argparse.Namespace) -> None:
+    """Print the plan as Plan IR instead of the plan itself.
+
+    Read-only view: the plan has already been generated and validated exactly
+    as it would be without `--ir`, so a caller can diff the IR against the
+    normal output without the flag changing behaviour. An infeasible or failed
+    run has no slots to translate, and an IR built from an empty plan would
+    read as "a plan with nothing in it" rather than "no plan" -- so that case
+    falls back to the ordinary report instead of emitting a misleading shell.
+    """
+    if result.status != "ok" or not result.plan.slots:
+        print(
+            f"--ir: 本次没有可翻译的方案（status={result.status}），以下为普通输出。",
+            file=sys.stderr,
+        )
+        _print_plan(result)
+        return
+    from .ir.travel import to_ir
+
+    ir = to_ir(result.plan, result.request)
+    payload = json.dumps(ir.to_dict(), ensure_ascii=False, indent=2)
+    if getattr(args, "out", None):
+        from pathlib import Path
+
+        Path(args.out).write_text(payload + "\n", encoding="utf-8", newline="\n")
+        print(f"已写入 {args.out}")
+        return
+    print(payload)
 
 
 def _request_from_args(args: argparse.Namespace) -> PlanRequest:
@@ -351,6 +381,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--avoid", default="")
     p.add_argument("--mock-mode", choices=["good", "naive"], help="强制使用离线 mock")
     p.add_argument("--json", action="store_true", help="输出完整 JSON")
+    p.add_argument(
+        "--ir",
+        action="store_true",
+        help="输出 Plan IR（只读视图；方案本身照常生成与校验）",
+    )
     p.add_argument("--out", help="把结果写入文件")
     p.add_argument("--persist", action="store_true", help="写入 SQLite 运行历史")
     p.set_defaults(func=cmd_plan)

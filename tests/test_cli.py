@@ -15,6 +15,8 @@ import pytest
 
 from shotplan import cli
 from shotplan.config import ConfigError
+from shotplan.ir.model import PlanIR
+from shotplan.ir.travel import to_plan
 
 
 @pytest.fixture(autouse=True)
@@ -85,6 +87,64 @@ def test_plan_out_writes_the_full_result(tmp_path, capsys):
     assert f"已写入 {target}" in out
     payload = json.loads(target.read_text(encoding="utf-8"))
     assert payload["plan"]["plan_id"]
+
+
+# --- plan --ir ---
+
+
+def test_plan_ir_prints_a_plan_ir_not_a_result(capsys):
+    code, out = _plan(capsys, "--ir")
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["domain"] == "travel"
+    assert payload["schema_version"]
+    assert "actions" in payload and payload["actions"]
+    # The result envelope must not leak in: `status`/`validation` only exist on
+    # PlanResult, so their presence would mean --ir printed the wrong object.
+    assert "validation" not in payload and "status" not in payload
+
+
+def test_plan_ir_reads_back_into_the_same_plan(capsys):
+    """`--ir` is a view of the plan, so reading it back must rebuild the plan.
+
+    This is the P1 acceptance criterion (IR round-trip idempotent) exercised
+    through the surface a user actually touches, not just through the adapter.
+    """
+    code, out = _plan(capsys, "--ir")
+    assert code == 0
+    ir = PlanIR.from_dict(json.loads(out))
+    rebuilt = to_plan(ir)
+    assert rebuilt.slots and rebuilt.plan_id
+    assert rebuilt.total_cost_cny == sum(slot.cost_cny for slot in rebuilt.slots)
+
+
+def test_plan_ir_is_read_only_and_keeps_the_normal_exit_code(capsys):
+    plain_code, plain_out = _plan(capsys)
+    ir_code, ir_out = _plan(capsys, "--ir")
+    assert ir_code == plain_code == 0
+    assert ir_out != plain_out
+    assert "硬约束" not in ir_out
+
+
+def test_plan_ir_out_writes_the_ir_not_the_result(tmp_path, capsys):
+    target = tmp_path / "ir.json"
+    code = cli.main(["plan", "--mock-mode", "good", "--ir", "--out", str(target)])
+    out, _err = capsys.readouterr()
+    assert code == 0
+    assert f"已写入 {target}" in out
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    assert payload["domain"] == "travel"
+    assert "plan" not in payload
+
+
+def test_plan_ir_falls_back_to_the_report_when_there_is_no_plan(capsys):
+    """An infeasible run has no slots; an empty IR would read as a real plan."""
+    code = cli.main(["plan", "--mock-mode", "good", "--ir", "--city", "atlantis"])
+    out, err = capsys.readouterr()
+    assert code == 3
+    assert "没有可翻译的方案" in err
+    assert "UNSUPPORTED_CITY" in out
+    assert not out.lstrip().startswith("{")
 
 
 # --- fragility ---

@@ -118,7 +118,10 @@
 - `PlanIR` 数据模型与 JSON schema；
 - 旅拍 `Plan` ↔ IR 双向适配器；
 - 至少 6 条核心规则在 IR 上重写并双跑比对；
-- `plan --ir` 只读输出，API 行为不变。
+- `plan --ir` 只读输出，API 行为不变。✅ 已实现（`src/shotplan/cli.py`
+  `_emit_plan_ir`）：方案照常生成与校验，只是把 `Plan` 翻成 `PlanIR` 打印；
+  不可满足/失败时退回普通报告并说明原因，不输出空壳 IR。测试见
+  `tests/test_cli.py` 的 `--- plan --ir ---` 一节。
 
 验收：
 

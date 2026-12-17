@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 143 份（749 KB） |
+| 扫描报告 | 143 份（752 KB） |
 | 脚本生成 | 71 份，来自 43 个生成器 |
 | 人写报告 | 72 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -71,7 +71,7 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.673 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.672 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.661 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.583 | 部分重叠：只核对数字是否互相矛盾 |
 
@@ -103,8 +103,8 @@
 | `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
-| `plan-ir.md` | 0.868 | `FRAMEWORK.md` | 0.132 |
 | `city-coverage.md` | 0.865 | `evaluation.md` | 0.135 |
+| `plan-ir.md` | 0.863 | `FRAMEWORK.md` | 0.137 |
 | `agent-decider-ab.md` | 0.863 | `real-robustness.md` | 0.137 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
 | `baseline-compare.md` | 0.853 | `measurement.md` | 0.147 |
@@ -114,8 +114,8 @@
 - `constraint-hybrid-blind-2026-12-02.md` — 0.467，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.533）
 - `constraint-hybrid-v4-2026-12-03.md` — 0.467，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.533）
 - `real-model-baseline-2026-11-16.md` — 0.339，最近邻 `real-model-light-fix-2026-11-16.md`（0.661）
-- `real-model-light-fix-2026-11-16.md` — 0.327，最近邻 `real-model-smoke-2026-11-16.md`（0.673）
-- `real-model-smoke-2026-11-16.md` — 0.327，最近邻 `real-model-light-fix-2026-11-16.md`（0.673）
+- `real-model-light-fix-2026-11-16.md` — 0.328，最近邻 `real-model-smoke-2026-11-16.md`（0.672）
+- `real-model-smoke-2026-11-16.md` — 0.328，最近邻 `real-model-light-fix-2026-11-16.md`（0.672）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -169,4 +169,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`fb8567f238bcefe1`（内容变化时此值必变）_
+_语料指纹：`a8a99ea55686ceec`（内容变化时此值必变）_

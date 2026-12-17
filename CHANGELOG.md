@@ -119,6 +119,21 @@
 
 ### Added
 
+- **`plan --ir` 与「文档里的 flag 必须真能解析」门禁（2026-12-17）**：
+  `docs/FRAMEWORK.md:121` 把 `plan --ir` 写成 P1 交付项，而代码里根本没有这个 flag
+  （`rg -- "--ir"` 全仓只命中那一行文档）。缺 flag 只是症状，病是**没有任何机制发现
+  文档承诺了不存在的东西**：它只出现在一处，没有测试、没有门禁、读代码的人也碰不到。
+  现在 `src/shotplan/cli.py` 的 `plan` 子命令有了 `--ir`（`_emit_plan_ir()`：走
+  `shotplan.ir.travel.to_ir` 输出 `ir/1` 只读视图，`--out` 写 IR 文件，`--persist`
+  照常写历史；`status != "ok"` 或没有 slots 时向 stderr 说明并退回普通报告，
+  退出码语义完全不变）。新增 `scripts/check_doc_flags.py`：直接从
+  `build_parser()` 读每个子命令的真实 option_strings，再扫全部 `*.md` 里的两种引用
+  写法（`shotplan.cli <sub> --flag` 与裸代码段 `` `plan --ir` ``），比对不一致即退出 1。
+  接成 `make gates` 第 51 道（`gate_count` 50 → 51），门禁数、单测数（1125 → 1127）
+  同步。注入验证：① 删掉 `--ir` 后门禁点名两处文档（`docs/FRAMEWORK.md`、
+  `docs/runbook.md`）并退出 1，还原后 0 处；② 只认带前缀的写法时漏掉 FRAMEWORK 那行，
+  补上裸代码段匹配后两种写法都能抓到（`tests/test_boundaries.py` 两条测试锁住）。
+
 - **行尾一致性门禁（2026-12-16）**：`git status` 报 192 个 modified 而 `git diff` 只有 35 个，
   抽样文件与 HEAD 逐字节相同。根因是 Windows 上 `Path.write_text` 的 `newline` 默认 `None`
   会把 `\n` 写成 `\r\n`，而 `core.autocrlf=true` 让内容归一化后与 HEAD 同哈希——

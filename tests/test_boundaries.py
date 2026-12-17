@@ -112,6 +112,38 @@ def test_snapshot_hygiene_gate_catches_new_but_not_legacy():
     assert not hygiene.FULL_URL.search("HTTP 502 from relay.example: boom")
 
 
+def test_doc_flags_gate_reads_both_citation_forms():
+    """`plan --ir` was documented for weeks before the flag existed.
+
+    The gate is only worth its runtime if it sees the bare code-span form too:
+    FRAMEWORK.md wrote `plan --ir`, not `python -m shotplan.cli plan --ir`, so a
+    prefix-only matcher would have missed the one citation that was wrong.
+    """
+    import scripts.check_doc_flags as flags
+
+    known = flags.parser_flags()
+    assert "plan" in known and "--ir" in known["plan"]
+
+    bare = flags.citations("- `plan --ir` 只读输出", known)
+    assert ("plan", "--ir") in [(sub, flag) for sub, flag, _ in bare]
+
+    full = flags.citations("| x | `python -m shotplan.cli plan --ir` |", known)
+    assert ("plan", "--ir") in [(sub, flag) for sub, flag, _ in full]
+
+    # A flag that is not on the parser must still be reported, not filtered out.
+    bogus = flags.citations("- `plan --not-a-real-flag`", known)
+    assert ("plan", "--not-a-real-flag") in [(sub, flag) for sub, flag, _ in bogus]
+
+
+def test_doc_flags_gate_is_green_on_the_real_repository():
+    import scripts.check_doc_flags as flags
+
+    problems, scanned, cited = flags.audit()
+    assert scanned >= 100
+    assert cited >= 30
+    assert problems == [], problems
+
+
 def test_disk_full_does_not_veto_a_valid_plan():
     """_safe_save used to catch only StorageError; ENOSPC escaped as OSError."""
     import errno

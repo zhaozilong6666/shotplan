@@ -7,6 +7,7 @@
 | 生成一份方案 | `python -m shotplan.cli plan` |
 | 看一个不可满足需求如何被拒绝 | `python -m shotplan.cli plan --budget 100`（退出码 3） |
 | 输出 JSON 并存文件 | `python -m shotplan.cli plan --json --out result.json --persist` |
+| 把方案看成 Plan IR（只读） | `python -m shotplan.cli plan --ir`（`--out` 写 IR，`--persist` 照常写历史） |
 | 看全部规则 | `python -m shotplan.cli rules` |
 | 看当前配置（隐藏密钥） | `python -m shotplan.cli config` |
 | 看运行历史 | `python -m shotplan.cli history --limit 10` |
