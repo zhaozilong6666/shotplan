@@ -23,7 +23,7 @@ Hanfu travel photography was chosen because its constraints are real: golden-hou
 | Quality | Try another prompt | 17 deterministic rules + dimension scores |
 | Impossible brief | Fabricate a plan anyway | Pre-generation check returns reasons, gaps, suggestions and theoretical minimums |
 | Failure handling | Regenerate once | Validation report becomes a repair hint; **worse drafts are rejected** |
-| Evidence | Screenshots | 80 regression cases + 320 holdout briefs + real HTTP load test + three-arm persistence experiment + 46 CI gates (heavy gates run on one Python version) |
+| Evidence | Screenshots | 80 regression cases + 320 holdout briefs + real HTTP load test + three-arm persistence experiment + 55 CI gates (heavy gates run on one Python version) |
 | Gate validity | "CI is green" | 19 injected mutations must all be caught by the real gate |
 | Unseen inputs | One hand-written suite | 320 mined holdout briefs, kept separate so baselines stay comparable |
 | Grounding | None | Every location id must exist in the knowledge base |
@@ -162,7 +162,7 @@ shotplan/
 │   └── cli.py         # CLI entry point
 ├── evals/             # 80 cases + 320 holdout briefs, mutation/mining/HTTP/AB labs
 ├── tests/             # unit tests (count: pytest --collect-only)
-└── docs/              # Architecture, metrics, 18 ADRs, ops; personal material in docs/portfolio/
+└── docs/              # Architecture, metrics, 25 ADRs, ops; personal material in docs/portfolio/
 ```
 
 The core uses only the Python standard library; FastAPI / pytest / ruff are optional layers. This makes "runs with no credentials" a design decision, not a compromise.
