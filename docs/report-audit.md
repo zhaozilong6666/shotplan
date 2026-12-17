@@ -8,18 +8,18 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 143 份（756 KB） |
-| 脚本生成 | 71 份，来自 43 个生成器 |
+| 扫描报告 | 144 份（759 KB） |
+| 脚本生成 | 72 份，来自 44 个生成器 |
 | 人写报告 | 72 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
-| 同名前缀家族（≥ 3 份） | 8 个 |
+| 同名前缀家族（≥ 3 份） | 9 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 23 份 |
 | 人写报告平均边际信息量 | 0.729 |
 
 ## 1. 同源实例：报告为什么会堆积
 
-`evals.soak` 一个脚本产出 **16 份**，占全部脚本生成报告的 23%。
+`evals.soak` 一个脚本产出 **16 份**，占全部脚本生成报告的 22%。
 
 - `soak-45m.md`
 - `soak-5h.md`
@@ -63,7 +63,7 @@
 
 **命名即契约**：`X.md` 是默认输出路径，每次覆盖，代表当前结论；`X-<日期>.md` 是一次快照，代表当时的状态。同源实例超过 2 份时，新增的一份要能回答「这次与上次的假设有什么不同」，否则它只是又一个需要归档的文件。
 
-其余 40 个生成器各产出 1 份，属正常。
+其余 41 个生成器各产出 1 份，属正常。
 
 ## 2. 人写报告的冗余对：每一行是一次决定
 
@@ -86,6 +86,7 @@
 | constraint | 9 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-blind-v5-2026-12-03.md`、`constraint-blind-v6-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
 | p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
+| repair | 3 | `repair-attribution.md`、`repair-experiment.md`、`repair-operators.md` |
 | robustness | 3 | `robustness-fuzz.md`、`robustness-lift.md`、`robustness.md` |
 | router | 3 | `router-holdout-off.md`、`router-holdout-on.md`、`router-validation.md` |
 | transfer | 3 | `transfer-budget.md`、`transfer-by-city.md`、`transfer-model.md` |
@@ -102,8 +103,8 @@
 | `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
 | `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
-| `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
-| `agent-decider-ab.md` | 0.867 | `real-robustness.md` | 0.133 |
+| `intelligence-roadmap.md` | 0.870 | `architecture.md` | 0.130 |
+| `agent-decider-ab.md` | 0.868 | `real-robustness.md` | 0.132 |
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
 | `baseline-compare.md` | 0.854 | `measurement.md` | 0.146 |
@@ -111,8 +112,8 @@
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.467，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.533）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.467，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.533）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.466，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.534）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.466，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.534）
 - `real-model-baseline-2026-11-16.md` — 0.339，最近邻 `real-model-light-fix-2026-11-16.md`（0.661）
 - `real-model-light-fix-2026-11-16.md` — 0.328，最近邻 `real-model-smoke-2026-11-16.md`（0.672）
 - `real-model-smoke-2026-11-16.md` — 0.328，最近邻 `real-model-light-fix-2026-11-16.md`（0.672）
@@ -168,4 +169,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`2c6db18c2899288d`（内容变化时此值必变）_
+_语料指纹：`e4658fb74c6cc5da`（内容变化时此值必变）_

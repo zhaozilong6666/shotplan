@@ -151,6 +151,7 @@ gates:
 	$(PYTHON) -m evals.run_eval --write-report
 	$(PYTHON) -m evals.mutation_lab --check
 	$(PYTHON) -m evals.repair_lab --check
+	$(PYTHON) -m evals.repair_operator_lab --check
 	$(PYTHON) -m evals.collect_failures --check
 	$(PYTHON) -m evals.case_miner --check
 	$(PYTHON) -m evals.fuzz --check --iterations 500
