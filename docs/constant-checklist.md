@@ -35,7 +35,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:103`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L58）；`src/shotplan/robustness.py`（L442）
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L66）；`src/shotplan/robustness.py`（L442）
 - 同文件内使用：L273
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
@@ -125,7 +125,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L44, L45, L294, L333…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L205）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L48）；`src/shotplan/knowledge/tools.py`（L98, L172）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L44, L45, L294, L333…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L205）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L172）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L172, L268
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）

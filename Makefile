@@ -200,6 +200,7 @@ gates:
 	$(PYTHON) -m evals.policy_lab --check
 	$(PYTHON) -m evals.agent_lab --check
 	$(PYTHON) -m evals.generality_lab --check
+	$(PYTHON) -m evals.cross_domain_lab --check
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:

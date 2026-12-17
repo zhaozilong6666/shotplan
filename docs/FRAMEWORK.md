@@ -160,8 +160,11 @@
 
 验收：
 
-- 60 段合成封存集不低于当前 58/60；
-- guard 20/20 不降；
+- ✅ 60 段合成封存集不低于当前 58/60：首轮实测 **58/60，Wilson 下界 88.6%**，
+  门槛通过；V23/V38 的失败按「封存集不回调」的规矩保留原样，见
+  [p1-multi-turn-acceptance.md](p1-multi-turn-acceptance.md) 与
+  [p1-sealed-60-v2-first-run.md](p1-sealed-60-v2-first-run.md)；
+- ✅ guard 20/20 不降：同一次运行 **20/20**，全部 `recognized=false` 且字段零变化；
 - 修复成功率相对当前基线提升（同批配对）；✅ 单环节提升中位数 **76 → 77.5 分**
   （[robustness-lift.md](robustness-lift.md)）。提升来自修好 `压缩下一段拍摄`：
   旧实现只把下一段拍摄的 `end` 提前、`start` 不动，而延误推后的是它前面那块，
@@ -185,16 +188,26 @@
 
 交付：
 
-- 会议室 pack 接入同一 IR、同一验证器、同一修复循环；
-- 8 房间/20 例；其中至少 4 例是旅拍规则无法判定的（容量/撤场/设备）；
-- 跨领域回归：旅拍 80 例 + 会议室 20 例同一命令跑。
+- ✅ 会议室 pack 接入同一 IR、同一验证器、同一修复循环：`src/shotplan/ir/meeting.py`
+  （适配器 + `room_gap` + `same_room_successors`）、`src/shotplan/ir/repair.py`
+  （领域无关的 `repairs_for` / `repair_headroom`，`verify` 与 `successors` 都是参数）；
+- ✅ 8 房间/20 例（`src/shotplan/domain_packs/meetingroom.py:59` 的 `ROOMS`）；
+  其中 10 例是旅拍规则无法判定的：`ROOM_CAPACITY`（MR11/MR20）、
+  `SETUP_OUTSIDE_HOURS`（MR12）、`TEARDOWN_OUTSIDE_HOURS`（MR13/MR16/MR19）、
+  `EQUIPMENT_MISSING`（MR14）、`TOO_SHORT`（MR15）、`ROOM_OVERLAP`（MR17）、
+  `UNKNOWN_ROOM`（MR18）——容量、撤场、设备三类都在，不止 4 例；
+- ✅ 跨领域回归：`evals/cross_domain_lab.py --check` 一条命令跑完旅拍 80 + 会议室 20，
+  是 `make gates` 第 54 道，报告 [cross-domain-2026-12-17.md](cross-domain-2026-12-17.md)。
 
 验收：
 
-- 会议室 20/20 与预期一致；
-- 旅拍核心用例零回归；
-- 核心 IR 文件改动 ≤20%（按文件数，不按行数）；
-- ADR 0021 记录实际改动与失败。
+- ✅ 会议室 20/20 与预期一致（`meeting 20/20 cases match`），其中 10 例有可修复动作；
+- ✅ 旅拍零回归：80 例里 69 例产出方案（11 例是「不可满足」组的预期失败，与
+  [eval-report.md](eval-report.md) 的 69/80 一致），69 例的旧验证器与 IR 验证器
+  **硬码双判 0 例不一致**；
+- ✅ 核心 IR 文件改动 ≤20%：`src/shotplan/ir/` 下 12 个既有 `.py` 只改了 2 个
+  （`__init__.py`、`rules.py`），新增 2 个（`meeting.py`、`repair.py`）→ 改动面 2/12 ≈ 17%；
+- ✅ ADR 0021 已补「P3 落地记录」一节，写实际改动、两个失败与 horizon 口径。
 
 停止：如果为了会议室要改 >40% 核心模块，判定抽象失败，回退到“判定层 pack”，不硬做统一 IR。
 

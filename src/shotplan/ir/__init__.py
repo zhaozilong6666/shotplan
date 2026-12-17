@@ -11,6 +11,8 @@ from .model import (
     PlanIR,
     Resource,
 )
+from .repair import RepairCandidate, RepairPoint, RepairReport, repair_headroom, repairs_for
+from .rules import verify
 from .schema import SCHEMA_DIALECT, SCHEMA_ID, build_schema, schema_text
 
 __all__ = [
@@ -25,7 +27,13 @@ __all__ = [
     "IRValidationError",
     "Interval",
     "PlanIR",
+    "RepairCandidate",
+    "RepairPoint",
+    "RepairReport",
     "Resource",
     "build_schema",
+    "repair_headroom",
+    "repairs_for",
     "schema_text",
+    "verify",
 ]

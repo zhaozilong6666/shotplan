@@ -3,6 +3,12 @@
 P1 does not replace the existing validator yet. It runs these rules against the
 same final plans and compares hard-issue codes. A mismatch is an adapter bug
 until proven otherwise; the old validator remains the referee.
+
+P3 adds ``verify``: one entry point that picks the rules by ``ir.domain``. The
+travel rules stay exactly as they were -- the dispatcher is the only new thing,
+so "same verifier" means one call site, not one merged rule set. The meeting
+branch delegates to the room pack, which is why a rule change there cannot
+silently diverge from what the IR path checks.
 """
 
 from __future__ import annotations
@@ -10,6 +16,8 @@ from __future__ import annotations
 from ..domain.constraints import BUDGET_TOLERANCE_CNY, MIN_TRANSFER_MINUTES
 from ..domain.models import ValidationIssue, ValidationReport
 from .model import PlanIR
+
+DOMAINS = ("travel", "meeting")
 
 
 def _hard(code: str, message: str) -> ValidationIssue:
@@ -83,3 +91,21 @@ def validate_ir(ir: PlanIR, known_refs: set[str] | None = None) -> ValidationRep
 
     hard = [issue for issue in issues if issue.severity == "hard"]
     return ValidationReport(issues=issues, score=1.0 if not hard else 0.0, hard_pass=not hard)
+
+
+def verify(ir: PlanIR, known_refs: set[str] | None = None) -> ValidationReport:
+    """The single verifier entry point: judge an IR by its own domain's rules.
+
+    Everything downstream (the repair loop, the cross-domain lab, the CLI) calls
+    this instead of naming a domain, so adding a third domain is a branch here
+    and nothing else. An unknown domain raises rather than falling back to the
+    travel rules -- a silent fallback would judge room bookings by transfer
+    buffers and report a confident, meaningless verdict.
+    """
+    if ir.domain == "travel":
+        return validate_ir(ir, known_refs)
+    if ir.domain == "meeting":
+        from .meeting import validate_meeting_ir
+
+        return validate_meeting_ir(ir)
+    raise ValueError(f"no verifier for domain {ir.domain!r}; known: {', '.join(DOMAINS)}")
