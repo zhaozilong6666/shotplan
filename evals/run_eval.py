@@ -400,6 +400,8 @@ def build_report(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="shotplan eval harness")
     parser.add_argument("--write-report", action="store_true")
+    parser.add_argument("--check", action="store_true",
+                        help="verify the checked-in report is current (read-only)")
     parser.add_argument("--report-path", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--compare", type=Path, help="baseline JSON to diff against")
     parser.add_argument("--save-baseline", type=Path, help="save naive metrics as baseline")
@@ -477,6 +479,14 @@ def main(argv: list[str] | None = None) -> int:
             newline="\n",
         )
 
+    report_stale = False
+    if args.check:
+        rendered = build_report(good, naive, good_cases, naive_cases, comparison,
+                                payload["thresholds"], prompt_version)
+        if not args.report_path.exists() or \
+                args.report_path.read_text(encoding="utf-8") != rendered:
+            report_stale = True
+
     if not args.quiet:
         print(f"cases: {good['case_count']}  prompt: {prompt_version}")
         print(f"good  : hard_pass={good['hard_pass_rate']}  avg_score={good['avg_score']}"
@@ -493,7 +503,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_report:
             print(f"report: {args.report_path}")
         print(f"raw: {args.out}")
-    return 1 if problems else 0
+    if report_stale:
+        print(f"EVAL-REPORT GATE FAILED: {args.report_path} is stale or missing")
+        print("  run: python -m evals.run_eval --write-report")
+    return 1 if (problems or report_stale) else 0
 
 
 if __name__ == "__main__":

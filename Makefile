@@ -148,7 +148,7 @@ pipelinedoc:
 	$(PYTHON) scripts/build_pipeline_doc.py --check
 
 gates:
-	$(PYTHON) -m evals.run_eval --write-report
+	$(PYTHON) -m evals.run_eval --check
 	$(PYTHON) -m evals.mutation_lab --check
 	$(PYTHON) -m evals.repair_lab --check
 	$(PYTHON) -m evals.repair_operator_lab --check

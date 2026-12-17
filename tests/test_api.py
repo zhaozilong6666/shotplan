@@ -600,3 +600,41 @@ def test_followup_reports_intent_so_the_client_can_route(client_for):
     assert body["recognized"] is False
     assert body["intent"] == "new_task"
     assert body["request"]["budget_cny"] == 1500
+
+
+def test_followup_carries_the_graph_stack_to_the_api_boundary(client):
+    """The graph/patches/conflicts stack must be visible through the real route.
+
+    This is the production entry point: a client that threads ``graph`` back in
+    on the next turn must get a bumped version, the applied patches, and the
+    constraint conflicts in the response -- not just in an eval harness.
+    """
+    previous = {"city": "xian", "hours": 6, "budget_cny": 1500, "styles": ["tang"]}
+    first = client.post("/api/followup", json={"text": "预算加到两千", "previous": previous})
+    assert first.status_code == 200
+    graph = first.json()["graph"]
+    assert graph["version"] >= 1
+    assert any(c["field"] == "budget_cny" for c in graph["constraints"])
+
+    second = client.post("/api/followup", json={
+        "text": "时间缩到四小时",
+        "previous": first.json()["request"],
+        "graph": graph,
+    })
+    assert second.status_code == 200
+    body = second.json()
+    assert body["graph"]["version"] > graph["version"]
+    assert any(p["field"] == "hours" for p in body["patches"])
+    assert body["request"]["hours"] == 4
+    assert body["request"]["budget_cny"] == 2000  # carried in the graph, not re-derived
+    assert isinstance(body["conflicts"], list)
+
+
+def test_followup_rejects_a_malformed_graph(client):
+    response = client.post("/api/followup", json={
+        "text": "四小时",
+        "previous": {"city": "xian", "hours": 6, "budget_cny": 1500, "styles": ["tang"]},
+        "graph": {"constraints": "not-a-list"},
+    })
+    assert response.status_code == 422
+    assert "invalid graph" in response.json()["detail"]
