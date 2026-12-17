@@ -617,9 +617,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.write:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(document, encoding="utf-8")
+        args.report_path.write_text(document, encoding="utf-8", newline="\n")
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(snapshot, encoding="utf-8")
+        args.out.write_text(snapshot, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path} and {args.out}")
 
     print(

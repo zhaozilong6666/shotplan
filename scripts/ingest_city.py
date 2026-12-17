@@ -212,7 +212,7 @@ def check(out: Path | None = None) -> int:
         out.write_text(json.dumps({
             "checked_at": dt.date.today().isoformat(),
             "results": results,
-        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {out}")
     return 0
 
@@ -235,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
         facts["source_url"] = args.url
         payload = json.dumps(facts, ensure_ascii=False, indent=2) + "\n"
         if args.out:
-            Path(args.out).write_text(payload, encoding="utf-8")
+            Path(args.out).write_text(payload, encoding="utf-8", newline="\n")
             print(f"wrote {args.out}")
         else:
             sys.stdout.write(payload)

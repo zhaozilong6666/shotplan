@@ -519,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(snapshot(scenarios, cpu_count), ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
-            REPORT_PATH.write_text(build_report(scenarios, cpu_count), encoding="utf-8")
+            REPORT_PATH.write_text(build_report(scenarios, cpu_count), encoding="utf-8", newline="\n")
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(
                 json.dumps(snapshot(scenarios, cpu_count), ensure_ascii=False, indent=2) + "\n",

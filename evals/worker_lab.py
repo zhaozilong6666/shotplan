@@ -371,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
             SNAPSHOT_PATH.write_text(
                 json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
-            REPORT_PATH.write_text(build_report(cells, result, cpu_count), encoding="utf-8")
+            REPORT_PATH.write_text(build_report(cells, result, cpu_count), encoding="utf-8", newline="\n")
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(
                 json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

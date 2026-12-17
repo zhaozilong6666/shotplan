@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         print("http-smoke gate: OK")
         return 0
     if args.write:
-        OUT.write_text(expected, encoding="utf-8")
+        OUT.write_text(expected, encoding="utf-8", newline="\n")
         print(f"wrote {OUT} ({sum(c.ok for c in checks)}/{len(checks)} passed)")
         return 1 if failed else 0
     print(expected)

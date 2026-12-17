@@ -412,7 +412,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.write:
-        args.report_path.write_text(body, encoding="utf-8")
+        # newline="\n" is not decoration: without it Windows writes CRLF and the
+        # line-ending gate goes red on a file nobody edited by hand.
+        args.report_path.write_text(body, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path} ({len(body)} chars)", file=sys.stderr)
         return 0
 

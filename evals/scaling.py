@@ -252,10 +252,10 @@ def main(argv: list[str] | None = None) -> int:
         "arms": [a.metrics(base_rps) for a in arms],
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     if args.write_report:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(build_report(arms, cpu_count), encoding="utf-8")
+        args.report_path.write_text(build_report(arms, cpu_count), encoding="utf-8", newline="\n")
 
     for arm in arms:
         m = arm.metrics(base_rps)

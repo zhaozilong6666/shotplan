@@ -202,7 +202,7 @@ def _run(
     cleanup_stale_temp_dirs()
     with tempfile_dir() as tmp:
         db_path = Path(tmp) / "soak.db"
-        (db_path.parent / "soak.pid").write_text(str(os.getpid()), encoding="utf-8")
+        (db_path.parent / "soak.pid").write_text(str(os.getpid()), encoding="utf-8", newline="\n")
         writer_proc: subprocess.Popen | None = None
         if writer:
             writer_proc, writer_url = start_writer(db_path)
@@ -276,7 +276,7 @@ def _run(
                             f"| {item['errors']} | {item['restarts']} | {item['rows']} |"
                         )
                 live_path.parent.mkdir(parents=True, exist_ok=True)
-                live_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                live_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
         def next_index() -> int:
             nonlocal index

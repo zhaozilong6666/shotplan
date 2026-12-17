@@ -463,7 +463,7 @@ def load_checkpoint(
 def append_checkpoint(path: Path, meta: dict[str, Any], case_id: str, index: int, outcome: CaseOutcome) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     new_file = not path.exists() or path.stat().st_size == 0
-    with path.open("a", encoding="utf-8") as handle:
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
         if new_file:
             handle.write(json.dumps(meta, ensure_ascii=False) + "\n")
         handle.write(

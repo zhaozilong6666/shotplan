@@ -580,12 +580,12 @@ def main(argv: list[str] | None = None) -> int:
     s = result["snapshot"]
     if args.write:
         CHALLENGE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        CHALLENGE_PATH.write_text(cases_text(result["cases"]), encoding="utf-8")
+        CHALLENGE_PATH.write_text(cases_text(result["cases"]), encoding="utf-8", newline="\n")
         SNAPSHOT_PATH.write_text(
             json.dumps(s, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        REPORT_PATH.write_text(build_report(result), encoding="utf-8")
+        REPORT_PATH.write_text(build_report(result), encoding="utf-8", newline="\n")
 
     print(
         f"candidates: {s['candidate_count']}  accepted: {s['accepted']}  "

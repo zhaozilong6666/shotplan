@@ -37,6 +37,8 @@ def test_the_report_is_stale_when_the_data_changes(monkeypatch):
     tampered = lab.Survey(
         decisions=original.decisions[:1],
         usage=original.usage,
+        offered=original.offered,
+        validated=original.validated,
         boundaries=original.boundaries,
         slack_boundaries=original.slack_boundaries,
         first_step_failures=original.first_step_failures,
@@ -64,6 +66,8 @@ def test_a_wrong_order_fails_even_when_the_report_is_fresh(monkeypatch, tmp_path
     tampered = lab.Survey(
         decisions=[expensive_first, *original.decisions],
         usage=original.usage,
+        offered=original.offered,
+        validated=original.validated,
         boundaries=original.boundaries,
         slack_boundaries=original.slack_boundaries,
         first_step_failures=original.first_step_failures,
@@ -104,6 +108,8 @@ def test_the_conclusion_follows_the_data_not_the_template(code):
     survey = lab.Survey(
         decisions=[],
         usage=Counter(),
+        offered=Counter(),
+        validated=Counter(),
         boundaries=10,
         slack_boundaries=0,
         first_step_failures=Counter({code: 3}),

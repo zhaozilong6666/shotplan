@@ -268,10 +268,10 @@ def main(argv: list[str] | None = None) -> int:
         "db_path": str(db_path),
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     if args.write_report:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(build_report(levels, expected, actual, db_path), encoding="utf-8")
+        args.report_path.write_text(build_report(levels, expected, actual, db_path), encoding="utf-8", newline="\n")
 
     for level in levels:
         m = level.metrics()

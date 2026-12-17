@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 144 份（759 KB） |
+| 扫描报告 | 144 份（760 KB） |
 | 脚本生成 | 72 份，来自 44 个生成器 |
 | 人写报告 | 72 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -71,9 +71,9 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.672 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.673 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.661 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.583 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.584 | 部分重叠：只核对数字是否互相矛盾 |
 
 **不要直接删**：这些文件记录的是「当时为什么那么判断」。保留边际信息量最高的一份作为当前结论，其余在首行加一行`> 已被 <新文件> 取代（<日期>）；本文保留为历史记录`。
 
@@ -108,15 +108,15 @@
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
 | `baseline-compare.md` | 0.854 | `measurement.md` | 0.146 |
-| `robustness-fuzz.md` | 0.852 | `robustness.md` | 0.148 |
+| `robustness-fuzz.md` | 0.851 | `robustness.md` | 0.149 |
 
 末位（信息量最低）：
 
 - `constraint-hybrid-blind-2026-12-02.md` — 0.466，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.534）
 - `constraint-hybrid-v4-2026-12-03.md` — 0.466，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.534）
 - `real-model-baseline-2026-11-16.md` — 0.339，最近邻 `real-model-light-fix-2026-11-16.md`（0.661）
-- `real-model-light-fix-2026-11-16.md` — 0.328，最近邻 `real-model-smoke-2026-11-16.md`（0.672）
-- `real-model-smoke-2026-11-16.md` — 0.328，最近邻 `real-model-light-fix-2026-11-16.md`（0.672）
+- `real-model-light-fix-2026-11-16.md` — 0.327，最近邻 `real-model-smoke-2026-11-16.md`（0.673）
+- `real-model-smoke-2026-11-16.md` — 0.327，最近邻 `real-model-light-fix-2026-11-16.md`（0.673）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -169,4 +169,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`e4658fb74c6cc5da`（内容变化时此值必变）_
+_语料指纹：`212bd2f6247f0b2a`（内容变化时此值必变）_

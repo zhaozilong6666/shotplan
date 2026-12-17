@@ -317,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     if args.write_report:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(rendered, encoding="utf-8")
+        args.report_path.write_text(rendered, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path}")
     if args.check:
         existing = args.report_path.read_text(encoding="utf-8") if args.report_path.exists() else ""

@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         print("repair-attribution gate: OK")
         return 0
     if args.write:
-        OUT.write_text(expected, encoding="utf-8")
+        OUT.write_text(expected, encoding="utf-8", newline="\n")
         print(f"wrote {OUT}")
         return 0
     print(expected)

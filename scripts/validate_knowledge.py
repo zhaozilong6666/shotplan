@@ -197,7 +197,7 @@ def main() -> int:
     problems, stats = validate(today)
     expected = render(problems, stats)
     if args.write:
-        OUT.write_text(expected, encoding="utf-8")
+        OUT.write_text(expected, encoding="utf-8", newline="\n")
         print(f"wrote {OUT} ({len(problems)} problems)")
         return 1 if problems else 0
     if args.check:

@@ -558,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     if args.write:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(rendered, encoding="utf-8")
+        args.report_path.write_text(rendered, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path}")
 
     if not args.json and not args.write:

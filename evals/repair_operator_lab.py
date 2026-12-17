@@ -64,6 +64,8 @@ class Decision:
 class Survey:
     decisions: list[Decision]
     usage: Counter[str]
+    offered: Counter[str]
+    validated: Counter[str]
     boundaries: int
     slack_boundaries: int
     first_step_failures: Counter[str]
@@ -71,6 +73,26 @@ class Survey:
     @property
     def wasted(self) -> list[Decision]:
         return [d for d in self.decisions if d.wasted]
+
+    @property
+    def dead(self) -> list[str]:
+        """Declared operators that were offered but never once passed the validator.
+
+        Kept separate from "never chosen" on purpose. ``压缩下一段拍摄`` spent its
+        whole life here: offered 13506 times, validated 0 times, and the gate
+        stayed green because it only looked at which candidate got picked. An
+        operator that cannot validate is not idle, it is broken -- it costs a
+        validation pass at every decision and can never help.
+        """
+        return [
+            name
+            for name in _declared_operators()
+            if self.offered.get(name, 0) and not self.validated.get(name, 0)
+        ]
+
+    @property
+    def never_offered(self) -> list[str]:
+        return [name for name in _declared_operators() if not self.offered.get(name, 0)]
 
 
 def _cost(before: Any, after: Any, shoot_minutes: Any) -> tuple[int, int]:
@@ -95,6 +117,8 @@ def survey() -> Survey:
     tools = KnowledgeTools()
     decisions: list[Decision] = []
     usage: Counter[str] = Counter()
+    offered: Counter[str] = Counter()
+    validated: Counter[str] = Counter()
     failures: Counter[str] = Counter()
     boundaries = 0
     slack = 0
@@ -119,7 +143,9 @@ def survey() -> Survey:
                 delayed = perturb(plan, CHANNEL_OVERTIME, delay, index)
                 passing: list[tuple[str, tuple[int, int]]] = []
                 for name, candidate in _repairs(delayed, request, index, delay):
+                    offered[name] += 1
                     if validate(candidate, request, tools).hard_pass:
+                        validated[name] += 1
                         passing.append((name, _cost(delayed, candidate, _shoot_minutes)))
                 if not passing:
                     # First delay the repair set cannot answer. Record what the
@@ -147,6 +173,8 @@ def survey() -> Survey:
     return Survey(
         decisions=decisions,
         usage=usage,
+        offered=offered,
+        validated=validated,
         boundaries=boundaries,
         slack_boundaries=slack,
         first_step_failures=failures,
@@ -193,23 +221,37 @@ def build_report(result: Survey) -> str:
         ]
 
     lines += [
-        "## 每个算子被选中多少次",
+        "## 每个算子被提出、被验证、被选中多少次",
         "",
-        "| 算子 | 选中次数 |",
-        "| --- | --- |",
+        "| 算子 | 提出次数 | 通过验证 | 被选中 |",
+        "| --- | --- | --- | --- |",
     ]
-    for name, count in result.usage.most_common():
-        lines.append(f"| {name} | {count} |")
+    for name in _declared_operators():
+        lines.append(
+            f"| {name} | {result.offered.get(name, 0)} | "
+            f"{result.validated.get(name, 0)} | {result.usage.get(name, 0)} |"
+        )
     lines.append("")
 
+    if result.dead:
+        lines += [
+            "**提出过、却一次都没通过验证的算子："
+            + "、".join(f"`{name}`" for name in result.dead)
+            + "。**",
+            "",
+            "这不是「用不上」，是坏的：它每次决策都要跑一遍验证器，而候选永远违反硬规则。",
+            "这类算子会被上面这张表直接抓住，不需要有人去读报表——",
+            "`--check` 会把它们报成失败。",
+            "",
+        ]
+
     idle = [name for name in _declared_operators() if result.usage.get(name, 0) == 0]
-    if idle:
+    if idle and not result.dead:
         lines += [
             "离线集上**从未被选中**的算子：" + "、".join(f"`{name}`" for name in idle) + "。",
             "",
-            "这不一定说明它没用——真实方案里时间块之间的空隙不一定为 0，",
-            "而离线规划器产出的是背靠背的紧凑方案。但它确实说明：",
-            "在这套离线集上，这个算子只花验证时间、不产生任何修复。",
+            "它们通过过验证，只是在成本排序里永远排不到第一——",
+            "这是「有更好的办法」而不是「这个办法不能用」，所以不算失败。",
             "",
         ]
 
@@ -294,6 +336,14 @@ def main(argv: list[str] | None = None) -> int:
     unknown = set(result.usage) - declared
     if unknown:
         problems.append(f"operators fired that are not declared here: {sorted(unknown)}")
+    if result.dead:
+        problems.append(
+            "operators were offered but never validated once: " + ", ".join(result.dead)
+        )
+    if result.never_offered:
+        problems.append(
+            "declared operators that were never even offered: " + ", ".join(result.never_offered)
+        )
 
     for problem in problems:
         print(f"  FAIL {problem}")
@@ -315,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         f"repair operators: {len(result.decisions)} decisions, "
         f"{len(result.wasted)} not cheapest, "
         f"{len(result.usage)} operator(s) firing, "
+        f"{len(result.dead)} dead, "
         f"{result.slack_boundaries}/{result.boundaries} boundaries with slack"
     )
     return 1 if problems else 0

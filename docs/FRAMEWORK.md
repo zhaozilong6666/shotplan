@@ -149,7 +149,7 @@
 - 多轮对话只做图 patch，不再直接改 `PlanRequest`；
 - 修复算子库：移动、交换、压缩、替换、协商；✅ 已有 4 个算子
   （顺延 / 压缩 / 顺延+压缩 / 放弃），`evals/repair_operator_lab.py --check` 是 CI
-  第 53 道门禁，证明顺序在 20249 个决策点上**每一点都等于按成本升序**；
+  第 53 道门禁，证明顺序在 20289 个决策点上**每一点都等于按成本升序**；
   **交换与替换实测无收益**：离线方案 242 个块间边界空隙全为 0，失败原因只有
   `TIME_OVERRUN` / `MISSING_REQUIRED_LOCATION`，没有可交换的空间，
   见 [repair-operators.md](repair-operators.md)。加这两个算子只会增加每次决策的
@@ -162,8 +162,22 @@
 
 - 60 段合成封存集不低于当前 58/60；
 - guard 20/20 不降；
-- 修复成功率相对当前基线提升（同批配对）；
-- 每个算子有失败案例与回归用例。
+- 修复成功率相对当前基线提升（同批配对）；✅ 单环节提升中位数 **76 → 77.5 分**
+  （[robustness-lift.md](robustness-lift.md)）。提升来自修好 `压缩下一段拍摄`：
+  旧实现只把下一段拍摄的 `end` 提前、`start` 不动，而延误推后的是它前面那块，
+  于是候选永远带着 `TIME_OVERLAP`——离线集里提出 13506 次、通过 0 次。
+  `evals/repair_operator_lab.py` 现在有 `dead` 判据（提出过但一次都没通过验证
+  即失败），把这一类缺陷从「报表上少一个算子」变成「门禁直接红」；
+- 每个算子有失败案例与回归用例。✅ 四个算子各两组，见 `tests/test_recovery.py`：
+  `顺延后续行程` 撞 15 分钟宽限（`test_shifting_the_rest_of_the_day_runs_out_of_grace`）、
+  `压缩下一段拍摄` 的旧实现必失败（`test_trimming_the_next_block_alone_could_never_pass`）
+  与吸收语义（`test_the_absorb_operator_starts_the_next_shoot_later_and_ends_it_on_time`）、
+  `顺延并压缩收尾拍摄` 压到地板（`test_paying_for_the_push_with_the_tail_shoot_has_a_floor`）、
+  `放弃后一段拍摄` 的两条拒绝路径
+  （`test_giving_up_a_shoot_is_refused_when_it_would_leave_none` /
+  `test_dropping_a_must_include_venue_is_refused_by_the_validator`）。
+  注意这些失败案例**不能**从 `repair-operators.md` 的算子表里读出来：被算子自己的
+  守卫拒掉的候选根本不会进候选集，也就不会出现在「提出但未通过」那一列。
 
 停止：如果约束图让简单单轮变更变慢 >20%，保留旧快路径，图只用于多轮/复杂约束。
 

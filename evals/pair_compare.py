@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         args.regression_margin_pp,
     )
     if args.out:
-        args.out.write_text(report, encoding="utf-8")
+        args.out.write_text(report, encoding="utf-8", newline="\n")
         print(f"wrote {args.out}", file=sys.stderr)
     else:
         print(report)

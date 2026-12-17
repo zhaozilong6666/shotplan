@@ -548,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.write:
         OUT.parent.mkdir(parents=True, exist_ok=True)
-        OUT.write_text(expected, encoding="utf-8")
+        OUT.write_text(expected, encoding="utf-8", newline="\n")
         print(f"wrote {OUT}")
         return 0 if not failed else 1
     print(expected)

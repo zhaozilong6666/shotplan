@@ -277,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(results, ensure_ascii=False, indent=2))
     if args.write:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(body, encoding="utf-8")
+        args.report_path.write_text(body, encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path}", file=sys.stderr)
 
     passed = sum(1 for r in results if r["pass"])

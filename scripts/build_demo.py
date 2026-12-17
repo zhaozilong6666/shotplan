@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         print("demo data is current")
         return 0
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(rendered, encoding="utf-8")
+    OUT.write_text(rendered, encoding="utf-8", newline="\n")
     total = sum(len(run["plan"]["slots"]) for item in scenarios.values() for run in item["runs"].values())
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.1f} KB, {total} slots)")
     return 0

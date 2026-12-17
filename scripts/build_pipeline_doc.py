@@ -203,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         print("pipeline-doc gate: OK")
         return 0
 
-    DOC_PATH.write_text(rendered, encoding="utf-8")
+    DOC_PATH.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"wrote {DOC_PATH}")
     if not args.write:
         print("(pass --write to make this explicit)")

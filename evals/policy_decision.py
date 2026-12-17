@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     print(text)
     if args.write:
-        args.write.write_text(text + "\n", encoding="utf-8")
+        args.write.write_text(text + "\n", encoding="utf-8", newline="\n")
     return 0
 
 

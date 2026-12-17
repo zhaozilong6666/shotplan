@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     args.write.parent.mkdir(parents=True, exist_ok=True)
     turns = 0
     started = time.perf_counter()
-    with args.write.open("w", encoding="utf-8") as handle:
+    with args.write.open("w", encoding="utf-8", newline="\n") as handle:
         for case in rows:
             previous = PlanRequest(**case["turns"][0]["request"]).normalized()
             graph = ConstraintGraph(constraints=constraints_from_request(previous))

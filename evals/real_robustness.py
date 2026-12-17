@@ -340,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
                          "request": case["request"]}
                     )
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps(entries_list, ensure_ascii=False), encoding="utf-8")
+        CACHE.write_text(json.dumps(entries_list, ensure_ascii=False), encoding="utf-8", newline="\n")
         rows = [_from_entry(entry) for entry in entries_list]
 
     rows.sort(key=lambda r: r.case_id)
@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps([r.__dict__ for r in rows], ensure_ascii=False, indent=2, default=str))
     if args.write:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(build_report(rows), encoding="utf-8")
+        args.report_path.write_text(build_report(rows), encoding="utf-8", newline="\n")
         print(f"wrote {args.report_path}")
     if not args.json and not args.write:
         ok = [r for r in rows if r.points]

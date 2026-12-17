@@ -533,7 +533,7 @@ def main() -> int:
         persist_block(persist_lab) + "\n    " + persist_note_block(persist_lab),
         "persist lab",
     )
-    page.write_text(html, encoding="utf-8")
+    page.write_text(html, encoding="utf-8", newline="\n")
     print(f"wrote {page}")
     return 0
 

@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"new_ok={item['new_ok']} drift={item['drift']} {item['stats']}"
             )
     if args.write:
-        args.write.write_text(json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.write.write_text(json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0 if drifts == 0 and new_ok >= old_ok else 1
 
 

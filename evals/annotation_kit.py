@@ -268,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.write:
         write_forms(build_items())
-        OUT.write_text(expected, encoding="utf-8")
+        OUT.write_text(expected, encoding="utf-8", newline="\n")
         print(f"wrote {N_ITEMS} blind items, 2 forms and {OUT}")
         return 0
     print(expected)

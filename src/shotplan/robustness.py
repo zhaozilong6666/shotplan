@@ -630,6 +630,48 @@ def shorten_block(plan: Plan, index: int, delta: int, floor: int) -> Plan | None
     return replace(plan, slots=slots)
 
 
+def absorb_into_block(plan: Plan, index: int, target: int, delta: int, floor: int) -> Plan | None:
+    """Absorb block ``index``'s overrun into block ``target``, leaving the rest alone.
+
+    Two things happen, and both are needed:
+
+    * every block strictly between ``index`` and ``target`` slides ``delta``
+      minutes later -- they were pushed into by the overrun and have to get out
+      of the way;
+    * ``target`` starts ``delta`` later but keeps its original end, so the delay
+      is paid for out of that block's own minutes.
+
+    The complement of ``shorten_block``, and the one a delay actually needs.
+    ``shorten_block`` keeps the start and moves the end back, so a block that was
+    pushed into by an overrun still starts inside it -- that overlap is why the
+    trim-only repair was offered 13506 times and validated 0. ``shift_from`` plus
+    ``shorten_block`` is the other wrong answer: it pushes the whole rest of the
+    day, so the day still ends ``delta`` late and the repair only works while the
+    grace period lasts.
+
+    Returns None when ``target`` would fall below ``floor``.
+    """
+    if not (0 <= index < target < len(plan.slots)):
+        return None
+    slot = plan.slots[target]
+    start_minutes = to_minutes(slot.start) + delta
+    if to_minutes(slot.end) - start_minutes < floor:
+        return None
+    start = _clock(start_minutes)
+    if start is None:
+        return None
+    slots = list(plan.slots)
+    for j in range(index + 1, target):
+        moved = slots[j]
+        moved_start = _clock(to_minutes(moved.start) + delta)
+        moved_end = _clock(to_minutes(moved.end) + delta)
+        if moved_start is None or moved_end is None:
+            return None
+        slots[j] = replace(moved, start=moved_start, end=moved_end)
+    slots[target] = replace(slot, start=start)
+    return replace(plan, slots=slots)
+
+
 def _limits(report: FragilityReport) -> tuple[float, ...]:
     """Sorted per-boundary limits: the vector a max-min step has to improve.
 

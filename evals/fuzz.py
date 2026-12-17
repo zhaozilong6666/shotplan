@@ -312,10 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     summary, reports = fuzz(max(1, args.iterations), args.seed, args.only_seed)
     payload = summary.to_dict()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     if args.write_report:
         args.report_path.parent.mkdir(parents=True, exist_ok=True)
-        args.report_path.write_text(build_report(summary, reports), encoding="utf-8")
+        args.report_path.write_text(build_report(summary, reports), encoding="utf-8", newline="\n")
 
     print(f"iterations: {summary.iterations} | seed: {summary.seed} | {summary.duration_s:.2f}s")
     print(f"status: {dict(sorted(summary.by_status.items()))}")

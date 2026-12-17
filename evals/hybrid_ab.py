@@ -61,7 +61,7 @@ def main(argv=None):
         if not item["ok"]:
             print(f"  fail {item['id']} model_calls={item['model_calls']}")
     if args.write:
-        args.write.write_text(json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.write.write_text(json.dumps(outcomes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0 if passed >= 56 else 1
 
 

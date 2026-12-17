@@ -27,7 +27,14 @@ from .agents.validator import validate
 from .domain.constraints import min_shoot_block_minutes
 from .domain.models import Plan, PlanRequest, to_minutes
 from .knowledge.tools import KnowledgeTools
-from .robustness import CHANNEL_OVERTIME, fragility, perturb, shift_from, shorten_block
+from .robustness import (
+    CHANNEL_OVERTIME,
+    absorb_into_block,
+    fragility,
+    perturb,
+    shift_from,
+    shorten_block,
+)
 
 # Above this the question stops being "can we recover" and becomes "write a new
 # plan". Reported as a cap rather than silently treated as unrecoverable.
@@ -171,9 +178,15 @@ def _repairs(
 
     nxt = _next_shoot(plan, index)
     if nxt is not None:
-        shortened = shorten_block(plan, nxt, delta, floor)
-        if shortened is not None:
-            out.append(("压缩下一段拍摄", shortened))
+        # Absorb the delay *into* the next shoot: it starts later and still ends
+        # on its original clock, so the overrun is paid for out of that block's
+        # own minutes and the rest of the day is untouched. The old version only
+        # pulled the next block's ``end`` earlier, which left its ``start`` in
+        # place -- the overlap with the delayed block survived, so the candidate
+        # was offered 13506 times across the offline suite and validated 0.
+        absorbed = absorb_into_block(plan, index, nxt, delta, floor)
+        if absorbed is not None:
+            out.append(("压缩下一段拍摄", absorbed))
 
     last = len(plan.slots) - 1
     # `last` may be the very same block as `nxt`; excluding it there was why a
