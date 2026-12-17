@@ -115,7 +115,11 @@
 
 交付：
 
-- `PlanIR` 数据模型与 JSON schema；
+- `PlanIR` 数据模型与 JSON schema；✅ 已实现（`src/shotplan/ir/schema.py`
+  从 dataclasses 生成，`docs/plan-ir.schema.json` 为提交产物，
+  `scripts/build_ir_schema.py --check` 是 CI 第 52 道门禁——既比对文件是否过期，
+  也用 `jsonschema` 校验离线套件 69 个可生成方案。schema 只管结构，重复 id /
+  悬空引用仍由 `PlanIR.from_dict` 拒绝，见 [plan-ir.md](plan-ir.md#json-schema)）；
 - 旅拍 `Plan` ↔ IR 双向适配器；
 - 至少 6 条核心规则在 IR 上重写并双跑比对；
 - `plan --ir` 只读输出，API 行为不变。✅ 已实现（`src/shotplan/cli.py`

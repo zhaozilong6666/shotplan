@@ -119,6 +119,28 @@
 
 ### Added
 
+- **`PlanIR` 的 JSON schema，从 dataclasses 生成（2026-12-17）**：`docs/FRAMEWORK.md:118`
+  把「`PlanIR` 数据模型与 JSON schema」列成 P1 交付项，而全仓既没有 schema 文件也没有
+  `jsonschema` 依赖——同 `plan --ir` 一样，是文档承诺了不存在的东西。手写 schema 的问题是
+  它会和 dataclass 各自漂移，所以改成生成式：`src/shotplan/ir/schema.py` 为 6 个非根类各维护
+  一份字段片段，`_object_schema()` 双向核对（字段缺片段报
+  `has fields with no schema fragment`，片段多出字段报
+  `schema fragments name fields that do not exist`），`_required()` 取
+  `default is MISSING and default_factory is MISSING` 的字段。`build_schema()` 返回纯 dict，
+  刻意**不 import jsonschema**，`[project.dependencies]` 仍是空列表；只有
+  `scripts/build_ir_schema.py --check` 需要它，缺包时门禁**失败**而不是自跳过。
+  `--check` 既比对提交的 `docs/plan-ir.schema.json` 是否过期（`STALE ... run --write`），
+  也用 schema 校验离线套件里 69 个可生成方案翻出的 IR，输出
+  `ir schema: 6 definitions, 69 real plan(s) validated, 0 schema violation(s)`。
+  接成 `make gates` 第 52 道（`gate_count` 51 → 52），门禁数、单测数（1127 → 1177）
+  同步。`tests/test_ir_schema.py` 50 条测试：覆盖性（每个字段在 schema 里、每个属性是真字段、
+  required 就是无默认值字段、每个 object 都 closed、两次生成字节相同、`$ref` 全可解析）、
+  接受（手写最小 IR、离线套件全部可生成方案）、拒绝（未知键、错版本、字符串 cost、
+  区间越界、未知 op/hardness、confidence 1.4 等）。注入验证：① 给 `Action` 加
+  `priority: int = 0` 并写进 `to_dict`，schema 生成直接抛 `RuntimeError`、fixture 阶段
+  2 failed / 47 errors；② 把提交文件里一处 `additionalProperties` 改成 `true`，
+  `--check` 报 `STALE` 退出 1，还原后退出 0。
+
 - **`plan --ir` 与「文档里的 flag 必须真能解析」门禁（2026-12-17）**：
   `docs/FRAMEWORK.md:121` 把 `plan --ir` 写成 P1 交付项，而代码里根本没有这个 flag
   （`rg -- "--ir"` 全仓只命中那一行文档）。缺 flag 只是症状，病是**没有任何机制发现

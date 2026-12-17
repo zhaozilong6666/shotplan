@@ -8,13 +8,13 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 143 份（752 KB） |
+| 扫描报告 | 143 份（756 KB） |
 | 脚本生成 | 71 份，来自 43 个生成器 |
 | 人写报告 | 72 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 8 个 |
 | 失效引用 | 0 处 |
-| 孤儿报告（无入链） | 24 份 |
+| 孤儿报告（无入链） | 23 份 |
 | 人写报告平均边际信息量 | 0.729 |
 
 ## 1. 同源实例：报告为什么会堆积
@@ -100,14 +100,14 @@
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.904 | `evaluation.md` | 0.096 |
 | `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
-| `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
+| `repair-experiment.md` | 0.874 | `evaluation.md` | 0.126 |
 | `cost-latency-simulation.md` | 0.870 | `real-model-light-fix-2026-11-16.md` | 0.130 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
-| `city-coverage.md` | 0.865 | `evaluation.md` | 0.135 |
-| `plan-ir.md` | 0.863 | `FRAMEWORK.md` | 0.137 |
-| `agent-decider-ab.md` | 0.863 | `real-robustness.md` | 0.137 |
+| `agent-decider-ab.md` | 0.867 | `real-robustness.md` | 0.133 |
+| `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
-| `baseline-compare.md` | 0.853 | `measurement.md` | 0.147 |
+| `baseline-compare.md` | 0.854 | `measurement.md` | 0.146 |
+| `robustness-fuzz.md` | 0.852 | `robustness.md` | 0.148 |
 
 末位（信息量最低）：
 
@@ -123,7 +123,7 @@
 
 ## 6. 孤儿报告：没人链接，等于没人读
 
-**人写但没有入链（14 份，需要处理）**
+**人写但没有入链（13 份，需要处理）**
 
 - `METRICS.md`
 - `constraint-ab-2026-12-02.md`
@@ -135,7 +135,6 @@
 - `constraint-hybrid-v4-2026-12-03.md`
 - `cross-domain-probe-2026-12-04.md`
 - `followup-policy.md`
-- `plan-ir.md`
 - `real-utterance-probe-2026-12-04.md`
 - `shadow-replay-2026-12-04.md`
 - `thresholds.md`
@@ -169,4 +168,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`a8a99ea55686ceec`（内容变化时此值必变）_
+_语料指纹：`2c6db18c2899288d`（内容变化时此值必变）_

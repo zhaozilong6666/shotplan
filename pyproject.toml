@@ -28,6 +28,11 @@ dev = [
     "httpx>=0.27",
     "mypy>=1.10",
     "pyyaml>=6.0",
+    # Only the schema *checker* needs this: `shotplan.ir.schema` builds the
+    # document from the dataclasses and returns a plain dict, so the runtime
+    # dependency list stays empty. The gate refuses to pass when the import is
+    # missing rather than skipping itself.
+    "jsonschema>=4.20",
 ]
 
 [project.scripts]

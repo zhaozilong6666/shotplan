@@ -224,6 +224,33 @@
 - **验证**：注入验证两次。① 删掉 `--ir` 的 `add_argument` 块 → 门禁点名 `docs/FRAMEWORK.md` 与 `docs/runbook.md` 并退出 1，还原后 0 处；② 第一版门禁只认 `shotplan.cli <sub> --flag` 前缀写法，而 FRAMEWORK 写的是裸代码段 `` `plan --ir` ``——**门禁在真正出问题的那处是瞎的**，补上 `SPAN` 匹配后两种写法都能抓到。`tests/test_boundaries.py` 两条测试锁住两种写法与「仓库当前全绿」。
 - **防复发**：文档里出现「某个命令支持某个 flag」时，先跑一次确认它真的能解析，再把这句话写进去；一个只被文档提到一次的接口，默认当成不存在。凡是有单一事实源的东西（argparse、schema、枚举），都值得一条从事实源出发的反向扫描门禁——正向的「实现有没有测试」拦不住「文档写了没实现」。
 
+## L026 · 手写的 schema 一定会和 dataclass 漂移，除非它从 dataclass 生成
+
+- **症状**：`docs/FRAMEWORK.md:118` 把「`PlanIR` 数据模型与 JSON schema」列为 P1 交付项，
+  但全仓没有 schema 文件、没有 `jsonschema` 引用，`[project.dependencies]` 是空列表。
+- **根因**：和 L025 同源——文档承诺了不存在的东西。但这次真正要防的不是「补一个文件」，
+  而是补完以后**它会再次漂移**：手写 schema 的字段名、required 列表、枚举值全靠人同步，
+  dataclass 加一个字段，schema 静默地少校验一个字段，没有任何信号。这类错误比缺文件更坏，
+  因为门禁会亮绿灯。
+- **修复**：把 schema 变成 dataclass 的投影。`src/shotplan/ir/schema.py` 为 6 个非根类各维护
+  一份字段片段，`_object_schema()` **双向核对**：字段没有片段抛
+  `RuntimeError("... has fields with no schema fragment: [...]")`，片段里有多余字段抛
+  `"... schema fragments name fields that do not exist: [...]"`；`_required()` 用
+  `default is MISSING and default_factory is MISSING` 推 required，不维护第二份名单。
+  `scripts/build_ir_schema.py --check` 比对提交产物（过期报 `STALE`）+ 用 `jsonschema`
+  校验离线套件 69 个可生成方案。`jsonschema` 只进 dev extra，缺包时门禁**失败**而非跳过。
+- **验证**：注入两次。① 给 `Action` 加 `priority: int = 0` 并写进 `to_dict` →
+  schema 生成当场抛 `RuntimeError: Action has fields with no schema fragment: ['priority']`，
+  `tests/test_ir_schema.py` 在 fixture 阶段 2 failed / 47 errors（不是「少校验一个字段」而是
+  整个生成器拒绝工作）；② 把提交文件里一处 `additionalProperties` 改成 `true` →
+  `--check` 报 `STALE docs\plan-ir.schema.json does not match the dataclasses; run --write`
+  退出 1，还原后 0。
+- **防复发**：凡是「同一份结构要出现在两个地方」的场景（schema、TS 类型、文档表格、
+  常量清单），要么生成，要么双向核对字段全集；只写单向断言（「每个字段都在 schema 里」）
+  挡不住 schema 里多出来的鬼字段。另外 schema 只该管**结构**：重复 action id、悬空
+  `resource_ids` 都能过 schema，必须由 `PlanIR.from_dict` 拒绝——两条测试专门钉住这个分工，
+  免得有人以为有了 schema 就不用跑关系校验。
+
 ## 新增一条的模板
 
 ```markdown

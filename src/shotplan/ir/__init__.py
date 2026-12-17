@@ -11,8 +11,11 @@ from .model import (
     PlanIR,
     Resource,
 )
+from .schema import SCHEMA_DIALECT, SCHEMA_ID, build_schema, schema_text
 
 __all__ = [
+    "SCHEMA_DIALECT",
+    "SCHEMA_ID",
     "SCHEMA_VERSION",
     "Action",
     "Constraint",
@@ -23,4 +26,6 @@ __all__ = [
     "Interval",
     "PlanIR",
     "Resource",
+    "build_schema",
+    "schema_text",
 ]

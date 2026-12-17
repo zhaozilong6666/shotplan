@@ -176,6 +176,7 @@ gates:
 	$(PYTHON) -m evals.http_smoke --check
 	$(PYTHON) scripts/check_doc_claims.py
 	$(PYTHON) scripts/check_doc_flags.py
+	$(PYTHON) scripts/build_ir_schema.py --check
 	$(PYTHON) scripts/render_readme_sample.py --check
 	$(PYTHON) -m evals.experiment_log --check
 	$(PYTHON) scripts/audit_reports.py --check
