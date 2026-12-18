@@ -197,6 +197,7 @@ gates:
 	$(PYTHON) -m evals.robustness_lab --check
 	$(PYTHON) -m evals.robustness_fuzz --check
 	$(PYTHON) -m evals.simulation_lab --check
+	$(PYTHON) -m evals.counterfactual_lab --check
 	$(PYTHON) -m evals.policy_lab --check
 	$(PYTHON) -m evals.agent_lab --check
 	$(PYTHON) -m evals.generality_lab --check

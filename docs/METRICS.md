@@ -16,6 +16,7 @@
 | 结构上限 | `hours*60 + MAX_OVERRUN_MINUTES - elapsed`：预约本身还剩多少分钟可分配 | `fragility.spare_minutes` | 15 分（全部堆在收尾） |
 | 容错时间价 | 把每个衔接补足到 δ 后，按 30 分钟粒度向上取整所需预约时长；在新预约时长下复核 | `booking.required_hours`，`hard_pass` 逐点复核 | δ=13 需 +60 分钟预约，得分 0.9425（与砍拍摄同分，[E40](experiments.md)） |
 | 可修复余量 | 同一扰动下，存在修复（顺延/压缩/复合）能让方案重新通过硬约束的最大分钟数 | `recovery.repairable_radius`，每个点可用 `replay_recovery` 重放 | 中位 15 分；单环节提升中位 45 分，代价 45 分拍摄时长（[E39](experiments.md)） |
+| 稳健性 R | 扰动场景中仍 hard_pass 的比例；分「原样扛住」与「一次修复后」两个口径 | `evals/counterfactual_lab.py`，见 [counterfactual.md](counterfactual.md) | 由门禁生成，不在正文抄数 |
 | 证据完整率 | 有规则/来源/假设证据的总结论 / 总结论 | 证据账本（P1/P4） | 未测 |
 | 人类接受率 | 真实用户采纳 / 展示 | 试用记录（P5） | 未开始 |
 | P95 / 单次成本 | 端到端 95 分位 / 每次调用模型成本 | trace + 快照 | v7 P95 146.4s；¥5.89/80 |
