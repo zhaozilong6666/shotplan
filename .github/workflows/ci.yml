@@ -118,6 +118,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
+      # check_line_endings.py requires worktree endings to match the index.
+      # Git for Windows defaults core.autocrlf=true, so a plain checkout would
+      # convert every LF file to CRLF and make the gate flag the whole repo.
+      # Turn it off before checkout so files land exactly as committed.
+      - name: Keep LF endings on checkout
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v7
 
       - name: Set up Python
