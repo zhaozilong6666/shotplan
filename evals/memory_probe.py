@@ -12,6 +12,13 @@
 用法：
     python -m evals.memory_probe --corpus var/crosswoz/test.json --write
     python -m evals.memory_probe --corpus var/crosswoz/test.json --check
+
+语料与快照：完整语料 `var/crosswoz/test.json`（39MB）不进仓库。但 `probe()` 只读
+每段对话 `messages` 里 `role == "usr"`、strip 后非空且 <= MAX_CHARS 的 content，
+其余字段一概不读。仓库因此保存这份投影 `evals/memory_probe_crosswoz_turns.json`
+（与完整语料同结构、只含上述话术）：本机有完整语料时用完整语料，没有时（CI 的
+干净 checkout）自动退回快照。两者对 `probe()` 是等价输入，重算结果逐字节相同；
+门禁不是跳过，而是用等价输入照常重算。
 """
 
 from __future__ import annotations
@@ -33,6 +40,7 @@ from shotplan.followup import apply_followup  # noqa: E402
 
 DEFAULT_CORPUS = REPO_ROOT / "var" / "crosswoz" / "test.json"
 DEFAULT_REPORT = REPO_ROOT / "docs" / "memory-probe-2026-12-15.md"
+SNAPSHOT_CORPUS = REPO_ROOT / "evals" / "memory_probe_crosswoz_turns.json"
 
 MAX_CHARS = 25
 
@@ -167,6 +175,27 @@ def probe(corpus: Path) -> dict[str, Any]:
     }
 
 
+def project_corpus(corpus: Path) -> dict[str, Any]:
+    """完整 CrossWOZ → `probe()` 真正读到的字段的投影（同结构）。
+
+    只保留每段对话里 `role == "usr"`、strip 后非空且 <= MAX_CHARS 的 content；
+    空对话（一条话术都没有）probe() 本来就跳过，投影里也不留。
+    """
+    data = json.loads(corpus.read_text(encoding="utf-8"))
+    out: dict[str, Any] = {}
+    for dialogue_id, dialog in data.items():
+        messages = [
+            {"role": "usr", "content": str(m.get("content") or "").strip()}
+            for m in dialog.get("messages", [])
+            if m.get("role") == "usr"
+            and str(m.get("content") or "").strip()
+            and len(str(m.get("content") or "").strip()) <= MAX_CHARS
+        ]
+        if messages:
+            out[dialogue_id] = {"messages": messages}
+    return out
+
+
 def render(result: dict[str, Any]) -> str:
     lines = [
         "# 会话记忆缺口：真实多轮话术的上下文依赖率",
@@ -247,19 +276,46 @@ def render(result: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="会话记忆缺口量化（不调模型）")
-    parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
+    parser.add_argument(
+        "--corpus", type=Path, default=None,
+        help="完整 CrossWOZ 语料；缺省用 var/crosswoz/test.json，不存在则退回仓库快照",
+    )
     parser.add_argument("--report-path", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--write-snapshot", action="store_true",
+        help="把语料投影成仓库快照 evals/memory_probe_crosswoz_turns.json",
+    )
     args = parser.parse_args(argv)
 
-    if not args.corpus.exists():
-        print(f"语料不存在：{args.corpus}", file=sys.stderr)
+    corpus = args.corpus
+    if corpus is None:
+        if DEFAULT_CORPUS.exists():
+            corpus = DEFAULT_CORPUS
+        else:
+            corpus = SNAPSHOT_CORPUS
+            print(
+                f"完整语料不存在，改用仓库快照重算："
+                f"{SNAPSHOT_CORPUS.relative_to(REPO_ROOT)}",
+                file=sys.stderr,
+            )
+    if not corpus.exists():
+        print(f"语料不存在：{corpus}", file=sys.stderr)
         print("先获取 CrossWOZ：https://raw.githubusercontent.com/thu-coai/"
               "CrossWOZ/master/data/crosswoz/test.json.zip", file=sys.stderr)
         return 2
 
-    result = probe(args.corpus)
+    if args.write_snapshot:
+        snapshot = project_corpus(corpus)
+        SNAPSHOT_CORPUS.write_text(
+            json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n",
+            encoding="utf-8", newline="\n",
+        )
+        print(f"wrote {SNAPSHOT_CORPUS.relative_to(REPO_ROOT)}", file=sys.stderr)
+        return 0
+
+    result = probe(corpus)
     body = render(result)
 
     if args.check:
