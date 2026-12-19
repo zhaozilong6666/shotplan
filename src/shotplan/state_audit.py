@@ -27,13 +27,43 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from typing import Any
 
 from .domain.models import PlanRequest
 
 # 缺一个就可能把「没判」当成「判过且没问题」。detector 把它当硬约束。
 AUDIT_FIELDS = ("writer_id", "version", "parent_version", "write_set", "read_version")
+
+# request_id 是身份字段，不是「计划内容」。写者整份写回时若更换 id，
+# 不应被算成对计划内容的修改，否则每个换 id 的写都会误报写集不一致。
+CONTENT_FIELDS = tuple(f.name for f in fields(PlanRequest) if f.name != "request_id")
+
+
+def changed_fields(before: PlanRequest, after: PlanRequest) -> frozenset[str]:
+    """从两份状态客观算出实际改了哪些内容字段。
+
+    账本手里有写者读到的快照和它整份写回的新状态，不需要信任写者自报的
+    ``write_set``。「自报 ≠ 实际」本身就是不可信写集的证据，detector 要靠它
+    报 ``write_set_mismatch``，把假写集从「判过且干净」里揪出来。
+    """
+    return frozenset(
+        name
+        for name in CONTENT_FIELDS
+        if getattr(before, name) != getattr(after, name)
+    )
+
+
+def mismatch_reason(declared: frozenset[str], actual: frozenset[str]) -> str:
+    """把「自报 vs 实际」的差编码进 reason（不在五字段上加新字段）。"""
+    missing = sorted(actual - declared)   # 改了却没声明 —— 漏报
+    phantom = sorted(declared - actual)   # 声明了却没改 —— 虚报
+    parts = []
+    if missing:
+        parts.append("undeclared=" + ",".join(missing))
+    if phantom:
+        parts.append("phantom=" + ",".join(phantom))
+    return "WRITE_SET_MISMATCH:" + ";".join(parts) if parts else ""
 
 
 @dataclass(frozen=True)
@@ -98,7 +128,7 @@ class CommitResult:
 
 @dataclass(frozen=True)
 class Conflict:
-    kind: str  # stale_accepted | fork | vacuous
+    kind: str  # stale_accepted | fork | vacuous | write_set_mismatch
     detail: str
     records: tuple[int, ...]
 
@@ -147,6 +177,8 @@ class StateLedger:
         """
         stale = snapshot.version != self._version
         if stale and self.cas:
+            actual = changed_fields(snapshot.request, new_request.normalized())
+            mismatch = mismatch_reason(frozenset(write_set), actual)
             record = WriteRecord(
                 writer_id=writer_id,
                 version=None,
@@ -154,11 +186,13 @@ class StateLedger:
                 write_set=frozenset(write_set),
                 read_version=snapshot.version,
                 accepted=False,
-                reason="STALE_WRITE",
+                reason="STALE_WRITE" if not mismatch else "STALE_WRITE|" + mismatch,
             )
             self.records.append(record)
             return CommitResult(False, "STALE_WRITE", self._request, record)
 
+        actual = changed_fields(snapshot.request, new_request.normalized())
+        mismatch = mismatch_reason(frozenset(write_set), actual)
         self._request = new_request.normalized()
         self._version += 1
         record = WriteRecord(
@@ -168,6 +202,7 @@ class StateLedger:
             write_set=frozenset(write_set),
             read_version=snapshot.version,
             accepted=True,
+            reason=mismatch,
         )
         self.records.append(record)
         return CommitResult(True, "ok", self._request, record)
@@ -180,6 +215,9 @@ def detect_conflicts(records: list[WriteRecord] | list[dict[str, Any]]) -> list[
       说明它基于旧版本静默覆盖了中间的写；
     * ``fork`` —— 两条被接受的写基于同一 parent 且 write_set 相交，即两个
       写者改了同一个字段而互相不知道。
+    * ``write_set_mismatch`` —— 写者自报的 write_set 与账本从两份状态算出的
+      实际改动不符（漏报或虚报）。写集本身不可信时，上面的 fork / stale 判据
+      都可能被假写集骗过，所以这一条优先单列。
     """
     typed = [
         item if isinstance(item, WriteRecord) else WriteRecord.from_dict(item)
@@ -196,6 +234,16 @@ def detect_conflicts(records: list[WriteRecord] | list[dict[str, Any]]) -> list[
                 incomplete,
             )
         )
+
+    for i, rec in enumerate(typed):
+        if "WRITE_SET_MISMATCH" in rec.reason:
+            out.append(
+                Conflict(
+                    "write_set_mismatch",
+                    f"{rec.writer_id} 自报写集与实际改动不符：{rec.reason}",
+                    (i,),
+                )
+            )
 
     accepted = [(i, rec) for i, rec in enumerate(typed) if rec.accepted]
     for i, rec in accepted:

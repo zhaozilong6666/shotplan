@@ -8,18 +8,18 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 147 份（780 KB） |
-| 脚本生成 | 74 份，来自 46 个生成器 |
+| 扫描报告 | 148 份（782 KB） |
+| 脚本生成 | 75 份，来自 47 个生成器 |
 | 人写报告 | 73 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 9 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 23 份 |
-| 人写报告平均边际信息量 | 0.731 |
+| 人写报告平均边际信息量 | 0.730 |
 
 ## 1. 同源实例：报告为什么会堆积
 
-`evals.soak` 一个脚本产出 **16 份**，占全部脚本生成报告的 22%。
+`evals.soak` 一个脚本产出 **16 份**，占全部脚本生成报告的 21%。
 
 - `soak-45m.md`
 - `soak-5h.md`
@@ -63,7 +63,7 @@
 
 **命名即契约**：`X.md` 是默认输出路径，每次覆盖，代表当前结论；`X-<日期>.md` 是一次快照，代表当时的状态。同源实例超过 2 份时，新增的一份要能回答「这次与上次的假设有什么不同」，否则它只是又一个需要归档的文件。
 
-其余 43 个生成器各产出 1 份，属正常。
+其余 44 个生成器各产出 1 份，属正常。
 
 ## 2. 人写报告的冗余对：每一行是一次决定
 
@@ -73,7 +73,7 @@
 | --- | --- | ---: | --- |
 | `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.674 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.663 | 部分重叠：只核对数字是否互相矛盾 |
-| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.585 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.586 | 部分重叠：只核对数字是否互相矛盾 |
 
 **不要直接删**：这些文件记录的是「当时为什么那么判断」。保留边际信息量最高的一份作为当前结论，其余在首行加一行`> 已被 <新文件> 取代（<日期>）；本文保留为历史记录`。
 
@@ -101,9 +101,9 @@
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.905 | `evaluation.md` | 0.095 |
 | `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
-| `cross-domain-2026-12-17.md` | 0.891 | `real-robustness.md` | 0.109 |
+| `cross-domain-2026-12-17.md` | 0.892 | `real-robustness.md` | 0.108 |
 | `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
-| `agent-decider-ab.md` | 0.870 | `real-robustness.md` | 0.130 |
+| `agent-decider-ab.md` | 0.871 | `real-robustness.md` | 0.129 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
@@ -112,8 +112,8 @@
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.466，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.534）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.466，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.534）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.465，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.535）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.465，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.535）
 - `real-model-baseline-2026-11-16.md` — 0.337，最近邻 `real-model-light-fix-2026-11-16.md`（0.663）
 - `real-model-light-fix-2026-11-16.md` — 0.326，最近邻 `real-model-smoke-2026-11-16.md`（0.674）
 - `real-model-smoke-2026-11-16.md` — 0.326，最近邻 `real-model-light-fix-2026-11-16.md`（0.674）
@@ -169,4 +169,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`5f70e4f531d66c18`（内容变化时此值必变）_
+_语料指纹：`103b4ee41b13f849`（内容变化时此值必变）_

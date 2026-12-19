@@ -11,6 +11,7 @@ from shotplan.state_audit import (
     AUDIT_FIELDS,
     StateLedger,
     WriteRecord,
+    changed_fields,
     detect_conflicts,
 )
 
@@ -146,3 +147,62 @@ def test_invalid_audit_field_count_is_a_hard_error():
         WriteRecord(  # type: ignore[call-arg]
             "w", 2, 1, frozenset({"x"}), 1, True, "", "extra"
         )
+
+
+def test_a_lying_write_set_is_caught_even_though_it_looks_complete():
+    """写者改了 city 却声明 budget_cny：写集齐全但内容假，必须报 mismatch。"""
+    base = PlanRequest(city="xian", budget_cny=1000, request_id="p")
+    ledger = StateLedger(base)
+    snap = ledger.read("liar")
+    changed = replace(snap.request, city="beijing")
+    ledger.commit("liar", snap, changed, frozenset({"budget_cny"}))
+
+    rec = ledger.records[0]
+    assert rec.complete, "五字段齐备，旧 detector 会误判为干净"
+    kinds = {c.kind for c in detect_conflicts(ledger.records)}
+    assert "write_set_mismatch" in kinds, "假写集必须可判"
+    assert "undeclared=city" in rec.reason
+    assert "phantom=budget_cny" in rec.reason
+
+
+def test_an_underreported_write_set_is_caught():
+    """改了两个字段只声明一个：漏报也要抓。"""
+    base = PlanRequest(city="xian", budget_cny=1000, request_id="p")
+    ledger = StateLedger(base)
+    snap = ledger.read("w")
+    ledger.commit("w", snap, replace(snap.request, city="beijing", budget_cny=2000), {"city"})
+    kinds = {c.kind for c in detect_conflicts(ledger.records)}
+    assert "write_set_mismatch" in kinds
+    assert "undeclared=budget_cny" in ledger.records[0].reason
+
+
+def test_an_honest_write_set_stays_clean():
+    """负对照：声明与实际一致时不应误报 mismatch。"""
+    base = PlanRequest(city="xian", budget_cny=1000, request_id="p")
+    ledger = StateLedger(base)
+    snap = ledger.read("w")
+    ledger.commit("w", snap, replace(snap.request, budget_cny=2000), {"budget_cny"})
+    assert detect_conflicts(ledger.records) == []
+
+
+def test_changed_fields_ignores_request_id_but_sees_every_content_shape():
+    """真实写集从两份状态算：忽略身份字段，覆盖数值/枚举/列表。"""
+    before = PlanRequest(city="xian", budget_cny=1000, styles=["tang"], request_id="p")
+    after = replace(before, request_id="q")  # 只换身份字段
+    assert changed_fields(before, after) == frozenset()
+    after = replace(before, city="chengdu", budget_cny=2000, styles=["song"])
+    assert changed_fields(before, after) == frozenset({"city", "budget_cny", "styles"})
+
+
+def test_a_stale_write_with_a_lying_set_keeps_both_reasons():
+    """CAS 拒绝的写也校验写集：STALE_WRITE 和 mismatch 都要留痕。"""
+    base = PlanRequest(city="xian", budget_cny=1000, request_id="p")
+    ledger = StateLedger(base, cas=True)
+    a, b = ledger.read("a"), ledger.read("b")
+    ledger.commit("a", a, replace(a.request, hours=2.0), {"hours"})
+    # b 改的是 city，却声明 hours（且是 stale）。
+    refused = ledger.commit("b", b, replace(b.request, city="chengdu"), {"hours"})
+    assert "STALE_WRITE" in refused.record.reason
+    assert "WRITE_SET_MISMATCH" in refused.record.reason
+    kinds = {c.kind for c in detect_conflicts(ledger.records)}
+    assert "write_set_mismatch" in kinds
