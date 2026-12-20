@@ -206,6 +206,7 @@ gates:
 	$(PYTHON) -m evals.write_set_honesty_lab --check
 	$(PYTHON) -m evals.metamorphic_lab --check
 	$(PYTHON) -m evals.shrink_lab --check
+	$(PYTHON) -m evals.trace_metamorphic_lab --check
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:

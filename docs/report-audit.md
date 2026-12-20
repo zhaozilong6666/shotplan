@@ -8,8 +8,8 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 150 份（788 KB） |
-| 脚本生成 | 77 份，来自 49 个生成器 |
+| 扫描报告 | 151 份（791 KB） |
+| 脚本生成 | 78 份，来自 50 个生成器 |
 | 人写报告 | 73 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
 | 同名前缀家族（≥ 3 份） | 10 个 |
@@ -38,7 +38,7 @@
 - `soak-writer-nk-20m.md`
 - `soak.md`
 
-`evals.real_model_lab` 一个脚本产出 **12 份**，占全部脚本生成报告的 16%。
+`evals.real_model_lab` 一个脚本产出 **12 份**，占全部脚本生成报告的 15%。
 
 - `real-model-2026-11-27.md`
 - `real-model-full-2026-11-16.md`
@@ -63,7 +63,7 @@
 
 **命名即契约**：`X.md` 是默认输出路径，每次覆盖，代表当前结论；`X-<日期>.md` 是一次快照，代表当时的状态。同源实例超过 2 份时，新增的一份要能回答「这次与上次的假设有什么不同」，否则它只是又一个需要归档的文件。
 
-其余 46 个生成器各产出 1 份，属正常。
+其余 47 个生成器各产出 1 份，属正常。
 
 ## 2. 人写报告的冗余对：每一行是一次决定
 
@@ -100,11 +100,11 @@
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
-| `multi-turn-attribution.md` | 0.905 | `evaluation.md` | 0.095 |
+| `multi-turn-attribution.md` | 0.904 | `evaluation.md` | 0.096 |
 | `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
-| `cross-domain-2026-12-17.md` | 0.892 | `real-robustness.md` | 0.108 |
+| `cross-domain-2026-12-17.md` | 0.894 | `real-robustness.md` | 0.106 |
+| `agent-decider-ab.md` | 0.874 | `real-robustness.md` | 0.126 |
 | `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
-| `agent-decider-ab.md` | 0.872 | `real-robustness.md` | 0.128 |
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
@@ -170,4 +170,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`a6c204afb993db35`（内容变化时此值必变）_
+_语料指纹：`b3876287f990b455`（内容变化时此值必变）_
