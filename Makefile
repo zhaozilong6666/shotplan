@@ -1,4 +1,4 @@
-.PHONY: help robustlab install test lint typecheck check soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
+.PHONY: help robustlab install test lint typecheck check watch soak soakab demo demo-check live-smoke meetingroom ir-dual graph-dual compiler-dual policy-decision real-probe eval mutation mine report fuzz bench load httpload workerlab persistlab pipelinedoc compare-v7 scale examples gates kb citygap sweep transfer probes sample thresholds analysis showcase serve plan smoke clean
 
 PYTHON ?= $(if $(wildcard .venv/Scripts/python.exe),.venv/Scripts/python.exe,python)
 B ?= evals/out/latest.json
@@ -78,6 +78,12 @@ mine:
 # Daily loop: fast enough to run before every commit. Full evidence gates are
 # `make gates`, reserved for milestones and CI.
 check: lint typecheck test
+
+# Watch loop: re-run unit tests on every .py change under src/ or tests/.
+# Uses watchexec (see windows-dev-env skill). Coverage is skipped here for speed;
+# `make check`/`make test` still enforce the 85% gate. Ctrl+C to stop.
+watch:
+	watchexec -w src -w tests -e py --clear --restart -- $(PYTHON) -m pytest -q --no-cov
 
 report:
 	$(PYTHON) -m evals.run_eval --write-report --compare evals/baselines/v6-naive.json
