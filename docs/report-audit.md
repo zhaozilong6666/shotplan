@@ -8,11 +8,11 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 149 份（785 KB） |
-| 脚本生成 | 76 份，来自 48 个生成器 |
+| 扫描报告 | 150 份（788 KB） |
+| 脚本生成 | 77 份，来自 49 个生成器 |
 | 人写报告 | 73 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
-| 同名前缀家族（≥ 3 份） | 9 个 |
+| 同名前缀家族（≥ 3 份） | 10 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 23 份 |
 | 人写报告平均边际信息量 | 0.730 |
@@ -63,7 +63,7 @@
 
 **命名即契约**：`X.md` 是默认输出路径，每次覆盖，代表当前结论；`X-<日期>.md` 是一次快照，代表当时的状态。同源实例超过 2 份时，新增的一份要能回答「这次与上次的假设有什么不同」，否则它只是又一个需要归档的文件。
 
-其余 45 个生成器各产出 1 份，属正常。
+其余 46 个生成器各产出 1 份，属正常。
 
 ## 2. 人写报告的冗余对：每一行是一次决定
 
@@ -71,7 +71,7 @@
 
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
-| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.674 | 部分重叠：只核对数字是否互相矛盾 |
+| `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.675 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.664 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.586 | 部分重叠：只核对数字是否互相矛盾 |
 
@@ -86,6 +86,7 @@
 | constraint | 9 | `constraint-ab-2026-12-02.md`、`constraint-ab-blind-2026-12-02.md`、`constraint-blind-v4-2026-12-03.md`、`constraint-blind-v5-2026-12-03.md`、`constraint-blind-v6-2026-12-03.md`、`constraint-compiler.md`、`constraint-hybrid-blind-2026-12-02.md`、`constraint-hybrid-v4-2026-12-03.md`、`constraint-patch.md` |
 | p1 | 4 | `p1-multi-turn-acceptance.md`、`p1-sealed-60-first-run.md`、`p1-sealed-60-v2-first-run.md`、`p1-sealed-first-run.md` |
 | redteam | 4 | `redteam-analysis.md`、`redteam-soft-v3.md`、`redteam-soft.md`、`redteam.md` |
+| failure | 3 | `failure-gallery.md`、`failure-minimization.md`、`failure-taxonomy.md` |
 | repair | 3 | `repair-attribution.md`、`repair-experiment.md`、`repair-operators.md` |
 | robustness | 3 | `robustness-fuzz.md`、`robustness-lift.md`、`robustness.md` |
 | router | 3 | `router-holdout-off.md`、`router-holdout-on.md`、`router-validation.md` |
@@ -101,10 +102,10 @@
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.905 | `evaluation.md` | 0.095 |
 | `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
-| `cross-domain-2026-12-17.md` | 0.893 | `real-robustness.md` | 0.107 |
+| `cross-domain-2026-12-17.md` | 0.892 | `real-robustness.md` | 0.108 |
 | `repair-experiment.md` | 0.873 | `evaluation.md` | 0.127 |
-| `agent-decider-ab.md` | 0.873 | `real-robustness.md` | 0.127 |
-| `intelligence-roadmap.md` | 0.870 | `architecture.md` | 0.130 |
+| `agent-decider-ab.md` | 0.872 | `real-robustness.md` | 0.128 |
+| `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `cost-latency-simulation.md` | 0.869 | `real-model-light-fix-2026-11-16.md` | 0.131 |
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
 | `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
@@ -115,8 +116,8 @@
 - `constraint-hybrid-blind-2026-12-02.md` — 0.465，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.535）
 - `constraint-hybrid-v4-2026-12-03.md` — 0.465，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.535）
 - `real-model-baseline-2026-11-16.md` — 0.336，最近邻 `real-model-light-fix-2026-11-16.md`（0.664）
-- `real-model-light-fix-2026-11-16.md` — 0.326，最近邻 `real-model-smoke-2026-11-16.md`（0.674）
-- `real-model-smoke-2026-11-16.md` — 0.326，最近邻 `real-model-light-fix-2026-11-16.md`（0.674）
+- `real-model-light-fix-2026-11-16.md` — 0.325，最近邻 `real-model-smoke-2026-11-16.md`（0.675）
+- `real-model-smoke-2026-11-16.md` — 0.325，最近邻 `real-model-light-fix-2026-11-16.md`（0.675）
 
 ## 5. 失效引用：读者点开就是 404
 
@@ -169,4 +170,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`37d2d01a44f976dd`（内容变化时此值必变）_
+_语料指纹：`a6c204afb993db35`（内容变化时此值必变）_
