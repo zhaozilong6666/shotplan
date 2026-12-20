@@ -1,0 +1,5 @@
+# Orca 工作区准备脚本（shotplan）
+# 新建 worktree 时自动创建虚拟环境并安装 [api,dev] 依赖（与 AGENTS.md 一致）
+scripts:
+  setup: |-
+    uv venv .venv --python 3.12 --allow-existing && uv pip install --python .venv/Scripts/python.exe -e ".[api,dev]"
