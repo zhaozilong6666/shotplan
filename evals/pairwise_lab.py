@@ -157,11 +157,11 @@ def render(result: dict[str, Any]) -> str:
         "",
         "## 结论",
         "",
-        f"- 因子：city × style × hours × budget × avoid × must_include",
+        "- 因子：city × style × hours × budget × avoid × must_include",
         f"- pair 需求数：**{result['pair_requirements']}**",
         f"- 覆盖 case 数：**{result['total']}**（seed={result['seed']}，确定性贪心）",
         f"- 预检与生成不一致：**{len(result['mismatches'])}**",
-        f"- 修复器档位：`max_repairs=0`（与发现条件一致，最严格）",
+        "- 修复器档位：`max_repairs=0`（与发现条件一致，最严格）",
         "",
     ]
     if result["mismatches"]:

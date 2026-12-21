@@ -8,13 +8,13 @@
 
 from __future__ import annotations
 
+from evals.pairwise_lab import _factors, _pairwise_cases, run_lab
+
 from shotplan.agents import MockProvider
 from shotplan.domain.feasibility import check_feasibility
 from shotplan.domain.models import PlanRequest
 from shotplan.knowledge.tools import get_tools
 from shotplan.pipeline import run_plan
-
-from evals.pairwise_lab import _factors, _pairwise_cases, run_lab
 
 
 def _zero_budget_brief() -> PlanRequest:
