@@ -24,7 +24,7 @@
 | 变异体 | 改了什么 | good 均分（较基线） | 硬约束通过率 | 失败用例 | naive 均分 | 差值 | 触发的门禁 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `planner/no-transfer` | 生成端不再插入转场时间块（校验端仍要求 20 分钟） | 0.1698 (-0.8052) | 18% | 66 | 0.2974 | -0.1276 | 拦截：avg_score 0.1698 is below threshold 0.8 等 5 项 |
-| `planner/transfer-cost-5000` | 转场费从 50 元抬到 5000 元 | 0.7231 (-0.2519) | 14% | 69 | 0.2974 | 0.4257 | 拦截：avg_score 0.7231 is below threshold 0.8 等 4 项 |
+| `planner/transfer-cost-5000` | 转场费从 50 元抬到 5000 元 | 0.7245 (-0.2505) | 14% | 69 | 0.2974 | 0.4271 | 拦截：avg_score 0.7245 is below threshold 0.8 等 4 项 |
 | `planner/no-makeup` | 生成端删掉必需的妆造时间块 | 0.8862 (-0.0888) | 14% | 69 | 0.2974 | 0.5888 | 拦截：hard_pass_rate 0.1375 is below 0.9 等 2 项 |
 | `validator/budget-tolerance` | 预算容差改成 10^9，BUDGET_EXCEEDED 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.4704 | 0.5046 | 拦截：control avg_score 0.4704 exceeds 0.45: the validator may have been weakened 等 2 项 |
 | `validator/no-transfer-rule` | 转场下限改成 0，TRANSFER_BUFFER 永不触发 | 0.9750 (+0.0000) | 100% | 0 | 0.3026 | 0.6724 | 拦截：control rule TRANSFER_BUFFER fired 21 times, expected >= 100: a validator rule appears to be disabled |

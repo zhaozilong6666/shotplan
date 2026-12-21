@@ -194,7 +194,6 @@ class MockProvider:
         """
         style = style or {"id": (req.styles or ["tang"])[0]}
         required_ids = {item["id"] for item in required}
-        required_cost = sum(int(item["cost_cny"]) for item in required)
         pool = [x for x in outdoor if x["id"] not in required_ids]
         need = max(0, count - len(required))
 
@@ -213,7 +212,18 @@ class MockProvider:
         affordable = [
             c for c in candidates
             if sum(int(p["cost_cny"]) for p in c) <= location_budget
-        ] or [c for c in candidates if required_cost <= location_budget] or candidates
+        ]
+        if not affordable and required:
+            # Mandatory places stay even over budget; the validator reports
+            # the overrun instead of silently dropping what the user asked for.
+            affordable = [list(required)]
+        if not affordable:
+            # Nothing fits at this count. Falling back to `candidates` here used
+            # to spend a budget that cannot cover `count` scenes: song styling
+            # at 350 leaves 0 for locations in a 400-CNY brief, and forcing two
+            # paid scenes turned a feasible brief into BUDGET_EXCEEDED. Signal
+            # the caller to use one free scene instead.
+            return []
 
         best = max(
             affordable,

@@ -51,20 +51,20 @@
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.4257,
+      "delta": 0.4271,
       "description": "转场费从 50 元抬到 5000 元",
       "disabled_rules": [],
-      "good_avg": 0.7231,
+      "good_avg": 0.7245,
       "good_hard_pass_rate": 0.1375,
       "key": "planner/transfer-cost-5000",
       "naive_avg": 0.2974,
-      "score_delta": -0.2519,
+      "score_delta": -0.2505,
       "side": "planner",
       "signals": [
-        "avg_score 0.7231 is below threshold 0.8",
+        "avg_score 0.7245 is below threshold 0.8",
         "hard_pass_rate 0.1375 is below 0.9",
         "69 case(s) failed their expectation",
-        "control delta 0.4257 is below 0.45: good and bad outputs are no longer distinguishable"
+        "control delta 0.4271 is below 0.45: good and bad outputs are no longer distinguishable"
       ]
     },
     {
