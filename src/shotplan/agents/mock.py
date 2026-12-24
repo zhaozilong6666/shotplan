@@ -22,6 +22,7 @@ from ..domain.constraints import (
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
     deadline_minutes,
+    min_shoot_block_minutes,
     styling_minutes_for,
 )
 from ..domain.errors import KnowledgeError
@@ -252,7 +253,30 @@ class MockProvider:
         kb: Any,
         repair_hint: str | None,
     ) -> dict[str, Any]:
-        style = kb.best_style_for(req.styles, req.budget_cny)
+        # `must_include` is a hard rule in the validator, so the offline planner
+        # has to honour it too. Look the locations up in the whole city rather
+        # than only in the retrieved candidates: a required place may not match
+        # the requested style tags.
+        all_locations = [x for x in kb.locations(req.city) if x["id"] not in req.avoid]
+        required: list[dict[str, Any]] = []
+        for location_id in req.must_include:
+            item = next((x for x in all_locations if x["id"] == location_id), None)
+            if item is not None and item not in required:
+                required.append(item)
+        # Mandatory venues are paid before styling: a 350-CNY song package plus
+        # a required paid gate leaves nothing for the transfer inside a 400-CNY
+        # brief, so the picker has to see that reservation now instead of the
+        # validator reporting BUDGET_EXCEEDED after generation.
+        required_cost = sum(int(item["cost_cny"]) for item in required)
+        # A plan still needs somewhere to shoot. Without a mandatory venue the
+        # cheapest usable one has to be paid for too (Kaifeng minus its free
+        # street leaves a 29-CNY gate), so the style picker reserves it: song at
+        # 350 left 0 for a venue in a 400-CNY brief and generation fell through
+        # to a 380-CNY indoor studio while the preflight had promised 379 works.
+        venue_floor = required_cost
+        if not required:
+            venue_floor = min((int(x["cost_cny"]) for x in all_locations), default=0)
+        style = kb.best_style_for(req.styles, req.budget_cny, venue_floor)
         style_total = style["makeup_minutes"] + style["costume_minutes"]
         total_minutes = int(req.hours * 60)
 
@@ -285,22 +309,15 @@ class MockProvider:
                 f"（标准 {style_total} 分钟）"
             )
 
-        # `must_include` is a hard rule in the validator, so the offline planner
-        # has to honour it too. Look the locations up in the whole city rather
-        # than only in the retrieved candidates: a required place may not match
-        # the requested style tags.
-        all_locations = [x for x in kb.locations(req.city) if x["id"] not in req.avoid]
-        required: list[dict[str, Any]] = []
-        for location_id in req.must_include:
-            item = next((x for x in all_locations if x["id"] == location_id), None)
-            if item is not None and item not in required:
-                required.append(item)
-
         outdoor = [x for x in all_locations if not x["indoor"]]
         if not outdoor:
             outdoor = context["indoor_fallback"] or all_locations[:1]
 
         remaining = total_minutes - makeup_minutes
+        # The validator's dwell floor shrinks with short bookings (30 minutes at
+        # 2 hours, 60 at 4+), so a fixed 60 here rejected free outdoor spots a
+        # short booking could legally shoot in half the time.
+        shoot_block = min_shoot_block_minutes(req.hours)
         count = 2 if remaining >= 2 * (MIN_TRANSFER_MINUTES + MIN_SHOOT_MINUTES) else 1
         # `must_include` is a hard rule, so required places are never dropped to
         # meet `count`: the optional fill shrinks instead (see _choose_points).
@@ -312,8 +329,14 @@ class MockProvider:
             outdoor, required, count, req, location_budget, style
         )
         if not points:
+            # `_choose_points` returns [] only when nothing affordable is left.
+            # Forcing `outdoor[0]` here spent budget the brief does not have (a
+            # 2-hour song booking in Kaifeng landed on a 120-CNY scene: 520 CNY
+            # against 400) while the preflight had already said the brief was
+            # fine. Leave `points` empty instead: the studio branch below shoots
+            # at the styling venue and prices it honestly.
             free = [x for x in outdoor if int(x["cost_cny"]) == 0]
-            points = free[:1] or [outdoor[0]]
+            points = free[:1]
 
         # Makeup happens at an indoor fallback when one is allowed. If the user
         # excluded the only studio, use the first allowed location instead of
@@ -353,7 +376,7 @@ class MockProvider:
         def fits(route_points: list[dict[str, Any]]) -> bool:
             return makeup_minutes + route_gap(
                 [makeup_location_id] + [p["id"] for p in route_points]
-            ) + len(route_points) * MIN_SHOOT_MINUTES <= total_minutes
+            ) + len(route_points) * shoot_block <= total_minutes
 
         while len(points) > 1 and not fits(points):
             if points[-1]["id"] in required_ids:
@@ -366,6 +389,24 @@ class MockProvider:
             # the styling location itself is the honest answer, not a plan
             # that overruns the booking.
             points = []
+        if not points and not required:
+            # The top-scoring set failed the clock, but a closer scene may
+            # still fit: retry singles by shortest hop before giving up and
+            # shooting at the styling venue (whose KB price can dwarf the
+            # brief -- a 2-hour Chengdu booking sat in a 400-CNY studio because
+            # the scorer preferred a farther paid garden and the trim then
+            # emptied the route).
+            def gap_to(item: dict[str, Any]) -> int:
+                return route_gap([makeup_location_id, item["id"]])
+
+            affordable = [x for x in outdoor if int(x["cost_cny"]) <= location_budget]
+            for candidate in sorted(
+                affordable,
+                key=lambda x: (gap_to(x), int(x["cost_cny"]), x["id"]),
+            ):
+                if fits([candidate]):
+                    points = [candidate]
+                    break
 
         shoot_total = remaining - route_gap(
             [makeup_location_id] + [p["id"] for p in points]
@@ -475,10 +516,15 @@ class MockProvider:
             # No outdoor point fits the booking: shoot where the styling
             # happened, so the plan still has a shoot block, a citation and a
             # cost instead of silently producing a styling-only itinerary.
+            # The validator prices a shoot block from the knowledge base, not
+            # from what the plan declares, so a paid studio booked as a free
+            # one surfaced as BUDGET_EXCEEDED after generation.
             studio = kb.location(req.city, makeup_location_id or "") or {}
+            studio_cost = int(studio.get("cost_cny", 0))
+            loc_costs += studio_cost
             push(
                 cursor, end_limit, "shoot", makeup_location_id,
-                f"{studio.get('name', '室内影棚')}拍摄", photography,
+                f"{studio.get('name', '室内影棚')}拍摄", photography + studio_cost,
                 [f"locations.json#{makeup_location_id}"],
                 "外景转场超出预约时长，改为在妆造地拍摄；"
                 f"建议光线 {light_start}-{light_end}",

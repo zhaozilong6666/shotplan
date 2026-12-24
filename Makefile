@@ -215,6 +215,7 @@ gates:
 	$(PYTHON) -m evals.trace_metamorphic_lab --check
 	$(PYTHON) -m evals.dialogue_metamorphic_lab --check
 	$(PYTHON) -m evals.pairwise_lab --check
+	$(PYTHON) -m evals.tway_lab --check
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:

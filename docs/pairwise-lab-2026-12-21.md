@@ -28,12 +28,12 @@
 | luoyang | weijin | 6 | 1500 | avoid_free | — | 可行 | 成功 | ✓ | 790 |
 | xian | ming | 2 | 800 | avoid_free | must_paid | 可行 | 成功 | ✓ | 800 |
 | kaifeng | song | 6 | 400 | — | — | 可行 | 成功 | ✓ | 400 |
-| nanjing | tang | 2 | 1500 | — | — | 可行 | 成功 | ✓ | 750 |
+| nanjing | tang | 2 | 1500 | — | — | 可行 | 成功 | ✓ | 770 |
 | hangzhou | republic | 6 | 400 | — | must_paid | 不可行 | 失败 | ✓ | 0 |
 | hangzhou | weijin | 4 | 800 | avoid_free | must_paid | 可行 | 成功 | ✓ | 790 |
 | chengdu | ming | 2 | 1500 | avoid_free | must_paid | 可行 | 成功 | ✓ | 800 |
 | suzhou | tang | 2 | 1500 | — | must_paid | 可行 | 成功 | ✓ | 820 |
-| kaifeng | ming | 2 | 800 | — | — | 可行 | 成功 | ✓ | 750 |
+| kaifeng | ming | 2 | 800 | — | — | 可行 | 成功 | ✓ | 788 |
 | luoyang | republic | 4 | 800 | — | — | 可行 | 成功 | ✓ | 710 |
 | suzhou | song | 4 | 800 | avoid_free | must_paid | 可行 | 成功 | ✓ | 770 |
 | beijing | weijin | 6 | 1500 | — | must_paid | 可行 | 成功 | ✓ | 800 |
@@ -42,7 +42,7 @@
 | chengdu | song | 4 | 400 | — | — | 可行 | 成功 | ✓ | 400 |
 | chengdu | republic | 4 | 1500 | — | — | 可行 | 成功 | ✓ | 650 |
 | xian | republic | 4 | 400 | avoid_free | must_paid | 不可行 | 失败 | ✓ | 0 |
-| hangzhou | tang | 2 | 800 | — | — | 可行 | 成功 | ✓ | 750 |
+| hangzhou | tang | 2 | 800 | — | — | 可行 | 成功 | ✓ | 770 |
 | chengdu | weijin | 2 | 400 | — | must_paid | 可行 | 成功 | ✓ | 400 |
 | beijing | ming | 4 | 800 | — | — | 可行 | 成功 | ✓ | 752 |
 | beijing | song | 4 | 400 | — | must_paid | 不可行 | 失败 | ✓ | 0 |

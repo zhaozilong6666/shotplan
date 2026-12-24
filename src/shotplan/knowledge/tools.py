@@ -124,10 +124,15 @@ class KnowledgeTools:
         start, end = seasonal_golden_window(day.month)
         return fmt_minutes(start * 60), fmt_minutes(end * 60)
 
-    def best_style_for(self, requested: list[str], budget_cny: int) -> dict[str, Any]:
-        # Reserve the transfer fee first: a styling package that consumes the
-        # whole budget makes even a single-location plan unexecutable.
-        usable = max(0, budget_cny - MIN_TRANSFER_COST_CNY)
+    def best_style_for(
+        self, requested: list[str], budget_cny: int, reserved_cny: int = 0
+    ) -> dict[str, Any]:
+        # Reserve the transfer fee first, plus any venue the brief makes
+        # mandatory: `must_include` places are charged on top of styling whether
+        # or not the styling can be afforded, so a style chosen without them
+        # makes the plan unexecutable (nanjing/song/400 with a 20 CNY venue).
+        reserved = MIN_TRANSFER_COST_CNY + max(0, reserved_cny)
+        usable = max(0, budget_cny - reserved)
         for style_id in requested:
             style = self.style(style_id)
             if style and style["price_cny"][0] <= usable:
@@ -137,7 +142,7 @@ class KnowledgeTools:
         if cheapest["price_cny"][0] > usable:
             raise KnowledgeError(
                 f"budget {budget_cny} cannot cover the cheapest styling plus transfer "
-                f"({cheapest['price_cny'][0]} + {MIN_TRANSFER_COST_CNY})"
+                f"({cheapest['price_cny'][0]} + {reserved})"
             )
         return cheapest
 
