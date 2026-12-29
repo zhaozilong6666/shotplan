@@ -26,7 +26,7 @@
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
 | `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
 | `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 8 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
-| `PREMIUM_STYLING` | 妆造升级 | 设计选择 | 4 src / 1 evals / 1 tests | `—` | — | — | — |
+| `PREMIUM_STYLING` | 妆造升级 | 设计选择 | 5 src / 1 evals / 1 tests | `hard:STYLING_TIER_MISMATCH` | — | — | — |
 | `STYLING_FLOOR_MINUTES` | 60 | 设计选择 | 1 src | `indirect` | — | — | test_timeline.py |
 | `STYLING_SHARE` | 0.35 | 实测 | 0 | `indirect` | — | — | test_timeline.py |
 
@@ -36,8 +36,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:116`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L246）；`src/shotplan/ir/rules.py`（L66）；`src/shotplan/robustness.py`（L442）
-- 同文件内使用：L286
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L247）；`src/shotplan/ir/rules.py`（L66）；`src/shotplan/robustness.py`（L442）
+- 同文件内使用：L292
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
 - 变异：`validator/budget-tolerance`
@@ -47,8 +47,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（4 个模块 / 5 处使用）：`src/shotplan/agents/validator.py`（L154）；`src/shotplan/recovery.py`（L331）；`src/shotplan/robustness.py`（L274, L472）；`evals/robustness_lab.py`（L56）
-- 同文件内使用：L167, L280
+- 按名绑定（4 个模块 / 5 处使用）：`src/shotplan/agents/validator.py`（L155）；`src/shotplan/recovery.py`（L331）；`src/shotplan/robustness.py`（L274, L472）；`evals/robustness_lab.py`（L56）
+- 同文件内使用：L167, L286
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）
 - 变异：`validator/no-time-limit`
@@ -58,8 +58,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:128`
 - 注释：A credible plan offers at least one fallback when weather or crowds interfere.
-- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L424, L427）
-- 同文件内使用：L236, L288
+- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L452, L455）
+- 同文件内使用：L236, L294
 - 规则：`soft:NO_ALTERNATIVE`
 - 探针：`alternatives`（3 条 brief）
 - 变异：无
@@ -70,7 +70,7 @@
 - 定义：`src/shotplan/domain/constraints.py:71`
 - 注释：Below this, makeup + one transfer + one shoot cannot fit at all.
 - 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L138, L144, L145, L265）
-- 同文件内使用：L283
+- 同文件内使用：L289
 - 规则：`gate:feasibility`
 - 探针：`hours-floor`（3 条 brief）
 - 变异：`feasibility/no-min-hours`
@@ -93,7 +93,7 @@
 - 定义：`src/shotplan/domain/constraints.py:22`
 - 注释：A shoot block shorter than this is not worth setting up lights for. This is the CEILING: with time to spare, a block should be at least this long.
 - 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L100）
-- 同文件内使用：L34, L223, L282
+- 同文件内使用：L34, L223, L288
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_recovery.py`、`tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`
 - 探针：`shoot-floor`（4 条 brief）
@@ -104,8 +104,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:131`
 - 注释：Every generated plan must cite the knowledge entries it used.
-- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L431, L435, L509）
-- 同文件内使用：L242, L289
+- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L459, L463, L537）
+- 同文件内使用：L242, L295
 - 规则：`soft:NO_SOURCE_REF`
 - 探针：`source-refs`（3 条 brief）
 - 变异：无
@@ -116,7 +116,7 @@
 - 定义：`src/shotplan/domain/constraints.py:74`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
 - 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/mock.py`（L38）；`src/shotplan/domain/feasibility.py`（L114, L269）；`src/shotplan/knowledge/tools.py`（L149）
-- 同文件内使用：L284
+- 同文件内使用：L290
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）
 - 变异：无
@@ -126,8 +126,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L47, L48, L334, L379…）；`src/shotplan/agents/validator.py`（L200, L202, L204）；`src/shotplan/domain/feasibility.py`（L214）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
-- 同文件内使用：L185, L281
+- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L47, L48, L334, L379…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L214）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 同文件内使用：L185, L287
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
 - 变异：`planner/no-transfer`、`validator/no-transfer-rule`
@@ -137,9 +137,9 @@
 
 - 定义：`src/shotplan/domain/constraints.py:62`
 - 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
-- 按名绑定（6 个模块 / 16 处使用）：`src/shotplan/agents/mock.py`（L584）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L267）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`tests/test_styling_tier.py`（L44, L50, L70, L78…）
-- 同文件内使用：L63
-- 规则：`—`
+- 按名绑定（7 个模块 / 21 处使用）：`src/shotplan/agents/mock.py`（L584）；`src/shotplan/agents/validator.py`（L263, L279）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L267）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）
+- 同文件内使用：L63, L269
+- 规则：`hard:STYLING_TIER_MISMATCH`
 - 探针：无
 - 变异：无
 - 漏改会怎样：没有专门的探针或变异；改动只能靠全量评测与测试兜底。

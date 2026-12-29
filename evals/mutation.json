@@ -22,9 +22,9 @@
   },
   "baseline_gate_problems": [],
   "case_count": 80,
-  "caught": 19,
-  "caught_by_legacy_gate": 11,
-  "mutant_count": 19,
+  "caught": 20,
+  "caught_by_legacy_gate": 12,
+  "mutant_count": 20,
   "mutants": [
     {
       "cases_failed": 69,
@@ -561,12 +561,30 @@
         "control rule MISSING_REQUIRED_LOCATION fired 0 times, expected >= 3: a validator rule appears to be disabled",
         "control rule AVOIDED_LOCATION fired 0 times, expected >= 2: a validator rule appears to be disabled"
       ]
+    },
+    {
+      "cases_failed": 69,
+      "caught": true,
+      "caught_by_legacy_gate": true,
+      "delta": 0.5913,
+      "description": "STYLING_TIER_MISMATCH 误报：每份计划都触发，hard_pass_rate 崩塌",
+      "disabled_rules": [],
+      "good_avg": 0.8887,
+      "good_hard_pass_rate": 0.1375,
+      "key": "validator/no-tier-honesty",
+      "naive_avg": 0.2974,
+      "score_delta": -0.0862,
+      "side": "validator",
+      "signals": [
+        "hard_pass_rate 0.1375 is below 0.9",
+        "69 case(s) failed their expectation"
+      ]
     }
   ],
   "restored": true,
   "restored_avg": 0.9749,
   "restored_cases_failed": 0,
-  "restored_checks": 19,
+  "restored_checks": 20,
   "restored_hard_pass_rate": 1.0,
   "survivors": 0
 }

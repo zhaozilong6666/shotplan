@@ -142,7 +142,7 @@ flowchart TD
   "report": "{issues: [...], scores: {...}, score: float, hard_pass: bool}"
 }
 ```
-- 说明：17 条规则（11 硬 + 6 软）。hard_pass=True 时直接终止，不进入修复。
+- 说明：18 条规则（12 硬 + 6 软）。hard_pass=True 时直接终止，不进入修复。
 
 ### `repair` — 定向修复（有界）
 

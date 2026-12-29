@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- **档位声称与实际排期不一致会静默通过（2026-12-29）**：ADR 0032 的最后一个重读条件落地——provider 换成真实模型后，模型可能写着 `styling.tier = 妆造升级` 却按压缩档排妆造块。`validate()` 新增第 4b 节硬规则 `STYLING_TIER_MISMATCH`：购买升级时档位标记必须是升级档，且妆造块实际分钟不少于知识库完整档（`makeup_minutes + costume_minutes`），违规报硬失败并建议「延长到完整档，或取消升级按标准档重新报价」。同步补第 20 个受控变异（诚实假阳性注入：追加 `ValidationIssue` 后重算 `hard_pass`，被真实门禁拦下）、3 条单测与可移植性表条目；规则数 17→18（硬 11→12），变异 19→20（旧门禁 12/20）。
 - **IR round-trip 丢掉来源引用顺序（2026-12-16）**：`to_plan(to_ir(plan))` 在
   **69 个可生成的离线方案上全部**与原方案不等，唯一差异字段是 `source_refs`——
   值集合完全一致，只是被重新排序（`['styles.json#tang', 'locations.json#guangren_temple']`

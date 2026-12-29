@@ -6,8 +6,8 @@ An 80/80 green eval run is not evidence that the gate works. It only says the
 current code passes the current checks. To test the CHECKS themselves we inject
 controlled mutations at runtime (no source file is ever modified), rerun
 the exact same 80 cases through the exact same pipeline, and require the real
-``evals.scorers.eval_gate_problems`` to reject every single one. Nineteen mutations
-today (three on the planner, five on the validator, one on the feasibility
+``evals.scorers.eval_gate_problems`` to reject every single one. Twenty mutations
+today (three on the planner, six on the validator, one on the feasibility
 floor, ten more covering every remaining rule); the count grows with the rule
 table, so read `MUTANTS` rather than this sentence.
 
@@ -259,6 +259,29 @@ def _validator_no_deadline(stack: ExitStack) -> None:
     stack.enter_context(patch.object(pipeline, "validate", wrapper))
 
 
+def _validator_tier_false_positive(stack: ExitStack) -> None:
+    """STYLING_TIER_MISMATCH fires on every plan (honest false positive).
+
+    The six injections above import ``Issue``, which does not exist in
+    ``shotplan.agents.validator``: they crash and land as failed cases instead
+    of false positives. This one appends the real ``ValidationIssue``,
+    recomputes ``hard_pass`` and rescores, so only a working gate catches it.
+    """
+    original_validate = pipeline.validate
+
+    def wrapper(plan, req, kb):
+        report = original_validate(plan, req, kb)
+        from shotplan.agents.validator import ValidationIssue, rescore
+
+        report.issues.append(
+            ValidationIssue("STYLING_TIER_MISMATCH", "hard", "false positive")
+        )
+        report.hard_pass = not report.hard_issues
+        return rescore(report)
+
+    stack.enter_context(patch.object(pipeline, "validate", wrapper))
+
+
 @dataclass(frozen=True)
 class Mutant:
     key: str
@@ -343,6 +366,10 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         "validator/no-deadline", "validator",
         "END_AFTER_DEADLINE 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_no_deadline,
+    ),
+    Mutant(
+        "validator/no-tier-honesty", "validator",
+        "STYLING_TIER_MISMATCH 误报：每份计划都触发，hard_pass_rate 崩塌", _validator_tier_false_positive,
     ),
 )
 

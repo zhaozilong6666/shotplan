@@ -12,10 +12,11 @@
 from __future__ import annotations
 
 from shotplan.agents import MockProvider
+from shotplan.agents.validator import validate
 from shotplan.brief import understand
 from shotplan.domain.constraints import PREMIUM_STYLING
 from shotplan.domain.feasibility import check_feasibility
-from shotplan.domain.models import PlanRequest
+from shotplan.domain.models import PlanRequest, fmt_minutes, to_minutes
 from shotplan.knowledge.tools import get_tools
 from shotplan.negotiation import negotiate, styling_upgrades
 from shotplan.pipeline import run_plan
@@ -112,3 +113,37 @@ def test_the_tier_is_read_only_when_the_brief_states_it() -> None:
 
     implied = understand("西安 6 小时 1500 元拍唐制")
     assert PREMIUM_STYLING not in implied.request.preferences
+
+
+def test_the_upgraded_plan_passes_the_tier_honesty_rule() -> None:
+    """正常升级方案不得触发 STYLING_TIER_MISMATCH（新规则的假阳性基线）。"""
+    request = _base(preferences=[PREMIUM_STYLING])
+    result = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1)
+    assert result.status == "ok"
+    codes = [issue.code for issue in result.validation.issues]
+    assert "STYLING_TIER_MISMATCH" not in codes
+
+
+def test_a_premium_plan_with_a_standard_tier_label_is_rejected() -> None:
+    """升级 brief 下 tier 标签写回标准档，必须硬失败（ADR 0032 末条）。"""
+    kb = get_tools()
+    request = _base(preferences=[PREMIUM_STYLING])
+    plan = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1).plan
+    plan.styling["tier"] = "standard"
+
+    report = validate(plan, request, kb)
+    assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
+    assert not report.hard_pass
+
+
+def test_a_premium_plan_scheduled_compressed_is_rejected_despite_the_label() -> None:
+    """标签写对、妆造块却按压缩档排：分钟数是执行证据，同样拦。"""
+    kb = get_tools()
+    request = _base(preferences=[PREMIUM_STYLING])
+    plan = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1).plan
+    makeup = next(slot for slot in plan.slots if slot.activity == "makeup")
+    makeup.end = fmt_minutes(to_minutes(makeup.end) - 30)
+
+    report = validate(plan, request, kb)
+    assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
+    assert not report.hard_pass

@@ -16,6 +16,7 @@ from ..domain.constraints import (
     MIN_ALTERNATIVES,
     MIN_SOURCE_REFS,
     MIN_TRANSFER_MINUTES,
+    PREMIUM_STYLING,
     REQUIRED_ACTIVITIES,
     SCORE_WEIGHTS,
     deadline_minutes,
@@ -251,6 +252,33 @@ def validate(
             expected=f"<= {ceiling} CNY",
             suggestion="减少收费景点、改用免费场景或降低妆造套餐档位",
         )
+
+    # --- 4b. Styling tier honesty (ADR 0032) ------------------------------------
+    # A premium brief buys the full package. The label alone is not evidence: a
+    # provider can write `tier: 妆造升级` and still schedule the compressed block,
+    # so the minutes actually booked are the witness.
+    if wants_premium_styling(request.preferences):
+        symptoms: list[str] = []
+        tier_declared = str(plan.styling.get("tier", "") or "")
+        if tier_declared != PREMIUM_STYLING:
+            symptoms.append(f"tier={tier_declared or '缺失'}")
+        style_for_tier = kb.style(style_id_declared) if style_id_declared else None
+        if style_for_tier:
+            full_minutes = int(style_for_tier.get("makeup_minutes", 0) or 0) + int(
+                style_for_tier.get("costume_minutes", 0) or 0
+            )
+            booked = sum(parsed[i][1] - parsed[i][0] for i in makeup_indices)
+            if booked < full_minutes:
+                symptoms.append(f"妆造块 {booked} 分钟（完整档 {full_minutes}）")
+        if symptoms:
+            add(
+                "STYLING_TIER_MISMATCH", "hard",
+                "客户购买了妆造升级，方案却按压缩档执行：" + "；".join(symptoms),
+                slot_index=min(makeup_indices) if makeup_indices else None,
+                actual="，".join(symptoms),
+                expected=f"tier={PREMIUM_STYLING}，妆造块达到完整档时长",
+                suggestion="把妆造块延长到完整档，或取消升级并按标准档重新报价",
+            )
 
     # --- 5. Grounding -----------------------------------------------------------
     known = kb.location_ids(plan.city)

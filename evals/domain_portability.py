@@ -51,6 +51,7 @@ LOGIC_PORTABLE = {
     "NO_ALTERNATIVE": "需要给出备选方案",
     "END_AFTER_DEADLINE": "结束时间不晚于承诺的离开时刻，任何有时间窗的调度都成立",
     "PARTY_SIZE_UNDISCLOSED": "成团口径必须在方案中披露，任何按人数计价的域都成立",
+    "STYLING_TIER_MISMATCH": "付费档位与执行档位必须一致，任何分层定价的服务都成立",
 }
 DOMAIN_LOGIC = {"STYLE_MISMATCH": "风格与场景的匹配是旅拍特有语义"}
 

@@ -200,7 +200,7 @@ STAGES: tuple[Stage, ...] = (
         outputs={"report": "{issues: [...], scores: {...}, score: float, hard_pass: bool}"},
         on_success="ok",
         on_failure="repair",
-        notes="17 条规则（11 硬 + 6 软）。hard_pass=True 时直接终止，不进入修复。",
+        notes="18 条规则（12 硬 + 6 软）。hard_pass=True 时直接终止，不进入修复。",
     ),
     Stage(
         name="repair",

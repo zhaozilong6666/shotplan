@@ -52,7 +52,7 @@ IR round-trip，代价是它和光线/安静偏好共用一个列表——可接
   两小时升级断言预检报 `TIME_BELOW_PREMIUM_STYLING`、协商给降档选项且降档后
   可生成。报告 [styling-lab-2026-12-28.md](../styling-lab-2026-12-28.md) 由
   `--write` 生成、`--check` 比对。
-- `tests/test_styling_tier.py`（5 项）：地板价 350/700 锚点、升级买到分钟而非
+- `tests/test_styling_tier.py`（8 项）：地板价 350/700 锚点、升级买到分钟而非
   标签、两小时拒绝并给出路、报价用规划器实选风格、档位只从原文读不推断。
 - `tests/test_feasibility.py` 守标准档 350 不漂移；`tests/test_brief.py` 的
   `test_every_verified_option_can_actually_be_generated` 守协商选项端到端可生成。
@@ -65,3 +65,10 @@ IR round-trip，代价是它和光线/安静偏好共用一个列表——可接
   「取区间上界」改成逐风格查表；
 - provider 换成真实模型：模型可能不遵守 `styling.tier`，需要在校验器里加
   档位一致性检查，否则「升级了却按压缩排」会静默通过。
+
+## 状态（2026-12-29）
+
+- 上面最后一个重读条件已落地：`validate()` 第 4b 节新增硬规则 `STYLING_TIER_MISMATCH`——
+  购买「妆造升级」时，档位标记必须是升级档，且妆造块实际分钟不少于知识库完整档。
+- `tests/test_styling_tier.py` 覆盖「标签翻转」与「分钟被压缩」两种偷工写法；
+  变异实验室第 20 个受控故障（诚实假阳性注入）证明该规则由真实门禁接住。
