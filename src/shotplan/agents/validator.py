@@ -21,6 +21,7 @@ from ..domain.constraints import (
     deadline_minutes,
     min_shoot_block_minutes,
     wants_morning_finish,
+    wants_premium_styling,
 )
 from ..domain.errors import KnowledgeError
 from ..domain.models import (
@@ -224,7 +225,11 @@ def validate(
     if style_id_declared:
         style_entry = kb.style(style_id_declared)
         if style_entry and style_entry.get("price_cny"):
-            declared = max(declared, int(style_entry["price_cny"][0]))
+            # The floor follows the tier the brief asked for: a premium booking
+            # declared at the compressed price is under-charged, and the same
+            # `style_price` decides both ends (ADR 0032).
+            premium = wants_premium_styling(request.preferences)
+            declared = max(declared, kb.style_price(style_entry, premium))
     # Sum the knowledge-base prices of the distinct paid shoot locations. Taking
     # `max` here let a plan list several paid venues and charge only the most
     # expensive one, so two 120/60 CNY shoots passed a 150 CNY budget.

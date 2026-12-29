@@ -124,8 +124,23 @@ class KnowledgeTools:
         start, end = seasonal_golden_window(day.month)
         return fmt_minutes(start * 60), fmt_minutes(end * 60)
 
+    def style_price(self, style: dict[str, Any], premium: bool = False) -> int:
+        """Price of one styling tier: the compressed package or the full one.
+
+        Single source of truth for a number four call sites need (planner,
+        preflight, negotiation, validator floor). `price_cny` is `[min, max]`;
+        nothing in the knowledge base ever charged the max, which is why the
+        validator's "reduce the styling tier" suggestion had no tier to point
+        at.
+        """
+        return int(style["price_cny"][1 if premium else 0])
+
     def best_style_for(
-        self, requested: list[str], budget_cny: int, reserved_cny: int = 0
+        self,
+        requested: list[str],
+        budget_cny: int,
+        reserved_cny: int = 0,
+        premium: bool = False,
     ) -> dict[str, Any]:
         # Reserve the transfer fee first, plus any venue the brief makes
         # mandatory: `must_include` places are charged on top of styling whether
@@ -135,14 +150,14 @@ class KnowledgeTools:
         usable = max(0, budget_cny - reserved)
         for style_id in requested:
             style = self.style(style_id)
-            if style and style["price_cny"][0] <= usable:
+            if style and self.style_price(style, premium) <= usable:
                 return style
         # Budget too tight for the requested styles: fall back to the cheapest one.
-        cheapest = min(self.styles(), key=lambda s: s["price_cny"][0])
-        if cheapest["price_cny"][0] > usable:
+        cheapest = min(self.styles(), key=lambda s: self.style_price(s, premium))
+        if self.style_price(cheapest, premium) > usable:
             raise KnowledgeError(
                 f"budget {budget_cny} cannot cover the cheapest styling plus transfer "
-                f"({cheapest['price_cny'][0]} + {reserved})"
+                f"({self.style_price(cheapest, premium)} + {reserved})"
             )
         return cheapest
 

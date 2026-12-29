@@ -18,9 +18,12 @@ from .constraints import (
     MIN_FEASIBLE_HOURS,
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
+    PREMIUM_STYLING,
     STYLING_FLOOR_MINUTES,
     min_shoot_block_minutes,
+    wants_premium_styling,
 )
+from .errors import KnowledgeError
 from .models import PlanRequest
 
 
@@ -82,7 +85,13 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
     reasons: list[FeasibilityIssue] = []
     city_ids = tools.city_ids()
 
-    min_styling = min(int(style["price_cny"][0]) for style in tools.styles())
+    # Two styling tiers exist in the knowledge base: `price_cny[0]` is the
+    # compressed package, `price_cny[1]` the full one. The tier is opt-in via
+    # `preferences` and never inferred, and the floor has to follow it -- a
+    # premium brief judged against the compressed floor would be certified and
+    # then priced hundreds of yuan higher by the planner (ADR 0032).
+    premium = wants_premium_styling(req.preferences)
+    min_styling = min(tools.style_price(style, premium) for style in tools.styles())
     locations = tools.locations(req.city) if req.city in city_ids else []
     # The floor has to be computed over the places this brief can actually use.
     # It used to be taken over *all* locations in the city, so a brief that
@@ -219,10 +228,43 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                 )
             )
 
+    # A premium booking buys the full styling block and generation never
+    # compresses it, so a booking too short to hold it has to be refused here.
+    # Certifying it and then overrunning the timeline is exactly the "verified
+    # but unbuildable" failure ADR 0024 exists to prevent.
+    if premium:
+        try:
+            premium_style = tools.best_style_for(
+                req.styles, req.budget_cny, min_location, premium=True
+            )
+        except KnowledgeError:
+            premium_style = None  # the budget check below already refused this
+        if premium_style is not None:
+            full_styling = int(premium_style["makeup_minutes"]) + int(
+                premium_style["costume_minutes"]
+            )
+            shoot_floor = min_shoot_block_minutes(req.hours)
+            needed = full_styling + shoot_floor
+            available = int(req.hours * 60)
+            if available < needed:
+                reasons.append(
+                    FeasibilityIssue(
+                        code="TIME_BELOW_PREMIUM_STYLING",
+                        message=(
+                            f"{premium_style['name']}完整妆造 {full_styling} 分钟"
+                            f"加最短拍摄 {shoot_floor} 分钟共 {needed} 分钟，"
+                            f"超过预约的 {available} 分钟"
+                        ),
+                        shortfall=f"还差 {needed - available} 分钟",
+                        suggestion="延长预约，或去掉「妆造升级」改用压缩档",
+                    )
+                )
+
     minimums = {
         "min_budget_cny": min_budget,
         "min_hours": MIN_FEASIBLE_HOURS,
         "min_styling_cny": min_styling,
+        "styling_tier": PREMIUM_STYLING if premium else "standard",
         "min_location_cny": min_location,
         "transfer_cost_cny": MIN_TRANSFER_COST_CNY,
         "supported_cities": city_ids,

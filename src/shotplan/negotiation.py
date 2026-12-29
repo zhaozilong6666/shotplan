@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+from .domain.constraints import PREMIUM_STYLING, wants_premium_styling
 from .domain.feasibility import check_feasibility
 from .domain.models import PlanRequest
 from .knowledge.tools import KnowledgeTools, get_tools
@@ -91,6 +92,20 @@ def _variants(req: PlanRequest, minimums: dict[str, Any], city_ids: list[str]) -
             changes={"must_include": []},
             request=candidate,
             tradeoff=f"放开 {len(req.must_include)} 个指定地点",
+        ))
+    if wants_premium_styling(req.preferences):
+        # The upgrade is opt-in, so dropping it is a legitimate repair: a
+        # booking too short to hold the full package is fixed by going back to
+        # the compressed tier, not by silently stretching the booking.
+        candidate = replace(
+            req,
+            preferences=[p for p in req.preferences if not wants_premium_styling([p])],
+        )
+        out.append(Negotiation(
+            label="妆造改回压缩档",
+            changes={"preferences": candidate.preferences},
+            request=candidate,
+            tradeoff="放弃完整妆造，改回压缩档：妆造分钟数缩短，费用按知识库下限计价",
         ))
 
     combined_changes: dict[str, Any] = {}
@@ -278,3 +293,47 @@ def tradeoffs(
             ))
     options.sort(key=lambda o: (len(o.changes), sum(len(str(v)) for v in o.changes.values())))
     return options
+
+
+def styling_upgrades(
+    request: PlanRequest, *, tools: KnowledgeTools | None = None
+) -> list[Negotiation]:
+    """For a feasible brief on the compressed tier, price the full package.
+
+    ``headroom`` buys margin and ``tradeoffs`` changes the content structure;
+    neither can express "pay for the full styling package", which is why the
+    2026-12-15 measurement saw "+300 CNY budget changes nothing" -- styling
+    minutes stayed at 126 in every city. The tier is a request-level switch
+    carried by ``preferences``: the same brief at the full tier gets the whole
+    makeup + costume block (never compressed) and the top of the knowledge
+    base's price range.
+
+    Same contract as the other axes: the option is returned only when the
+    preflight certifies the upgraded request, and the numbers quoted are the
+    prices of the style the planner would actually pick, not a global floor.
+    """
+    tools = tools or get_tools()
+    req = request.normalized()
+    if wants_premium_styling(req.preferences):
+        return []
+    report = check_feasibility(req, tools)
+    if not report.feasible:
+        return []
+    upgraded = replace(req, preferences=[*req.preferences, PREMIUM_STYLING])
+    verdict = check_feasibility(upgraded, tools)
+    if not verdict.feasible:
+        return []
+    reserved = int(report.minimums.get("min_location_cny", 0))
+    style = tools.best_style_for(req.styles, req.budget_cny, reserved)
+    basic = tools.style_price(style)
+    full = tools.style_price(style, premium=True)
+    return [Negotiation(
+        label=f"妆造升级到{style['name']}完整档（{basic} → {full} 元）",
+        changes={"preferences": upgraded.preferences},
+        request=upgraded,
+        tradeoff=(
+            f"妆造与换装按 {int(style['makeup_minutes']) + int(style['costume_minutes'])} 分钟"
+            f"完整排入、不再压缩，多花 {full - basic} 元；"
+            "具体方案以生成结果为准"
+        ),
+    )]

@@ -1,0 +1,114 @@
+"""妆造档位：升级买到的必须是时长和价格，不是标签。
+
+`styles.json` 的 `price_cny` 是 `[min, max]` 区间，但 2026-12-15 的
+`tradeoff_lab` 量到「预算 +300 不增加妆造时长」——管线只取区间下界、
+再按 35% 时长上限压缩，区间上界从来没有对应的可购买档位。
+
+本次把档位做成请求级开关（`preferences` 里的 `PREMIUM_STYLING`）：
+`styling_upgrades()` 报价、`check_feasibility()` 按档位算地板价与时长、
+`MockProvider` 按档位排妆造。这个文件守四条边界。
+"""
+
+from __future__ import annotations
+
+from shotplan.agents import MockProvider
+from shotplan.brief import understand
+from shotplan.domain.constraints import PREMIUM_STYLING
+from shotplan.domain.feasibility import check_feasibility
+from shotplan.domain.models import PlanRequest
+from shotplan.knowledge.tools import get_tools
+from shotplan.negotiation import negotiate, styling_upgrades
+from shotplan.pipeline import run_plan
+
+CITY = "xian"
+DATE = "2026-10-04"
+
+
+def _base(**overrides: object) -> PlanRequest:
+    kwargs: dict[str, object] = dict(
+        city=CITY, date=DATE, hours=6, budget_cny=1500, styles=["tang"]
+    )
+    kwargs.update(overrides)
+    return PlanRequest(**kwargs)  # type: ignore[arg-type]
+
+
+def test_the_upgrade_raises_the_floor_by_the_price_range() -> None:
+    """西安 6h/1500/唐制：标准档地板 350，升级档按区间上界涨到 700。
+
+    350 = 最便宜风格 300 + 免费场地 0 + 转场 50；700 = 650 + 0 + 50。
+    这个数字同时是 tests/test_feasibility.py 里默认 brief 的锚点，
+    升级只能另开档位，不许动标准档的下界。
+    """
+    kb = get_tools()
+    standard = check_feasibility(_base(), kb)
+    premium = check_feasibility(_base(preferences=[PREMIUM_STYLING]), kb)
+
+    assert standard.minimums["min_budget_cny"] == 350
+    assert standard.minimums["styling_tier"] == "standard"
+    assert premium.minimums["min_budget_cny"] == 700
+    assert premium.minimums["min_styling_cny"] == 650
+    assert premium.minimums["styling_tier"] == PREMIUM_STYLING
+
+
+def test_the_upgrade_delivers_minutes_not_a_label() -> None:
+    """升级档生成的方案必须多买到妆造分钟，且档位标记写进计划。"""
+    kb = get_tools()
+    base = _base()
+    standard = run_plan(base, provider=MockProvider(mode="good"), max_repairs=1)
+    assert standard.status == "ok"
+    assert standard.validation.hard_pass
+
+    options = styling_upgrades(base, tools=kb)
+    assert len(options) == 1
+    assert options[0].verified
+
+    premium = run_plan(
+        options[0].request, provider=MockProvider(mode="good"), max_repairs=1
+    )
+    assert premium.status == "ok"
+    assert premium.validation.hard_pass, [i.code for i in premium.validation.issues]
+    assert premium.plan.styling["tier"] == PREMIUM_STYLING
+    assert premium.plan.styling["makeup_minutes"] > standard.plan.styling["makeup_minutes"]
+    assert premium.plan.total_cost_cny > standard.plan.total_cost_cny
+
+
+def test_a_two_hour_premium_brief_is_refused_with_a_way_out() -> None:
+    """两小时装不下完整档（130 分钟妆造 + 拍摄），预检要拒绝并给降档选项。"""
+    kb = get_tools()
+    request = _base(hours=2, preferences=[PREMIUM_STYLING])
+    report = check_feasibility(request, kb)
+    assert not report.feasible
+    assert "TIME_BELOW_PREMIUM_STYLING" in [i.code for i in report.reasons]
+
+    downgrades = [
+        option
+        for option in negotiate(request, tools=kb)
+        if option.verified and PREMIUM_STYLING not in option.request.preferences
+    ]
+    assert downgrades, "拒绝升级之外，必须给出可交付的降档选项"
+
+    result = run_plan(
+        downgrades[0].request, provider=MockProvider(mode="good"), max_repairs=1
+    )
+    assert result.status == "ok"
+    assert result.validation.hard_pass
+    assert result.plan.slots
+
+
+def test_styling_upgrades_quotes_the_style_the_planner_would_pick() -> None:
+    """报价用规划器实际会选的风格（西安唐制 400 → 900），已升级则不再重复报价。"""
+    kb = get_tools()
+    options = styling_upgrades(_base(), tools=kb)
+    assert len(options) == 1
+    assert "400" in options[0].label
+    assert "900" in options[0].label
+    assert styling_upgrades(options[0].request, tools=kb) == []
+
+
+def test_the_tier_is_read_only_when_the_brief_states_it() -> None:
+    """档位是客户掏钱的决定，只能从原文读，不能从风格或预算推断。"""
+    stated = understand("西安 6 小时 1500 元拍唐制，妆造升级")
+    assert PREMIUM_STYLING in stated.request.preferences
+
+    implied = understand("西安 6 小时 1500 元拍唐制")
+    assert PREMIUM_STYLING not in implied.request.preferences

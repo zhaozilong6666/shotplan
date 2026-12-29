@@ -21,9 +21,11 @@ from typing import Any
 from ..domain.constraints import (
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
+    PREMIUM_STYLING,
     deadline_minutes,
     min_shoot_block_minutes,
     styling_minutes_for,
+    wants_premium_styling,
 )
 from ..domain.errors import KnowledgeError
 from ..domain.models import PlanRequest, fmt_minutes
@@ -276,7 +278,10 @@ class MockProvider:
         venue_floor = required_cost
         if not required:
             venue_floor = min((int(x["cost_cny"]) for x in all_locations), default=0)
-        style = kb.best_style_for(req.styles, req.budget_cny, venue_floor)
+        premium = wants_premium_styling(req.preferences)
+        style = kb.best_style_for(
+            req.styles, req.budget_cny, venue_floor, premium=premium
+        )
         style_total = style["makeup_minutes"] + style["costume_minutes"]
         total_minutes = int(req.hours * 60)
 
@@ -296,7 +301,10 @@ class MockProvider:
         end_limit = min(cursor + total_minutes, latest_end)
 
         # Shorten the styling block when the booking is short, and say so.
-        makeup_minutes = styling_minutes_for(style_total, req.hours)
+        # A premium booking buys the full package, so its block is never
+        # compressed: the preflight has already refused any booking too short
+        # to hold it (ADR 0032), which is why this branch needs no fallback.
+        makeup_minutes = style_total if premium else styling_minutes_for(style_total, req.hours)
         assumptions: list[str] = []
         if req.styles and style["id"] not in req.styles:
             assumptions.append(
@@ -307,6 +315,11 @@ class MockProvider:
             assumptions.append(
                 f"预约时长仅 {req.hours} 小时，妆造压缩为 {makeup_minutes} 分钟"
                 f"（标准 {style_total} 分钟）"
+            )
+        if premium:
+            assumptions.append(
+                f"妆造按 {style['name']} 完整档计价 "
+                f"{kb.style_price(style, premium)} 元（基础档 {kb.style_price(style)} 元）"
             )
 
         outdoor = [x for x in all_locations if not x["indoor"]]
@@ -323,7 +336,7 @@ class MockProvider:
         # meet `count`: the optional fill shrinks instead (see _choose_points).
         count = max(count, len(required))
 
-        styling_cost = int(style["price_cny"][0])
+        styling_cost = kb.style_price(style, premium)
         location_budget = max(0, req.budget_cny - styling_cost - TRANSFER_COST_CNY)
         points = self._choose_points(
             outdoor, required, count, req, location_budget, style
@@ -568,6 +581,7 @@ class MockProvider:
             "styling": {
                 "style_id": style["id"],
                 "name": style["name"],
+                "tier": PREMIUM_STYLING if premium else "standard",
                 "makeup_minutes": makeup_minutes,
                 "costume_minutes": style["costume_minutes"],
             },

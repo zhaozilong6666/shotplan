@@ -54,6 +54,19 @@ def styling_minutes_for(standard_minutes: int, available_hours: float) -> int:
     cap = max(STYLING_FLOOR_MINUTES, int(round(available_hours * 60 * STYLING_SHARE)))
     return min(standard_minutes, cap)
 
+
+# The knowledge base prices each style as a range, and until now only the floor
+# was ever charged: `price_cny[0]` is the compressed package a short booking
+# gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred --
+# paying the top of the range must be the client's decision.
+PREMIUM_STYLING = "妆造升级"
+PREMIUM_STYLING_WORDS = (PREMIUM_STYLING, "升级妆造", "完整妆造", "精妆", "高定妆造")
+
+
+def wants_premium_styling(preferences: list[str]) -> bool:
+    text = " ".join(str(item) for item in preferences)
+    return any(word in text for word in PREMIUM_STYLING_WORDS)
+
 # Below this, makeup + one transfer + one shoot cannot fit at all.
 MIN_FEASIBLE_HOURS = 1.5
 

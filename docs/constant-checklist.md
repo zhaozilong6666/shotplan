@@ -26,6 +26,7 @@
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
 | `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
 | `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 8 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
+| `PREMIUM_STYLING` | 妆造升级 | 设计选择 | 4 src / 1 evals / 1 tests | `—` | — | — | — |
 | `STYLING_FLOOR_MINUTES` | 60 | 设计选择 | 1 src | `indirect` | — | — | test_timeline.py |
 | `STYLING_SHARE` | 0.35 | 实测 | 0 | `indirect` | — | — | test_timeline.py |
 
@@ -33,10 +34,10 @@
 
 ### `BUDGET_TOLERANCE_CNY = 0`
 
-- 定义：`src/shotplan/domain/constraints.py:103`
+- 定义：`src/shotplan/domain/constraints.py:116`
 - 注释：Hard ceiling: no plan may exceed the stated budget.
-- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L241）；`src/shotplan/ir/rules.py`（L66）；`src/shotplan/robustness.py`（L442）
-- 同文件内使用：L273
+- 按名绑定（3 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L246）；`src/shotplan/ir/rules.py`（L66）；`src/shotplan/robustness.py`（L442）
+- 同文件内使用：L286
 - 规则：`—`
 - 探针：`budget`（4 条 brief）
 - 变异：`validator/budget-tolerance`
@@ -46,8 +47,8 @@
 
 - 定义：`src/shotplan/domain/constraints.py:15`
 - 注释：A plan may not run longer than the booked time plus this grace period.
-- 按名绑定（4 个模块 / 5 处使用）：`src/shotplan/agents/validator.py`（L153）；`src/shotplan/recovery.py`（L331）；`src/shotplan/robustness.py`（L274, L472）；`evals/robustness_lab.py`（L56）
-- 同文件内使用：L154, L267
+- 按名绑定（4 个模块 / 5 处使用）：`src/shotplan/agents/validator.py`（L154）；`src/shotplan/recovery.py`（L331）；`src/shotplan/robustness.py`（L274, L472）；`evals/robustness_lab.py`（L56）
+- 同文件内使用：L167, L280
 - 规则：`hard:TIME_OVERRUN`
 - 探针：`time`（4 条 brief）
 - 变异：`validator/no-time-limit`
@@ -55,10 +56,10 @@
 
 ### `MIN_ALTERNATIVES = 1`
 
-- 定义：`src/shotplan/domain/constraints.py:115`
+- 定义：`src/shotplan/domain/constraints.py:128`
 - 注释：A credible plan offers at least one fallback when weather or crowds interfere.
-- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L419, L422）
-- 同文件内使用：L223, L275
+- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L424, L427）
+- 同文件内使用：L236, L288
 - 规则：`soft:NO_ALTERNATIVE`
 - 探针：`alternatives`（3 条 brief）
 - 变异：无
@@ -66,10 +67,10 @@
 
 ### `MIN_FEASIBLE_HOURS = 1.5`
 
-- 定义：`src/shotplan/domain/constraints.py:58`
+- 定义：`src/shotplan/domain/constraints.py:71`
 - 注释：Below this, makeup + one transfer + one shoot cannot fit at all.
-- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L129, L135, L136, L224）
-- 同文件内使用：L270
+- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L138, L144, L145, L265）
+- 同文件内使用：L283
 - 规则：`gate:feasibility`
 - 探针：`hours-floor`（3 条 brief）
 - 变异：`feasibility/no-min-hours`
@@ -80,7 +81,7 @@
 - 定义：`src/shotplan/domain/constraints.py:28`
 - 注释：But a 1.5-hour booking is makeup (90 min) + one transfer (20 min) + whatever is left. Demanding a 60-minute block there flagged 7 of 8 real-model failures that were physically impossible, not badly planned. The floor now scales with the booking, capped at the ceiling above.
 - 按名绑定：无（只在本文件内使用）
-- 同文件内使用：L34, L209
+- 同文件内使用：L34, L222
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_recovery.py`、`tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`
 - 探针：`shoot-floor`（4 条 brief）
@@ -92,7 +93,7 @@
 - 定义：`src/shotplan/domain/constraints.py:22`
 - 注释：A shoot block shorter than this is not worth setting up lights for. This is the CEILING: with time to spare, a block should be at least this long.
 - 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/light.py`（L100）
-- 同文件内使用：L34, L210, L269
+- 同文件内使用：L34, L223, L282
 - 函数级测试：`min_shoot_block_minutes()` → `tests/test_recovery.py`、`tests/test_timeline.py`
 - 规则：`soft:SHOOT_TOO_SHORT`
 - 探针：`shoot-floor`（4 条 brief）
@@ -101,10 +102,10 @@
 
 ### `MIN_SOURCE_REFS = 2`
 
-- 定义：`src/shotplan/domain/constraints.py:118`
+- 定义：`src/shotplan/domain/constraints.py:131`
 - 注释：Every generated plan must cite the knowledge entries it used.
-- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L426, L430, L504）
-- 同文件内使用：L229, L276
+- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L431, L435, L509）
+- 同文件内使用：L242, L289
 - 规则：`soft:NO_SOURCE_REF`
 - 探针：`source-refs`（3 条 brief）
 - 变异：无
@@ -112,10 +113,10 @@
 
 ### `MIN_TRANSFER_COST_CNY = 50`
 
-- 定义：`src/shotplan/domain/constraints.py:61`
+- 定义：`src/shotplan/domain/constraints.py:74`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
-- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/mock.py`（L36）；`src/shotplan/domain/feasibility.py`（L105, L227）；`src/shotplan/knowledge/tools.py`（L134）
-- 同文件内使用：L271
+- 按名绑定（3 个模块 / 4 处使用）：`src/shotplan/agents/mock.py`（L38）；`src/shotplan/domain/feasibility.py`（L114, L269）；`src/shotplan/knowledge/tools.py`（L149）
+- 同文件内使用：L284
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）
 - 变异：无
@@ -125,17 +126,28 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L45, L46, L321, L366…）；`src/shotplan/agents/validator.py`（L199, L201, L203）；`src/shotplan/domain/feasibility.py`（L205）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L177）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
-- 同文件内使用：L172, L268
+- 按名绑定（10 个模块 / 23 处使用）：`src/shotplan/agents/mock.py`（L47, L48, L334, L379…）；`src/shotplan/agents/validator.py`（L200, L202, L204）；`src/shotplan/domain/feasibility.py`（L214）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 同文件内使用：L185, L281
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
 - 变异：`planner/no-transfer`、`validator/no-transfer-rule`
 - 漏改会怎样：只改一侧（比如只收紧校验端）时，`probe_lab` 的 one-sided 组会掉通过率——这正是「漏改一处」的典型症状。
 
+### `PREMIUM_STYLING = 妆造升级`
+
+- 定义：`src/shotplan/domain/constraints.py:62`
+- 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
+- 按名绑定（6 个模块 / 16 处使用）：`src/shotplan/agents/mock.py`（L584）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L267）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`tests/test_styling_tier.py`（L44, L50, L70, L78…）
+- 同文件内使用：L63
+- 规则：`—`
+- 探针：无
+- 变异：无
+- 漏改会怎样：没有专门的探针或变异；改动只能靠全量评测与测试兜底。
+
 ### `STYLING_FLOOR_MINUTES = 60`
 
 - 定义：`src/shotplan/domain/constraints.py:42`
-- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/domain/feasibility.py`（L204）
+- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/domain/feasibility.py`（L213）
 - 同文件内使用：L54
 - 函数级测试：`styling_minutes_for()` → `tests/test_timeline.py`
 - 规则：`indirect`
@@ -159,6 +171,7 @@
 
 这些数改了之后，没有任何一组探针或变异会专门变红。它们不是不能改，而是改完只能看全量评测——先开一条实验、写下预测，再动。注意：这不等于「没有测试」——函数测试列会列出直接 import 了相关函数的测试，只是探针/变异没覆盖它。
 
+- `PREMIUM_STYLING`
 - `STYLING_FLOOR_MINUTES`
 - `STYLING_SHARE`
 
@@ -169,4 +182,4 @@
 - **运行时才绑定的名字**：`patch.object(module, "NAME", ...)` 这类字符串引用不算 import，只有出现在 `tests/` 或 `evals/` 的补丁里时才会被本表看到。
 - **单元测试里的边界断言**：函数测试列只统计「直接 import 了 `constraints.py` 中相关函数」的测试；对 `min_budget_cny` 这类派生值的断言仍然落在列外。`变异` 列只表示 mutation_lab 的 80 条评测语料看不看得见这个常量。
 
-统计：11 个标量常量，9 个有探针，4 个有变异，2 个两者都没有，4 个有函数级测试。
+统计：12 个标量常量，9 个有探针，4 个有变异，3 个两者都没有，4 个有函数级测试。

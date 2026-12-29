@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .domain.constraints import PREMIUM_STYLING, PREMIUM_STYLING_WORDS
 from .domain.models import PlanRequest
 from .knowledge.tools import KnowledgeTools, get_tools
 
@@ -388,7 +389,14 @@ def understand(
         preferences.append("雨天备选")
     if atmosphere and "黄金光线" not in preferences:
         preferences.append("黄金光线")
+    # The styling tier is opt-in and only ever stated: paying the top of the
+    # knowledge-base price range is the client's decision, never an inference.
+    premium_hit = _find(raw, PREMIUM_STYLING_WORDS)
+    if premium_hit and PREMIUM_STYLING not in preferences:
+        preferences.append(PREMIUM_STYLING)
     stated_prefs = [w for w in LIGHT_WORDS + QUIET_WORDS if w in raw and w in preferences]
+    if premium_hit:
+        stated_prefs.append(PREMIUM_STYLING)
     add(
         "preferences", preferences,
         "stated" if stated_prefs else ("inferred" if preferences else "default"),
