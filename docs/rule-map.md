@@ -24,7 +24,7 @@
 | `STYLE_MISMATCH` | soft | 0 | 2 | `test_domain_portability.py::test_only_style_matching_is_declared_domain_specific`, `test_validator.py::test_soft_rules_fire` | 唐制配现代极简场景会显得违和 |
 | `PARTY_SIZE_UNDISCLOSED` | soft | 0 | 0 | `test_validator.py::test_party_size_disclosure_is_a_soft_rule` | 人数是用户给的硬约束，但知识库没有场地容量与人均计价数据；静默按单人呈现会让调用方误以为已覆盖整组安排 |
 | `END_AFTER_DEADLINE` | hard | 0 | 0 | `test_validator.py::test_a_stated_departure_time_is_checked_not_just_recorded`, `test_validator.py::test_a_deadline_the_plan_already_meets_raises_nothing` | 赶高铁/飞机是真实硬约束；识别到却不校验，等于没识别 |
-| `STYLING_TIER_MISMATCH` | hard | 0 | 0 | `test_styling_tier.py::test_the_upgraded_plan_passes_the_tier_honesty_rule`, `test_styling_tier.py::test_a_premium_plan_with_a_standard_tier_label_is_rejected` | 升级档付的是区间上界；模型可能写着升级却按压缩档排，标签与执行不一致就是多收钱少做事 |
+| `STYLING_TIER_MISMATCH` | hard | 0 | 0 | `test_styling_tier.py::test_the_upgraded_plan_passes_the_tier_honesty_rule`, `test_styling_tier.py::test_a_premium_plan_with_a_standard_tier_label_is_rejected` | 升级档付的是区间上界；模型可能写着升级却按压缩档排，也可能把客户没买的档位写进标签——两个方向的标签与执行不一致都是多收钱少做事 |
 
 ## 缺口
 

@@ -256,29 +256,48 @@ def validate(
     # --- 4b. Styling tier honesty (ADR 0032) ------------------------------------
     # A premium brief buys the full package. The label alone is not evidence: a
     # provider can write `tier: 妆造升级` and still schedule the compressed block,
-    # so the minutes actually booked are the witness.
-    if wants_premium_styling(request.preferences):
-        symptoms: list[str] = []
-        tier_declared = str(plan.styling.get("tier", "") or "")
+    # so the minutes actually booked are the witness. Missing evidence is a
+    # failure too: without a named style there is no full-package count to
+    # compare, and skipping the comparison is how a compressed block slips
+    # through. The reverse lie counts as well: a standard brief labelled
+    # premium sells a tier the customer never bought.
+    premium_brief = wants_premium_styling(request.preferences)
+    tier_declared = str(plan.styling.get("tier", "") or "")
+    symptoms: list[str] = []
+    if premium_brief:
         if tier_declared != PREMIUM_STYLING:
             symptoms.append(f"tier={tier_declared or '缺失'}")
         style_for_tier = kb.style(style_id_declared) if style_id_declared else None
-        if style_for_tier:
+        if style_for_tier is None:
+            symptoms.append(
+                f"style_id={style_id_declared or '缺失'}，无法核对完整档时长"
+            )
+        else:
             full_minutes = int(style_for_tier.get("makeup_minutes", 0) or 0) + int(
                 style_for_tier.get("costume_minutes", 0) or 0
             )
             booked = sum(parsed[i][1] - parsed[i][0] for i in makeup_indices)
             if booked < full_minutes:
                 symptoms.append(f"妆造块 {booked} 分钟（完整档 {full_minutes}）")
-        if symptoms:
-            add(
-                "STYLING_TIER_MISMATCH", "hard",
-                "客户购买了妆造升级，方案却按压缩档执行：" + "；".join(symptoms),
-                slot_index=min(makeup_indices) if makeup_indices else None,
-                actual="，".join(symptoms),
-                expected=f"tier={PREMIUM_STYLING}，妆造块达到完整档时长",
-                suggestion="把妆造块延长到完整档，或取消升级并按标准档重新报价",
-            )
+    elif tier_declared == PREMIUM_STYLING:
+        symptoms.append(f"tier={PREMIUM_STYLING}，但客户没有购买升级")
+    if symptoms:
+        if premium_brief:
+            headline = "客户购买了妆造升级，方案却按压缩档执行："
+            expected = f"tier={PREMIUM_STYLING}，妆造块达到完整档时长"
+            suggestion = "把妆造块延长到完整档，或取消升级并按标准档重新报价"
+        else:
+            headline = "客户没有购买妆造升级，方案却标为升级档："
+            expected = f"tier=标准档（客户未购买{PREMIUM_STYLING}）"
+            suggestion = "把档位标签改回标准档，或先向客户确认升级报价"
+        add(
+            "STYLING_TIER_MISMATCH", "hard",
+            headline + "；".join(symptoms),
+            slot_index=min(makeup_indices) if makeup_indices else None,
+            actual="，".join(symptoms),
+            expected=expected,
+            suggestion=suggestion,
+        )
 
     # --- 5. Grounding -----------------------------------------------------------
     known = kb.location_ids(plan.city)

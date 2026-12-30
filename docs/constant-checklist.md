@@ -58,7 +58,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:128`
 - 注释：A credible plan offers at least one fallback when weather or crowds interfere.
-- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L452, L455）
+- 按名绑定（1 个模块 / 2 处使用）：`src/shotplan/agents/validator.py`（L471, L474）
 - 同文件内使用：L236, L294
 - 规则：`soft:NO_ALTERNATIVE`
 - 探针：`alternatives`（3 条 brief）
@@ -104,7 +104,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:131`
 - 注释：Every generated plan must cite the knowledge entries it used.
-- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L459, L463, L537）
+- 按名绑定（1 个模块 / 3 处使用）：`src/shotplan/agents/validator.py`（L478, L482, L556）
 - 同文件内使用：L242, L295
 - 规则：`soft:NO_SOURCE_REF`
 - 探针：`source-refs`（3 条 brief）
@@ -137,7 +137,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:62`
 - 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
-- 按名绑定（7 个模块 / 21 处使用）：`src/shotplan/agents/mock.py`（L584）；`src/shotplan/agents/validator.py`（L263, L279）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L267）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）
+- 按名绑定（7 个模块 / 27 处使用）：`src/shotplan/agents/mock.py`（L584）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L267）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）
 - 同文件内使用：L63, L269
 - 规则：`hard:STYLING_TIER_MISMATCH`
 - 探针：无

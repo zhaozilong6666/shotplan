@@ -147,3 +147,40 @@ def test_a_premium_plan_scheduled_compressed_is_rejected_despite_the_label() -> 
     report = validate(plan, request, kb)
     assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
     assert not report.hard_pass
+
+
+def test_a_premium_plan_without_a_style_id_is_rejected() -> None:
+    """升级 brief 但方案不写风格：没有完整档分钟可核对，不能静默放行。"""
+    kb = get_tools()
+    request = _base(preferences=[PREMIUM_STYLING])
+    plan = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1).plan
+    del plan.styling["style_id"]
+
+    report = validate(plan, request, kb)
+    assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
+    assert not report.hard_pass
+
+
+def test_a_premium_plan_with_an_unknown_style_is_rejected() -> None:
+    """风格 id 不在知识库里，同样拿不到完整档分钟，等同缺证据。"""
+    kb = get_tools()
+    request = _base(preferences=[PREMIUM_STYLING])
+    plan = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1).plan
+    plan.styling["style_id"] = "no_such_style"
+
+    report = validate(plan, request, kb)
+    assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
+    assert not report.hard_pass
+
+
+def test_a_standard_plan_labelled_premium_is_rejected() -> None:
+    """客户没买升级，方案却自报升级档：标签卖出的是没付钱的档位。"""
+    kb = get_tools()
+    request = _base()
+    plan = run_plan(request, provider=MockProvider(mode="good"), max_repairs=1).plan
+    assert validate(plan, request, kb).hard_pass
+
+    plan.styling["tier"] = PREMIUM_STYLING
+    report = validate(plan, request, kb)
+    assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
+    assert not report.hard_pass
