@@ -427,6 +427,18 @@ class MockProvider:
         per_shoot = max(30, shoot_total // max(1, len(points)))
 
         loc_costs = sum(int(p["cost_cny"]) for p in points)
+        studio: dict[str, Any] = {}
+        studio_cost = 0
+        if not points:
+            # No outdoor point fits the booking: the shoot happens where the
+            # styling happened, and that venue's own fee (a 380-420 CNY studio)
+            # has to be reserved before the photography fee is sized. Without
+            # this the plan spent the studio's rent twice: a 3-hour 1500-CNY
+            # tang upgrade came out at 1650 (900 + 400 + 300 + 50) when 150
+            # was all the budget left for photography.
+            studio = kb.location(req.city, makeup_location_id or "") or {}
+            studio_cost = int(studio.get("cost_cny", 0))
+            loc_costs += studio_cost
         photography = min(
             PHOTOGRAPHY_BASE_CNY,
             max(0, req.budget_cny - styling_cost - loc_costs - TRANSFER_COST_CNY),
@@ -532,9 +544,6 @@ class MockProvider:
             # The validator prices a shoot block from the knowledge base, not
             # from what the plan declares, so a paid studio booked as a free
             # one surfaced as BUDGET_EXCEEDED after generation.
-            studio = kb.location(req.city, makeup_location_id or "") or {}
-            studio_cost = int(studio.get("cost_cny", 0))
-            loc_costs += studio_cost
             push(
                 cursor, end_limit, "shoot", makeup_location_id,
                 f"{studio.get('name', '室内影棚')}拍摄", photography + studio_cost,

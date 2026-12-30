@@ -246,6 +246,12 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
             shoot_floor = min_shoot_block_minutes(req.hours)
             needed = full_styling + shoot_floor
             available = int(req.hours * 60)
+            indoor = (
+                tools.search_locations(req.city, indoor=True, exclude=req.avoid, limit=1)
+                if req.city in city_ids
+                else []
+            )
+            studio = indoor[0] if indoor else None
             if available < needed:
                 reasons.append(
                     FeasibilityIssue(
@@ -259,6 +265,77 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                         suggestion="延长预约，或去掉「妆造升级」改用压缩档",
                     )
                 )
+            elif studio is not None and required_places:
+                # The planner styles indoors (the studio is its default makeup
+                # venue) and then travels to every required place. A compressed
+                # styling block leaves enough slack for the old hand-waved
+                # bound; a full one does not, so the route is priced as the
+                # knowledge base actually estimates it. Found by the tier axis
+                # of tway_lab: hangzhou / 2h / must_paid / upgrade certified
+                # feasible, then the planner emitted a shoot block ending
+                # before it started (transfer 40 min into a 5-min slack).
+                hop = 0
+                prev = studio["id"]
+                for place in required_places:
+                    try:
+                        hop += tools.estimate_transfer(req.city, prev, place["id"])
+                    except KnowledgeError:
+                        hop += MIN_TRANSFER_MINUTES
+                    prev = place["id"]
+                with_route = needed + shoot_floor * (len(required_places) - 1) + hop
+                if available < with_route:
+                    reasons.append(
+                        FeasibilityIssue(
+                            code="TIME_BELOW_PREMIUM_STYLING",
+                            message=(
+                                f"{premium_style['name']}完整妆造 {full_styling} 分钟，"
+                                f"加 {len(required_places)} 个必去地点拍摄 "
+                                f"{shoot_floor * len(required_places)} 分钟与转场 {hop} 分钟，"
+                                f"共 {with_route} 分钟，超过预约的 {available} 分钟"
+                            ),
+                            shortfall=f"还差 {with_route - available} 分钟",
+                            suggestion="延长预约，或去掉「妆造升级」改用压缩档",
+                        )
+                    )
+            elif studio is not None:
+                # A full styling block can leave too little time to travel
+                # anywhere: then the shoot has to happen in the styling venue
+                # itself, and that venue's fee becomes a real floor. The old
+                # floor was the cheapest free outdoor spot plus one transfer,
+                # which certified a 2-hour 800-CNY upgrade whose studio alone
+                # costs 400 on top of the 650 styling (ADR 0032 follow-up).
+                hops: list[int] = []
+                for item in usable:
+                    if not item["indoor"]:
+                        try:
+                            hops.append(
+                                tools.estimate_transfer(req.city, studio["id"], item["id"])
+                            )
+                        except KnowledgeError:
+                            hops.append(MIN_TRANSFER_MINUTES)
+                min_hop = min(hops) if hops else None
+                if min_hop is None or available < needed + min_hop:
+                    styling_price = tools.style_price(premium_style, True)
+                    studio_cost = int(studio.get("cost_cny", 0))
+                    floor = styling_price + studio_cost + MIN_TRANSFER_COST_CNY
+                    if req.budget_cny < floor:
+                        reasons.append(
+                            FeasibilityIssue(
+                                code="BUDGET_BELOW_MINIMUM",
+                                message=(
+                                    f"升级档完整妆造 {full_styling} 分钟占满预约，拍摄只能在"
+                                    f"妆造地「{studio.get('name', studio['id'])}」进行：妆造 "
+                                    f"{styling_price} 元 + 影棚 {studio_cost} 元 + 转场 "
+                                    f"{MIN_TRANSFER_COST_CNY} 元 = {floor} 元，"
+                                    f"高于预算 {req.budget_cny} 元"
+                                ),
+                                shortfall=f"还差 {floor - req.budget_cny} 元",
+                                suggestion=(
+                                    f"把预算提高到至少 {floor} 元，或去掉「妆造升级」"
+                                    "改用压缩档，留出转场去外景的时间"
+                                ),
+                            )
+                        )
 
     minimums = {
         "min_budget_cny": min_budget,

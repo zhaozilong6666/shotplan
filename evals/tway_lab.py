@@ -21,6 +21,20 @@ must_include）的 941 个三元组需求，确定性贪心压到 130 个 case�
 `check_feasibility().feasible` 与 `run_plan().validation.hard_pass`，不一致
 即退出码 1。用 `max_repairs=0` 保持与发现条件一致、更严格。
 
+2026-12-30 把 12-28 新增的妆造档位补成第七个因子（tier ∈ {standard, 妆造升级}）：
+三元组需求从 941 涨到 1355，贪心压到 138 个 case。它当场抓到 4 处升级档不一致
+——全部是两小时 × 800 元 × 升级——预检判可行、生成却 BUDGET_EXCEEDED：
+`luoyang/weijin/2h/800/avoid_free`、`xian/ming/2h/800/avoid_free`、
+`nanjing/tang/2h/800`、`kaifeng/song/2h/800/avoid_free`。穷举七因子 2880 例
+另有 12 例带必去地点的升级 brief（hangzhou 2h）预检放行后生成端交出「结束早于
+开始」的拍摄块。根因三条，都在档位与预算/时间的交界处：
+
+- 完整妆造块占满预约后没有时间转场，拍摄只能留在妆造影棚，影棚费（380–420 元）
+  从来不在预算下界里；
+- 生成端把影棚费记在摄影费之后：摄影费按空场地算满 300，总价再被影棚费顶超；
+- 预检的必去地点时间账仍按压缩档 60 分钟与「一个地点零转场」估算，升级档下
+  实际要走 影棚→必去地点 的转场。
+
 不调模型，MockProvider，结果可复现。
 
 用法：
@@ -43,6 +57,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from shotplan.agents import MockProvider  # noqa: E402
+from shotplan.domain.constraints import PREMIUM_STYLING  # noqa: E402
 from shotplan.domain.feasibility import check_feasibility  # noqa: E402
 from shotplan.domain.models import PlanRequest  # noqa: E402
 from shotplan.knowledge.tools import get_tools  # noqa: E402
@@ -61,6 +76,7 @@ def _factors(kb: Any) -> list[list[Any]]:
         [400, 800, 1500],
         [None, "avoid_free"],
         [None, "must_paid"],
+        [None, PREMIUM_STYLING],
     ]
 
 
@@ -117,6 +133,7 @@ def _request(kb: Any, combo: tuple[Any, ...]) -> PlanRequest:
         styles=[combo[1]],
         avoid=avoid,
         must_include=must,
+        preferences=[combo[6]] if combo[6] else [],
     )
 
 
@@ -143,6 +160,7 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
             "budget": combo[3],
             "avoid": combo[4] or "—",
             "must": combo[5] or "—",
+            "tier": combo[6] or "standard",
             "preflight": preflight,
             "generated": generated,
             "consistent": preflight == generated,
@@ -163,13 +181,13 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
 
 def render(result: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# 组合强度 3 一致性（2026-12-24）",
+        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位因子）",
         "",
         "> 由 `evals/tway_lab.py` 生成，不要手改；请求因子或规划器变了重跑 `--write`。",
         "",
         "## 结论",
         "",
-        "- 因子：city × style × hours × budget × avoid × must_include",
+        "- 因子：city × style × hours × budget × avoid × must_include × tier",
         f"- 强度：t={result['strength']}（三个因子同时取值的每种组合）",
         f"- 三元组需求数：**{result['requirements']}**",
         f"- 覆盖 case 数：**{result['total']}**（seed={result['seed']}，确定性贪心）",
@@ -181,13 +199,13 @@ def render(result: dict[str, Any]) -> str:
         lines += [
             "### 预检与生成不一致",
             "",
-            "| 城市 | 风格 | 时长 | 预算 | avoid | must | 预检 | 生成 | 成本 | 失败码 |",
-            "| --- | --- | ---: | ---: | --- | --- | --- | --- | ---: | --- |",
+            "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 预检 | 生成 | 成本 | 失败码 |",
+            "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: | --- |",
         ]
         for row in result["mismatches"]:
             lines.append(
                 f"| {row['city']} | {row['style']} | {row['hours']} | {row['budget']} | "
-                f"{row['avoid']} | {row['must']} | "
+                f"{row['avoid']} | {row['must']} | {row['tier']} | "
                 f"{'可行' if row['preflight'] else '不可行'} | "
                 f"{'成功' if row['generated'] else '失败'} | "
                 f"{row['cost']} | {', '.join(row['codes']) or '—'} |"
@@ -202,13 +220,13 @@ def render(result: dict[str, Any]) -> str:
     lines += [
         "## 全量明细",
         "",
-        "| 城市 | 风格 | 时长 | 预算 | avoid | must | 预检 | 生成 | 一致 | 成本 |",
-        "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: |",
+        "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 预检 | 生成 | 一致 | 成本 |",
+        "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | --- | ---: |",
     ]
     for row in result["rows"]:
         lines.append(
             f"| {row['city']} | {row['style']} | {row['hours']} | {row['budget']} | "
-            f"{row['avoid']} | {row['must']} | "
+            f"{row['avoid']} | {row['must']} | {row['tier']} | "
             f"{'可行' if row['preflight'] else '不可行'} | "
             f"{'成功' if row['generated'] else '失败'} | "
             f"{'✓' if row['consistent'] else '✗'} | {row['cost']} |"

@@ -15,12 +15,14 @@ import itertools
 from evals.tway_lab import (
     STRENGTH,
     _factors,
+    _request,
     _t_way_cases,
     _t_way_requirements,
     run_lab,
 )
 
 from shotplan.agents import MockProvider
+from shotplan.domain.constraints import PREMIUM_STYLING
 from shotplan.domain.feasibility import check_feasibility
 from shotplan.domain.models import PlanRequest
 from shotplan.knowledge.tools import get_tools
@@ -83,3 +85,15 @@ def test_t_way_lab_has_no_mismatch():
     assert result["mismatches"] == [], result["mismatches"]
     assert result["total"] > 0
     assert result["strength"] == STRENGTH
+
+
+def test_the_seventh_factor_is_the_styling_tier():
+    """2026-12-30：妆造档位进入覆盖数组，升级 brief 由 preferences 承载。"""
+    kb = get_tools()
+    factors = _factors(kb)
+    assert len(factors) == 7
+    assert factors[-1] == [None, PREMIUM_STYLING]
+    upgraded = _request(kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING))
+    assert upgraded.preferences == [PREMIUM_STYLING]
+    standard = _request(kb, ("xian", "tang", 6, 1500, None, None, None))
+    assert standard.preferences == []

@@ -184,3 +184,73 @@ def test_a_standard_plan_labelled_premium_is_rejected() -> None:
     report = validate(plan, request, kb)
     assert "STYLING_TIER_MISMATCH" in [issue.code for issue in report.issues]
     assert not report.hard_pass
+
+
+def test_a_two_hour_upgrade_is_refused_when_the_studio_fee_breaks_the_budget() -> None:
+    """两小时升级：完整妆造 85 分钟只剩 35 分钟，转场都不够，只能留在影棚拍。
+
+    影棚费因此是硬成本：杭州 2h/800 买民国旗装升级 650 元，影棚 400 元
+    加转场 50 元已到 1100，预算 800 装不下——预检不能再盖章「可行」。
+    """
+    kb = get_tools()
+    request = PlanRequest(
+        city="hangzhou",
+        date=DATE,
+        hours=2,
+        budget_cny=800,
+        styles=["tang"],
+        preferences=[PREMIUM_STYLING],
+    )
+    report = check_feasibility(request, kb)
+    assert not report.feasible
+    assert "BUDGET_BELOW_MINIMUM" in [reason.code for reason in report.reasons]
+    assert any("影棚" in reason.message for reason in report.reasons)
+
+
+def test_a_three_hour_upgrade_reserves_the_studio_fee_before_photography() -> None:
+    """三小时唐制升级 1500 元：完整妆造 130 分钟 + 拍摄 45 分钟只剩 5 分钟。
+
+    拍摄留在影棚（400 元），摄影费必须在影棚费之后算：150 元而不是满档 300，
+    总价 900 + 400 + 150 + 50 = 1500。旧实现按空场地算满 300，总价 1650 超预算。
+    """
+    kb = get_tools()
+    request = PlanRequest(
+        city=CITY,
+        date=DATE,
+        hours=3,
+        budget_cny=1500,
+        styles=["tang"],
+        preferences=[PREMIUM_STYLING],
+    )
+    assert check_feasibility(request, kb).feasible
+    result = run_plan(request, provider=MockProvider(mode="good"), max_repairs=0)
+    assert result.status == "ok" and result.validation.hard_pass
+    assert result.plan is not None
+    assert result.plan.total_cost_cny <= 1500
+    assert result.plan.styling["tier"] == PREMIUM_STYLING
+    makeup = next(slot for slot in result.plan.slots if slot.activity == "makeup")
+    assert to_minutes(makeup.end) - to_minutes(makeup.start) == 130
+
+
+def test_a_premium_brief_too_short_for_the_transfer_to_a_required_place_is_refused() -> None:
+    """杭州 2h/800 必去灵隐寺 + 升级：民国旗装完整妆造 85 分钟，
+    转场到灵隐寺 40 分钟、最短拍摄 30 分钟，共 155 分钟装不进 120 分钟。
+
+    旧预检按压缩档 60 分钟、且「一个必去地点零转场」算成 90 分钟，放行后
+    生成端交出结束早于开始的拍摄块（PIPELINE_ERROR）。
+    """
+    kb = get_tools()
+    request = PlanRequest(
+        city="hangzhou",
+        date=DATE,
+        hours=2,
+        budget_cny=800,
+        styles=["tang"],
+        must_include=["lingyin_temple"],
+        preferences=[PREMIUM_STYLING],
+    )
+    report = check_feasibility(request, kb)
+    assert not report.feasible
+    assert "TIME_BELOW_PREMIUM_STYLING" in [reason.code for reason in report.reasons]
+    result = run_plan(request, provider=MockProvider(mode="good"), max_repairs=0)
+    assert result.status == "infeasible"
