@@ -87,13 +87,20 @@ def test_t_way_lab_has_no_mismatch():
     assert result["strength"] == STRENGTH
 
 
-def test_the_seventh_factor_is_the_styling_tier():
-    """2026-12-30：妆造档位进入覆盖数组，升级 brief 由 preferences 承载。"""
+def test_the_seventh_and_eighth_factors_are_tier_and_deadline():
+    """2026-12-30：妆造档位与截止偏好先后进入覆盖数组，都由 preferences 承载。"""
     kb = get_tools()
     factors = _factors(kb)
-    assert len(factors) == 7
-    assert factors[-1] == [None, PREMIUM_STYLING]
-    upgraded = _request(kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING))
+    assert len(factors) == 8
+    assert factors[6] == [None, PREMIUM_STYLING]
+    assert factors[7] == [None, "14:00前结束"]
+    upgraded = _request(
+        kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING, None)
+    )
     assert upgraded.preferences == [PREMIUM_STYLING]
-    standard = _request(kb, ("xian", "tang", 6, 1500, None, None, None))
+    standard = _request(kb, ("xian", "tang", 6, 1500, None, None, None, None))
     assert standard.preferences == []
+    both = _request(
+        kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING, "14:00前结束")
+    )
+    assert both.preferences == [PREMIUM_STYLING, "14:00前结束"]

@@ -35,6 +35,11 @@ must_include）的 941 个三元组需求，确定性贪心压到 130 个 case�
 - 预检的必去地点时间账仍按压缩档 60 分钟与「一个地点零转场」估算，升级档下
   实际要走 影棚→必去地点 的转场。
 
+2026-12-30 晚些时候补第八个因子：截止偏好（`14:00前结束`）。预检从不读
+`preferences` 里的截止时间，而生成端从 min(日落, 截止) 倒排、最早 09:00 开始：
+预约 6 小时却要 14:00 前结束（窗口只有 5 小时）时，预检可行、生成端交出负时长块
+（PIPELINE_ERROR）。修复后 `check_feasibility()` 报 `TIME_BELOW_DEADLINE`。
+
 不调模型，MockProvider，结果可复现。
 
 用法：
@@ -77,6 +82,7 @@ def _factors(kb: Any) -> list[list[Any]]:
         [None, "avoid_free"],
         [None, "must_paid"],
         [None, PREMIUM_STYLING],
+        [None, "14:00前结束"],
     ]
 
 
@@ -133,7 +139,7 @@ def _request(kb: Any, combo: tuple[Any, ...]) -> PlanRequest:
         styles=[combo[1]],
         avoid=avoid,
         must_include=must,
-        preferences=[combo[6]] if combo[6] else [],
+        preferences=[value for value in (combo[6], combo[7]) if value],
     )
 
 
@@ -161,6 +167,7 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
             "avoid": combo[4] or "—",
             "must": combo[5] or "—",
             "tier": combo[6] or "standard",
+            "deadline": combo[7] or "—",
             "preflight": preflight,
             "generated": generated,
             "consistent": preflight == generated,
@@ -181,13 +188,13 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
 
 def render(result: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位因子）",
+        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位与截止因子）",
         "",
         "> 由 `evals/tway_lab.py` 生成，不要手改；请求因子或规划器变了重跑 `--write`。",
         "",
         "## 结论",
         "",
-        "- 因子：city × style × hours × budget × avoid × must_include × tier",
+        "- 因子：city × style × hours × budget × avoid × must_include × tier × deadline",
         f"- 强度：t={result['strength']}（三个因子同时取值的每种组合）",
         f"- 三元组需求数：**{result['requirements']}**",
         f"- 覆盖 case 数：**{result['total']}**（seed={result['seed']}，确定性贪心）",
@@ -199,13 +206,13 @@ def render(result: dict[str, Any]) -> str:
         lines += [
             "### 预检与生成不一致",
             "",
-            "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 预检 | 生成 | 成本 | 失败码 |",
-            "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: | --- |",
+            "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 截止 | 预检 | 生成 | 成本 | 失败码 |",
+            "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | --- | ---: | --- |",
         ]
         for row in result["mismatches"]:
             lines.append(
                 f"| {row['city']} | {row['style']} | {row['hours']} | {row['budget']} | "
-                f"{row['avoid']} | {row['must']} | {row['tier']} | "
+                f"{row['avoid']} | {row['must']} | {row['tier']} | {row['deadline']} | "
                 f"{'可行' if row['preflight'] else '不可行'} | "
                 f"{'成功' if row['generated'] else '失败'} | "
                 f"{row['cost']} | {', '.join(row['codes']) or '—'} |"
@@ -220,13 +227,13 @@ def render(result: dict[str, Any]) -> str:
     lines += [
         "## 全量明细",
         "",
-        "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 预检 | 生成 | 一致 | 成本 |",
-        "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | --- | ---: |",
+        "| 城市 | 风格 | 时长 | 预算 | avoid | must | 档位 | 截止 | 预检 | 生成 | 一致 | 成本 |",
+        "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | --- | --- | ---: |",
     ]
     for row in result["rows"]:
         lines.append(
             f"| {row['city']} | {row['style']} | {row['hours']} | {row['budget']} | "
-            f"{row['avoid']} | {row['must']} | {row['tier']} | "
+            f"{row['avoid']} | {row['must']} | {row['tier']} | {row['deadline']} | "
             f"{'可行' if row['preflight'] else '不可行'} | "
             f"{'成功' if row['generated'] else '失败'} | "
             f"{'✓' if row['consistent'] else '✗'} | {row['cost']} |"

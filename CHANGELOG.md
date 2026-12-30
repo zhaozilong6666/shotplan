@@ -6,6 +6,21 @@
 
 ### Fixed
 
+- **截止偏好从不进预检，生成端按预约时长而不是窗口排（2026-12-30）**：`17:00前结束`
+  这类截止偏好在 validator 是硬规则 `END_AFTER_DEADLINE`，生成端也按
+  `min(日落, 截止)` 倒排，但 `check_feasibility()` 从不读它；且截止把 `end_limit`
+  压短后，`remaining`/`count`/`fits` 仍按预约的 `hours × 60` 算，尾部拍摄块被截成
+  `end < start` → `PIPELINE_ERROR: slot N ends before it starts`。1920 例
+  deadline × hours × tier 扫描 501 处不一致（扩到 6000 例宽扫描同样清零）。修复：
+  `MockProvider._good` 用 `span_minutes = end_limit − cursor` 排剩余时间块；
+  `check_feasibility()` 新增 `TIME_BELOW_DEADLINE`——窗口 `min(截止, 日落) − 09:00`
+  放不下「影棚自拍」或「去外景」任一种可执行形状即拒（妆造按所选风格/升级档，
+  加最短拍摄块与转场/影棚费）；`EARLIEST_START_MINUTES` 收进 `constraints.py` 共用；
+  `ir/travel_conflicts.py` 归到 `preferences`。顺带修好 12 小时上限的 5 个 edge 用例
+  长期软扣分（C27/C47/C59/C68/C78 得分 → 1.0，主集均分 0.9749→0.9766、
+  差值 0.6775→0.6792）。`evals/tway_lab.py` 加第八个因子 deadline（1861 需求 /
+  136 case）；`tests/test_feasibility.py` +5、`tests/test_tway_lab.py` 更新，
+  单测 1259→1264；新增 ADR 0034 与实验 E67。
 - **升级档的预检地板漏了影棚费与转场（2026-12-30）**：ADR 0031 的 t=3 覆盖数组只有六个因子，
   12-28 新增的妆造档位不在其中。把「妆造升级」补成第七个因子后（941→1355 个三元组需求、
   130→138 个 case），当场抓到 4 处「两小时 × 800 元 × 升级」brief 预检可行、生成

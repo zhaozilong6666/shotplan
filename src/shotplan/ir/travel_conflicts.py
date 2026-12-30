@@ -18,6 +18,7 @@ FIELD_BY_CODE = {
     "UNSUPPORTED_CITY": ("city",),
     "BUDGET_BELOW_MINIMUM": ("budget_cny",),
     "TIME_BELOW_MINIMUM": ("hours",),
+    "TIME_BELOW_DEADLINE": ("preferences",),
     "STYLE_UNAVAILABLE": ("styles",),
     "LOCATION_UNAVAILABLE": ("must_include",),
     "MUST_INCLUDE_UNAVAILABLE": ("must_include",),

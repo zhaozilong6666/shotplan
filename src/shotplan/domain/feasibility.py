@@ -15,16 +15,19 @@ from datetime import date
 from typing import Any
 
 from .constraints import (
+    EARLIEST_START_MINUTES,
     MIN_FEASIBLE_HOURS,
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
     PREMIUM_STYLING,
     STYLING_FLOOR_MINUTES,
+    deadline_minutes,
     min_shoot_block_minutes,
+    styling_minutes_for,
     wants_premium_styling,
 )
 from .errors import KnowledgeError
-from .models import PlanRequest
+from .models import PlanRequest, fmt_minutes, to_minutes
 
 
 @dataclass
@@ -336,6 +339,87 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                                 ),
                             )
                         )
+
+    # A deadline preference ("17:00前结束") is a hard rule in the validator.
+    # The planner schedules backwards from min(sunset, deadline) and never
+    # opens before 09:00, so the day it can use is [09:00, that moment]. A
+    # window shorter than the smallest sensible plan -- the styling block the
+    # chosen style gets for this booking plus one minimum shoot block -- can
+    # not host any plan; refuse it with the arithmetic instead of letting
+    # generation emit negative-length blocks (PIPELINE_ERROR). A longer window
+    # that is still shorter than the booked hours is fine: the planner lays
+    # the day out inside the window it has. Found by sweeping deadline x
+    # hours x tier.
+    deadline = deadline_minutes(req.preferences)
+    if deadline is not None and req.city in city_ids and _is_iso_date(req.date):
+        try:
+            _, light_end = tools.light_window(req.date, req.city)
+            latest_end = min(deadline, to_minutes(light_end))
+        except (KnowledgeError, ValueError):
+            latest_end = deadline
+        window = max(0, latest_end - EARLIEST_START_MINUTES)
+        try:
+            deadline_style = tools.best_style_for(
+                req.styles, req.budget_cny, min_location, premium=premium
+            )
+        except KnowledgeError:
+            deadline_style = None
+        if deadline_style is not None:
+            style_total = int(deadline_style["makeup_minutes"]) + int(
+                deadline_style["costume_minutes"]
+            )
+            makeup_minutes = (
+                style_total if premium else styling_minutes_for(style_total, req.hours)
+            )
+            shoot_floor = min_shoot_block_minutes(req.hours)
+            styling_price = tools.style_price(deadline_style, premium)
+            # The squeezed day can be spent in two shapes: travel from the
+            # styling studio to an affordable outdoor spot, or shoot at the
+            # studio itself (no transfer, but its fee has to fit the budget).
+            # Whichever shape is affordable and quickest sets how long the
+            # window has to be. A budget of 400 with 350 styling leaves zero
+            # for a venue, so only the farthest free street qualifies and the
+            # window has to hold its transfer too.
+            indoor = (
+                tools.search_locations(req.city, indoor=True, exclude=req.avoid, limit=1)
+                if req.city in city_ids
+                else []
+            )
+            studio = indoor[0] if indoor else None
+            shapes: list[int] = []
+            if studio is not None:
+                studio_fee = int(studio["cost_cny"])
+                if req.budget_cny >= styling_price + studio_fee + MIN_TRANSFER_COST_CNY:
+                    shapes.append(makeup_minutes + shoot_floor)
+                venue_budget = req.budget_cny - styling_price - MIN_TRANSFER_COST_CNY
+                for item in usable:
+                    if item["indoor"] or int(item["cost_cny"]) > venue_budget:
+                        continue
+                    try:
+                        gap = tools.estimate_transfer(req.city, studio["id"], item["id"])
+                    except KnowledgeError:
+                        gap = MIN_TRANSFER_MINUTES
+                    shapes.append(makeup_minutes + gap + shoot_floor)
+            if shapes:
+                min_schedule = min(shapes)
+                if window < min_schedule:
+                    reasons.append(
+                        FeasibilityIssue(
+                            code="TIME_BELOW_DEADLINE",
+                            message=(
+                                f"预约 {req.hours:g} 小时最省也要妆造 {makeup_minutes} 分钟"
+                                f"加转场与最短拍摄共 {min_schedule} 分钟，但最早 "
+                                f"{fmt_minutes(EARLIEST_START_MINUTES)} 开始、"
+                                f"{fmt_minutes(latest_end)} 前须结束，只有 {window} 分钟"
+                            ),
+                            shortfall=f"还差 {min_schedule - window} 分钟",
+                            suggestion=(
+                                "把截止时间推迟到 "
+                                f"{fmt_minutes(EARLIEST_START_MINUTES + min_schedule)} 之后，"
+                                f"或把预约缩短到 {window / 60:g} 小时以内"
+                            ),
+                        )
+                    )
 
     minimums = {
         "min_budget_cny": min_budget,

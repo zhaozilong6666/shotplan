@@ -19,6 +19,7 @@ import time
 from typing import Any
 
 from ..domain.constraints import (
+    EARLIEST_START_MINUTES,
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
     PREMIUM_STYLING,
@@ -36,7 +37,7 @@ from .base import GenerationResult
 
 PHOTOGRAPHY_BASE_CNY = 300
 TRANSFER_COST_CNY = MIN_TRANSFER_COST_CNY
-EARLIEST_START = 9 * 60
+EARLIEST_START = EARLIEST_START_MINUTES
 MIN_SHOOT_MINUTES = 60
 
 
@@ -299,6 +300,12 @@ class MockProvider:
         # enough, so the end is clamped as well. TIME_OVERRUN is then the
         # validator's honest verdict instead of a silently missed deadline.
         end_limit = min(cursor + total_minutes, latest_end)
+        # A deadline (or a sunset that comes before the booking ends) can
+        # shorten the day below the booked hours: the plan then has to be laid
+        # out inside the window that exists, not the one that was booked.
+        # Laid out against the booked length, the trailing blocks were clamped
+        # to end_limit and ended before they started (PIPELINE_ERROR).
+        span_minutes = end_limit - cursor
 
         # Shorten the styling block when the booking is short, and say so.
         # A premium booking buys the full package, so its block is never
@@ -326,7 +333,7 @@ class MockProvider:
         if not outdoor:
             outdoor = context["indoor_fallback"] or all_locations[:1]
 
-        remaining = total_minutes - makeup_minutes
+        remaining = span_minutes - makeup_minutes
         # The validator's dwell floor shrinks with short bookings (30 minutes at
         # 2 hours, 60 at 4+), so a fixed 60 here rejected free outdoor spots a
         # short booking could legally shoot in half the time.
@@ -389,7 +396,7 @@ class MockProvider:
         def fits(route_points: list[dict[str, Any]]) -> bool:
             return makeup_minutes + route_gap(
                 [makeup_location_id] + [p["id"] for p in route_points]
-            ) + len(route_points) * shoot_block <= total_minutes
+            ) + len(route_points) * shoot_block <= span_minutes
 
         while len(points) > 1 and not fits(points):
             if points[-1]["id"] in required_ids:

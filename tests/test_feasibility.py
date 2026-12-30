@@ -212,3 +212,79 @@ def test_feasible_run_has_ok_status(tools):
     result = run_plan(PlanRequest(), tools=tools, max_repairs=0)
     assert result.status == "ok"
     assert "feasibility" not in result.to_dict()
+def test_a_booking_that_cannot_fit_before_its_deadline_is_refused(tools):
+    """西安 6 小时唐制、1500 元、10:00 前结束：最早 09:00 开始只有 60 分钟窗口。
+
+    预检此前从不读 preferences 里的截止时间，放行后生成端从 min(日落, 截止)
+    倒排、又被 09:00 夹住，交出结束早于开始的拍摄块（PIPELINE_ERROR）。
+    最省的形状是留在影棚拍：妆造 126 分钟 + 最短拍摄 60 分钟 = 186 > 60。
+    """
+    request = PlanRequest(
+        hours=6, budget_cny=1500, styles=["tang"], preferences=["10:00前结束"]
+    )
+    report = check_feasibility(request, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)
+    reason = next(r for r in report.reasons if r.code == "TIME_BELOW_DEADLINE")
+    assert "09:00" in reason.message and "10:00" in reason.message
+    assert "还差 126 分钟" == reason.shortfall
+    result = run_plan(request, tools=tools, max_repairs=0)
+    assert result.status == "infeasible"
+
+
+def test_a_deadline_that_fits_the_booking_still_generates(tools):
+    """4 小时 + 14:00 前结束（窗口 5 小时）仍然可行，且方案真的在 14:00 前收尾。"""
+    request = PlanRequest(
+        hours=4, budget_cny=1500, styles=["tang"], preferences=["14:00前结束"]
+    )
+    assert check_feasibility(request, tools).feasible is True
+    result = run_plan(request, tools=tools, max_repairs=0)
+    assert result.status == "ok" and result.validation.hard_pass
+    assert result.plan.slots
+    assert max(slot.end for slot in result.plan.slots) <= "14:00"
+
+
+def test_a_deadline_shorter_than_the_booking_is_laid_out_in_the_window(tools):
+    """6 小时 + 14:00 前结束：窗口 300 分钟装不下 360 分钟，但不装不下「方案」。
+
+    生成端按 end_limit - cursor 的实际窗口（span）排其余时间块，6 小时的单
+    缩短到窗口内收尾，而不是按 360 分钟排完再被截止时间截成负时长块。
+    """
+    request = PlanRequest(
+        hours=6, budget_cny=1500, styles=["tang"], preferences=["14:00前结束"]
+    )
+    assert check_feasibility(request, tools).feasible is True
+    result = run_plan(request, tools=tools, max_repairs=0)
+    assert result.status == "ok" and result.validation.hard_pass
+    slots = result.plan.slots
+    assert slots[0].start == "09:00"
+    assert max(slot.end for slot in slots) <= "14:00"
+    assert "TIME_OVERLAP" not in [issue.code for issue in result.validation.issues]
+
+
+def test_a_free_venue_transfer_can_make_the_window_too_short(tools):
+    """开封宋制 6h/400 元/12:00 前结束：预算 350 妆造 + 50 转场后为 0，
+
+    唯一去得起的是 28 分钟外的鼓楼街；100 妆造 + 28 转场 + 60 最短拍摄 = 188，
+    窗口只有 180，影棚 380 元又买不起，所以必须拒绝而不是判可行。
+    """
+    request = PlanRequest(
+        city="kaifeng",
+        date="2026-10-04",
+        hours=6,
+        budget_cny=400,
+        styles=["song"],
+        preferences=["12:00前结束"],
+    )
+    report = check_feasibility(request, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)
+    reason = next(r for r in report.reasons if r.code == "TIME_BELOW_DEADLINE")
+    assert "还差 8 分钟" == reason.shortfall
+
+
+def test_a_deadline_before_the_earliest_start_is_refused(tools):
+    """08:00 前结束早于最早开工时间，同样报 TIME_BELOW_DEADLINE。"""
+    report = check_feasibility(PlanRequest(preferences=["08:00前结束"]), tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)

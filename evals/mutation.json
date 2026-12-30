@@ -1,8 +1,8 @@
 {
   "baseline": {
     "cases_failed": 0,
-    "delta": 0.6775,
-    "good_avg": 0.9749,
+    "delta": 0.6792,
+    "good_avg": 0.9766,
     "good_hard_pass_rate": 1.0,
     "naive_avg": 0.2974,
     "naive_hard_pass_rate": 0.1375,
@@ -37,7 +37,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "planner/no-transfer",
       "naive_avg": 0.2974,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "planner",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -51,30 +51,30 @@
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.4269,
+      "delta": 0.4282,
       "description": "转场费从 50 元抬到 5000 元",
       "disabled_rules": [],
-      "good_avg": 0.7243,
+      "good_avg": 0.7256,
       "good_hard_pass_rate": 0.1375,
       "key": "planner/transfer-cost-5000",
       "naive_avg": 0.2974,
-      "score_delta": -0.2506,
+      "score_delta": -0.251,
       "side": "planner",
       "signals": [
-        "avg_score 0.7243 is below threshold 0.8",
+        "avg_score 0.7256 is below threshold 0.8",
         "hard_pass_rate 0.1375 is below 0.9",
         "69 case(s) failed their expectation",
-        "control delta 0.4269 is below 0.45: good and bad outputs are no longer distinguishable"
+        "control delta 0.4282 is below 0.45: good and bad outputs are no longer distinguishable"
       ]
     },
     {
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.588,
+      "delta": 0.5897,
       "description": "生成端删掉必需的妆造时间块",
       "disabled_rules": [],
-      "good_avg": 0.8854,
+      "good_avg": 0.8871,
       "good_hard_pass_rate": 0.1375,
       "key": "planner/no-makeup",
       "naive_avg": 0.2974,
@@ -89,12 +89,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.5045,
+      "delta": 0.5062,
       "description": "预算容差改成 10^9，BUDGET_EXCEEDED 永不触发",
       "disabled_rules": [
         "BUDGET_EXCEEDED"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/budget-tolerance",
       "naive_avg": 0.4704,
@@ -109,12 +109,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6723,
+      "delta": 0.674,
       "description": "转场下限改成 0，TRANSFER_BUFFER 永不触发",
       "disabled_rules": [
         "TRANSFER_BUFFER"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-transfer-rule",
       "naive_avg": 0.3026,
@@ -128,12 +128,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6775,
+      "delta": 0.6792,
       "description": "时长宽限改成 10^6 分钟，TIME_OVERRUN 永不触发",
       "disabled_rules": [
         "TIME_OVERRUN"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-time-limit",
       "naive_avg": 0.2974,
@@ -147,10 +147,10 @@
       "cases_failed": 1,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.6775,
+      "delta": 0.6792,
       "description": "取消 1.5 小时可行性下限，排不下的 brief 也进入排期",
       "disabled_rules": [],
-      "good_avg": 0.9624,
+      "good_avg": 0.9641,
       "good_hard_pass_rate": 0.9875,
       "key": "feasibility/no-min-hours",
       "naive_avg": 0.2849,
@@ -164,12 +164,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.677,
+      "delta": 0.6787,
       "description": "所有地点 id 都视为存在，UNKNOWN_LOCATION 永不触发",
       "disabled_rules": [
         "UNKNOWN_LOCATION"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-grounding",
       "naive_avg": 0.2979,
@@ -202,7 +202,7 @@
       "good_hard_pass_rate": 1.0,
       "key": "validator/always-pass",
       "naive_avg": 1.0,
-      "score_delta": 0.0251,
+      "score_delta": 0.0234,
       "side": "validator",
       "signals": [
         "control group scored at or above the planner: measurement is broken",
@@ -226,16 +226,16 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6594,
+      "delta": 0.6608,
       "description": "风格与地点匹配检查失效，STYLE_MISMATCH 永不触发",
       "disabled_rules": [
         "STYLE_MISMATCH"
       ],
-      "good_avg": 0.9568,
+      "good_avg": 0.9582,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-style-mismatch",
       "naive_avg": 0.2974,
-      "score_delta": -0.0181,
+      "score_delta": -0.0184,
       "side": "validator",
       "signals": [
         "control rule STYLE_MISMATCH fired 0 times, expected >= 10: a validator rule appears to be disabled"
@@ -245,16 +245,16 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6788,
+      "delta": 0.6804,
       "description": "人数披露检查失效，PARTY_SIZE_UNDISCLOSED 永不触发",
       "disabled_rules": [
         "PARTY_SIZE_UNDISCLOSED"
       ],
-      "good_avg": 0.9762,
+      "good_avg": 0.9778,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-party-disclosure",
       "naive_avg": 0.2974,
-      "score_delta": 0.0013,
+      "score_delta": 0.0012,
       "side": "validator",
       "signals": [
         "control rule PARTY_SIZE_UNDISCLOSED fired 0 times, expected >= 3: a validator rule appears to be disabled"
@@ -264,12 +264,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6775,
+      "delta": 0.6792,
       "description": "必去地点检查失效，MISSING_REQUIRED_LOCATION 永不触发",
       "disabled_rules": [
         "MISSING_REQUIRED_LOCATION"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-required-location",
       "naive_avg": 0.2974,
@@ -283,12 +283,12 @@
       "cases_failed": 0,
       "caught": true,
       "caught_by_legacy_gate": false,
-      "delta": 0.6775,
+      "delta": 0.6792,
       "description": "排除地点检查失效，AVOIDED_LOCATION 永不触发",
       "disabled_rules": [
         "AVOIDED_LOCATION"
       ],
-      "good_avg": 0.9749,
+      "good_avg": 0.9766,
       "good_hard_pass_rate": 1.0,
       "key": "validator/no-avoided",
       "naive_avg": 0.2974,
@@ -321,7 +321,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-time-overlap",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -365,7 +365,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-missing-activity",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -409,7 +409,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-makeup-order",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -453,7 +453,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-source-ref",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -497,7 +497,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-light",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -541,7 +541,7 @@
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-deadline",
       "naive_avg": 0.1375,
-      "score_delta": -0.8374,
+      "score_delta": -0.8391,
       "side": "validator",
       "signals": [
         "avg_score 0.1375 is below threshold 0.8",
@@ -566,10 +566,10 @@
       "cases_failed": 69,
       "caught": true,
       "caught_by_legacy_gate": true,
-      "delta": 0.5913,
+      "delta": 0.593,
       "description": "STYLING_TIER_MISMATCH 误报：每份计划都触发，hard_pass_rate 崩塌",
       "disabled_rules": [],
-      "good_avg": 0.8887,
+      "good_avg": 0.8904,
       "good_hard_pass_rate": 0.1375,
       "key": "validator/no-tier-honesty",
       "naive_avg": 0.2974,
@@ -582,7 +582,7 @@
     }
   ],
   "restored": true,
-  "restored_avg": 0.9749,
+  "restored_avg": 0.9766,
   "restored_cases_failed": 0,
   "restored_checks": 20,
   "restored_hard_pass_rate": 1.0,

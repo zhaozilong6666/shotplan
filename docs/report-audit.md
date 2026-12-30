@@ -8,7 +8,7 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 155 份（819 KB） |
+| 扫描报告 | 155 份（820 KB） |
 | 脚本生成 | 82 份，来自 54 个生成器 |
 | 人写报告 | 73 份 |
 | 人写报告冗余对（≥ 0.55） | 3 对 |
@@ -108,13 +108,13 @@
 | `intelligence-roadmap.md` | 0.869 | `architecture.md` | 0.131 |
 | `cost-latency-simulation.md` | 0.868 | `real-model-light-fix-2026-11-16.md` | 0.132 |
 | `city-coverage.md` | 0.866 | `evaluation.md` | 0.134 |
-| `knowledge-contract.md` | 0.857 | `problem-and-metrics.md` | 0.143 |
+| `knowledge-contract.md` | 0.856 | `problem-and-metrics.md` | 0.144 |
 | `baseline-compare.md` | 0.853 | `measurement.md` | 0.147 |
 
 末位（信息量最低）：
 
-- `constraint-hybrid-blind-2026-12-02.md` — 0.465，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.535）
-- `constraint-hybrid-v4-2026-12-03.md` — 0.465，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.535）
+- `constraint-hybrid-blind-2026-12-02.md` — 0.464，最近邻 `constraint-hybrid-v4-2026-12-03.md`（0.536）
+- `constraint-hybrid-v4-2026-12-03.md` — 0.464，最近邻 `constraint-hybrid-blind-2026-12-02.md`（0.536）
 - `real-model-baseline-2026-11-16.md` — 0.335，最近邻 `real-model-light-fix-2026-11-16.md`（0.665）
 - `real-model-light-fix-2026-11-16.md` — 0.324，最近邻 `real-model-smoke-2026-11-16.md`（0.676）
 - `real-model-smoke-2026-11-16.md` — 0.324，最近邻 `real-model-light-fix-2026-11-16.md`（0.676）
@@ -171,4 +171,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`738245756096620f`（内容变化时此值必变）_
+_语料指纹：`a0ac6ff3c7abaf6e`（内容变化时此值必变）_

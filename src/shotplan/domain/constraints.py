@@ -73,6 +73,12 @@ MIN_FEASIBLE_HOURS = 1.5
 # Minimum transport cost of any executable plan (shared by the offline planner).
 MIN_TRANSFER_COST_CNY = 50
 
+# The planner never opens a day before 09:00. A deadline preference has to leave
+# room for the whole booking inside [09:00, min(deadline, sunset)], or no plan
+# can honour both the booking length and the finish time. Shared so the
+# feasibility window and the planner's cursor cannot drift apart.
+EARLIEST_START_MINUTES = 9 * 60
+
 # Makeup and costume must happen before the first shoot block.
 REQUIRED_ACTIVITIES = ("makeup", "shoot")
 
