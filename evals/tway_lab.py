@@ -40,6 +40,12 @@ must_include）的 941 个三元组需求，确定性贪心压到 130 个 case�
 预约 6 小时却要 14:00 前结束（窗口只有 5 小时）时，预检可行、生成端交出负时长块
 （PIPELINE_ERROR）。修复后 `check_feasibility()` 报 `TIME_BELOW_DEADLINE`。
 
+2026-12-30 把第八因子扩成三值：`上午收工` 也进来了。`wants_morning_finish`
+此前只影响两处——光线对齐器不把方案推进傍晚、校验器不报 LIGHT_MISUSE——
+却没有任何代码要求方案真的在中午前结束：4 小时 × 上午收工交回 14:26–18:26。
+现在中午 12:00 是这类 brief 的隐式截止，预检、生成端倒排与硬规则
+END_AFTER_DEADLINE 共用 `finish_by_minutes()`；6 小时 × 上午收工被拒（还差 6 分钟）。
+
 不调模型，MockProvider，结果可复现。
 
 用法：
@@ -82,7 +88,7 @@ def _factors(kb: Any) -> list[list[Any]]:
         [None, "avoid_free"],
         [None, "must_paid"],
         [None, PREMIUM_STYLING],
-        [None, "14:00前结束"],
+        [None, "14:00前结束", "上午收工"],
     ]
 
 
@@ -188,13 +194,13 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
 
 def render(result: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位与截止因子）",
+        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位、截止与晨间收工因子）",
         "",
         "> 由 `evals/tway_lab.py` 生成，不要手改；请求因子或规划器变了重跑 `--write`。",
         "",
         "## 结论",
         "",
-        "- 因子：city × style × hours × budget × avoid × must_include × tier × deadline",
+        "- 因子：city × style × hours × budget × avoid × must_include × tier × deadline（含 上午收工）",
         f"- 强度：t={result['strength']}（三个因子同时取值的每种组合）",
         f"- 三元组需求数：**{result['requirements']}**",
         f"- 覆盖 case 数：**{result['total']}**（seed={result['seed']}，确定性贪心）",

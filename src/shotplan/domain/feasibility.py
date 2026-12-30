@@ -21,7 +21,7 @@ from .constraints import (
     MIN_TRANSFER_MINUTES,
     PREMIUM_STYLING,
     STYLING_FLOOR_MINUTES,
-    deadline_minutes,
+    finish_by_minutes,
     min_shoot_block_minutes,
     styling_minutes_for,
     wants_premium_styling,
@@ -340,8 +340,9 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                             )
                         )
 
-    # A deadline preference ("17:00前结束") is a hard rule in the validator.
-    # The planner schedules backwards from min(sunset, deadline) and never
+    # A deadline preference ("17:00前结束"), or a morning-finish phrase
+    # ("上午收工" / "中午前", noon), is a hard rule in the validator. The
+    # planner schedules backwards from min(sunset, that moment) and never
     # opens before 09:00, so the day it can use is [09:00, that moment]. A
     # window shorter than the smallest sensible plan -- the styling block the
     # chosen style gets for this booking plus one minimum shoot block -- can
@@ -350,7 +351,7 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
     # that is still shorter than the booked hours is fine: the planner lays
     # the day out inside the window it has. Found by sweeping deadline x
     # hours x tier.
-    deadline = deadline_minutes(req.preferences)
+    deadline = finish_by_minutes(req.preferences)
     if deadline is not None and req.city in city_ids and _is_iso_date(req.date):
         try:
             _, light_end = tools.light_window(req.date, req.city)

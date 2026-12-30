@@ -188,6 +188,20 @@ def test_a_deadline_the_plan_already_meets_raises_nothing(valid_plan, brief, too
     assert "END_AFTER_DEADLINE" not in codes(valid_plan, brief, tools)
 
 
+def test_a_morning_finish_brief_that_ends_in_the_evening_is_rejected(
+    valid_plan, brief, tools
+):
+    """你说「上午收工」，方案排到 18:26——这是没兑现的承诺，不是光线偏好。"""
+    brief = copy.deepcopy(brief)
+    brief.preferences = ["上午收工"]
+    report = validate(valid_plan, brief, tools)
+    found = [i for i in report.issues if i.code == "END_AFTER_DEADLINE"]
+    assert len(found) == 1
+    assert found[0].severity == "hard"
+    assert found[0].expected == "<= 12:00"
+    assert report.hard_pass is False
+
+
 def test_the_deadline_is_opt_in(valid_plan, brief, tools):
     assert "END_AFTER_DEADLINE" not in codes(valid_plan, brief, tools)
 

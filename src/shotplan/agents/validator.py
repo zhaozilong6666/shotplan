@@ -19,7 +19,7 @@ from ..domain.constraints import (
     PREMIUM_STYLING,
     REQUIRED_ACTIVITIES,
     SCORE_WEIGHTS,
-    deadline_minutes,
+    finish_by_minutes,
     min_shoot_block_minutes,
     wants_morning_finish,
     wants_premium_styling,
@@ -530,7 +530,9 @@ def validate(
     # "赶五点的高铁" is a real deadline, not a preference to be admired. If the
     # parser recognised it, the plan has to be checked against it -- otherwise
     # the recognition only changed the wording of the brief.
-    deadline = deadline_minutes(request.preferences)
+    # A morning-finish brief ("上午收工" / "中午前") promises noon; it is the
+    # same hard commitment as an explicit HH:MM deadline.
+    deadline = finish_by_minutes(request.preferences)
     if deadline is not None and slots:
         last_end = max(end for _, end in parsed)
         if last_end > deadline:

@@ -23,7 +23,7 @@ from ..domain.constraints import (
     MIN_TRANSFER_COST_CNY,
     MIN_TRANSFER_MINUTES,
     PREMIUM_STYLING,
-    deadline_minutes,
+    finish_by_minutes,
     min_shoot_block_minutes,
     styling_minutes_for,
     wants_premium_styling,
@@ -288,11 +288,12 @@ class MockProvider:
 
         light_start, light_end = kb.light_window(req.date, req.city)
         latest_end = _to_minutes(light_end)
-        deadline = deadline_minutes(req.preferences)
+        deadline = finish_by_minutes(req.preferences)
         if deadline is not None:
             # A promised train is a hard rule in the validator. The reference
             # planner must not hand back a plan the validator would reject, so
-            # it schedules backwards from the earlier of sunset and the deadline.
+            # it schedules backwards from the earlier of sunset and the
+            # deadline (noon for a morning-finish brief).
             latest_end = min(latest_end, deadline)
         cursor = max(EARLIEST_START, latest_end - total_minutes)
         # Scheduling backwards only guarantees the session ends by `latest_end`

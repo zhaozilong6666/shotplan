@@ -93,7 +93,7 @@ def test_the_seventh_and_eighth_factors_are_tier_and_deadline():
     factors = _factors(kb)
     assert len(factors) == 8
     assert factors[6] == [None, PREMIUM_STYLING]
-    assert factors[7] == [None, "14:00前结束"]
+    assert factors[7] == [None, "14:00前结束", "上午收工"]
     upgraded = _request(
         kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING, None)
     )
@@ -104,3 +104,5 @@ def test_the_seventh_and_eighth_factors_are_tier_and_deadline():
         kb, ("xian", "tang", 6, 1500, None, None, PREMIUM_STYLING, "14:00前结束")
     )
     assert both.preferences == [PREMIUM_STYLING, "14:00前结束"]
+    morning = _request(kb, ("xian", "tang", 4, 1500, None, None, None, "上午收工"))
+    assert morning.preferences == ["上午收工"]

@@ -6,6 +6,20 @@
 
 ### Fixed
 
+- **「上午收工」只免了 LIGHT_MISUSE，方案却排到日落（2026-12-30）**：
+  `wants_morning_finish()` 认「上午收工 / 中午前 / 上午拍完 …」，但此前只做两件事——
+  光线对齐器不把方案推进傍晚、校验器不报 `LIGHT_MISUSE`——没有任何代码要求方案真的
+  在中午前结束：西安 4 小时 1500 元唐制 +「上午收工」交回 14:26–18:26 的排期，
+  issues 为空；1440 例晨间收工扫描 1440 例全部晚于 12:00 收工。修复：
+  `constraints.finish_by_minutes()` 把这类 brief 当作隐式 12:00 截止（与显式
+  `HH:MM前结束` 取更早者；「晨光」等光线词不受影响），`check_feasibility()` 的
+  `TIME_BELOW_DEADLINE` 窗口、`MockProvider._good` 的倒排、validator 第 8 节
+  `END_AFTER_DEADLINE`（expected `<= 12:00`，规则码不增）与 `robustness.py` 两处
+  deadline 预算统一读它。修复后 1440 例 0 例晚于 12:00、0 例预检/生成不一致、
+  预检拒绝 140 例（6h + 中午前：妆造 126 + 最短拍摄 60 = 186 > 180，还差 6 分钟）；
+  `evals/tway_lab.py` 第八因子 deadline 扩为三值（需求 1861→2114，case 136→140，
+  0 不一致）；`tests/test_feasibility.py` +3、`tests/test_validator.py` +1、
+  `tests/test_tway_lab.py` 更新，单测 1264→1268；新增 ADR 0035 与实验 E68。
 - **截止偏好从不进预检，生成端按预约时长而不是窗口排（2026-12-30）**：`17:00前结束`
   这类截止偏好在 validator 是硬规则 `END_AFTER_DEADLINE`，生成端也按
   `min(日落, 截止)` 倒排，但 `check_feasibility()` 从不读它；且截止把 `end_limit`

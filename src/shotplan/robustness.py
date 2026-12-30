@@ -38,7 +38,7 @@ from .domain.constraints import (
     BUDGET_TOLERANCE_CNY,
     MAX_OVERRUN_MINUTES,
     MIN_TRANSFER_MINUTES,
-    deadline_minutes,
+    finish_by_minutes,
     min_shoot_block_minutes,
 )
 from .domain.errors import KnowledgeError
@@ -275,7 +275,7 @@ def _overtime_limit(
         room = allowed - elapsed
         if room < limit:
             limit, rule = max(0, room), "TIME_OVERRUN"
-        deadline = deadline_minutes(list(request.preferences))
+        deadline = finish_by_minutes(list(request.preferences))
         if deadline is not None:
             room = deadline - end
             if room < limit:
@@ -290,7 +290,7 @@ def _shift_limit(plan: Plan, request: PlanRequest, bounds: list[tuple[int, int]]
         return inf
     last_end = max(e for _, e in bounds)
     limit = inf
-    deadline = deadline_minutes(list(request.preferences))
+    deadline = finish_by_minutes(list(request.preferences))
     if deadline is not None:
         limit = min(limit, max(0, deadline - last_end))
     return limit

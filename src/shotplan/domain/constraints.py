@@ -118,6 +118,25 @@ def deadline_minutes(preferences: list[str]) -> int | None:
     return None
 
 
+# "上午收工" / "中午前" is a finish-time promise, not only a light hint: the
+# light aligner already refuses to push these briefs into the evening and the
+# validator never flags their empty golden window. Treat noon as an implicit
+# deadline so the preflight, the planner and the hard END_AFTER_DEADLINE rule
+# agree -- before this, a 4-hour morning-finish brief was scheduled to 18:26.
+MORNING_FINISH_MINUTES = 12 * 60
+
+
+def finish_by_minutes(preferences: list[str]) -> int | None:
+    """When the day has to be over: an explicit deadline, noon for a
+    morning-finish brief, or whichever of the two is earlier."""
+    deadline = deadline_minutes(preferences)
+    if not wants_morning_finish(list(preferences)):
+        return deadline
+    if deadline is None:
+        return MORNING_FINISH_MINUTES
+    return min(deadline, MORNING_FINISH_MINUTES)
+
+
 # Hard ceiling: no plan may exceed the stated budget.
 BUDGET_TOLERANCE_CNY = 0
 

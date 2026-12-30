@@ -288,3 +288,48 @@ def test_a_deadline_before_the_earliest_start_is_refused(tools):
     report = check_feasibility(PlanRequest(preferences=["08:00前结束"]), tools)
     assert report.feasible is False
     assert "TIME_BELOW_DEADLINE" in reason_codes(report)
+
+
+def test_a_morning_finish_brief_really_ends_by_noon(tools):
+    """「上午收工」不是光线提示：此前 4 小时 brief 的排期是 14:26–18:26，
+    空着黄金窗口不报 LIGHT_MISUSE，却没人要求方案真的在中午前收工。"""
+    request = PlanRequest(
+        hours=4, budget_cny=1500, styles=["tang"], preferences=["上午收工"]
+    )
+    assert check_feasibility(request, tools).feasible is True
+    result = run_plan(request, tools=tools, max_repairs=0)
+    assert result.status == "ok" and result.validation.hard_pass
+    slots = result.plan.slots
+    assert slots[0].start == "09:00"
+    assert max(slot.end for slot in slots) <= "12:00"
+
+
+def test_a_morning_finish_brief_too_long_for_the_morning_is_refused(tools):
+    """6 小时唐制 + 中午前：妆造 126 + 最短拍摄 60 = 186，窗口 09:00–12:00 只有 180。"""
+    request = PlanRequest(
+        hours=6, budget_cny=1500, styles=["tang"], preferences=["中午前"]
+    )
+    report = check_feasibility(request, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)
+    reason = next(r for r in report.reasons if r.code == "TIME_BELOW_DEADLINE")
+    assert "09:00" in reason.message and "12:00" in reason.message
+    assert reason.shortfall == "还差 6 分钟"
+
+
+def test_the_earlier_of_noon_and_an_explicit_deadline_wins(tools):
+    """「上午收工」+「10:00前结束」按更早的 10:00 算；写 17:00 也压回 12:00。"""
+    from shotplan.domain.constraints import finish_by_minutes
+
+    assert finish_by_minutes(["上午收工"]) == 12 * 60
+    assert finish_by_minutes(["上午收工", "17:00前结束"]) == 12 * 60
+    assert finish_by_minutes(["上午收工", "10:00前结束"]) == 10 * 60
+    assert finish_by_minutes(["晨光"]) is None
+    early = PlanRequest(
+        hours=4, budget_cny=1500, styles=["tang"],
+        preferences=["上午收工", "10:00前结束"],
+    )
+    report = check_feasibility(early, tools)
+    assert report.feasible is False
+    reason = next(r for r in report.reasons if r.code == "TIME_BELOW_DEADLINE")
+    assert "10:00" in reason.message and "只有 60 分钟" in reason.message
