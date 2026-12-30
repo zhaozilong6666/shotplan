@@ -6,6 +6,27 @@
 
 ### Fixed
 
+- **最短预约 1.5 小时的地板漏了影棚费（2026-12-30）**：`MIN_FEASIBLE_HOURS = 1.5` 是
+  最短可预约时长，而 1.5 小时 = 90 分钟：压缩妆造 60 + 最短拍摄块 30 正好用满，
+  20 分钟转场放不下 → 规划器只能留在妆造影棚拍（妆造 300–400 元 + 影棚 380–420 元
+  + 50 元）。但 `check_feasibility()` 的地板仍是 `300 + 0 + 50 = 350` 元，默认方案
+  能去外景。把 hours 扩到 {1.5, 2.5, 3, 5, 8, 10, 12}、3 个日期、budget
+  {400, 800, 1500} 扫 2520 例：**195 例预检可行但生成 hard_pass=False**
+  （全是 1.5h × 预算 400/800 的 `BUDGET_EXCEEDED`，8 城都有）；另一条同源：
+  1.5h × `must_include` 的 360 例组合里 140 例不一致，其中杭州 1.5h 唐制 +
+  必去灵隐寺的 `TIME_BELOW_REQUIRED_LOCATIONS` 没算 影棚→灵隐寺 的 40 分钟转场，
+  生成端交出 17:52–17:42 的负时长块（`PIPELINE_ERROR`）。修复：预检在预算检查前
+  用与生成端相同的 `best_style_for(budget)` 选风格，遍历买得起的外景看
+  `妆造 + KB 转场 + 最短拍摄 ≤ 预约分钟数` 是否成立；一个都到不了就把地板改为
+  `styling_price + 影棚费 + 50`（西安唐制 850）并让 `BUDGET_BELOW_MINIMUM` 文案
+  点名影棚；`negotiate()` 对只剩预算原因的候选按 `minimums.min_budget_cny` 迭代
+  跟随（1.0h/100 元 brief 重新给出 2 个已验证选项）；`TIME_BELOW_REQUIRED_LOCATIONS`
+  的 needed 加上 影棚→首个必去地点 的 KB 转场。修复后 2520 例 → 0 不一致
+  （195 例改判不可行）、360 例 → 0 不一致（250 例不可行）；`evals/tway_lab.py`
+  hours 因子加 1.5（需求 2114→2367、case 140→173、0 不一致）；
+  `tests/test_feasibility.py` +2 并更新边界断言的预算 350→850，
+  `evals/metamorphic_lab.py` MR-08/MR-09 基准调整（检查点仍 113），单测
+  1268→1270；新增 ADR 0036 与实验 E69。
 - **「上午收工」只免了 LIGHT_MISUSE，方案却排到日落（2026-12-30）**：
   `wants_morning_finish()` 认「上午收工 / 中午前 / 上午拍完 …」，但此前只做两件事——
   光线对齐器不把方案推进傍晚、校验器不报 `LIGHT_MISUSE`——没有任何代码要求方案真的

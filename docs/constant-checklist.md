@@ -69,7 +69,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:71`
 - 注释：Below this, makeup + one transfer + one shoot cannot fit at all.
-- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L141, L147, L148, L427）
+- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L214, L220, L221, L519）
 - 同文件内使用：L320
 - 规则：`gate:feasibility`
 - 探针：`hours-floor`（3 条 brief）
@@ -115,7 +115,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:74`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
-- 按名绑定（3 个模块 / 8 处使用）：`src/shotplan/agents/mock.py`（L39）；`src/shotplan/domain/feasibility.py`（L117, L323, L332, L393…）；`src/shotplan/knowledge/tools.py`（L149）
+- 按名绑定（3 个模块 / 11 处使用）：`src/shotplan/agents/mock.py`（L39）；`src/shotplan/domain/feasibility.py`（L117, L156, L172, L192…）；`src/shotplan/knowledge/tools.py`（L149）
 - 同文件内使用：L321
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）
@@ -126,7 +126,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 26 处使用）：`src/shotplan/agents/mock.py`（L48, L49, L342, L387…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L217, L286, L318, L402）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（10 个模块 / 28 处使用）：`src/shotplan/agents/mock.py`（L48, L49, L342, L387…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L164, L290, L308, L378…）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L210, L318
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
@@ -137,7 +137,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:62`
 - 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
-- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L601）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L429）；`src/shotplan/negotiation.py`（L322）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L90）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
+- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L601）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L521）；`src/shotplan/negotiation.py`（L342）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L96）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
 - 同文件内使用：L63, L295
 - 规则：`hard:STYLING_TIER_MISMATCH`
 - 探针：无
@@ -147,7 +147,7 @@
 ### `STYLING_FLOOR_MINUTES = 60`
 
 - 定义：`src/shotplan/domain/constraints.py:42`
-- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/domain/feasibility.py`（L216）
+- 按名绑定（1 个模块 / 1 处使用）：`src/shotplan/domain/feasibility.py`（L289）
 - 同文件内使用：L54
 - 函数级测试：`styling_minutes_for()` → `tests/test_timeline.py`
 - 规则：`indirect`

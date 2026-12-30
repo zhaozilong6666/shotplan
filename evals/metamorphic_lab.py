@@ -137,7 +137,11 @@ def mr_budget_monotone(kb: Any) -> list[MRResult]:
     out = []
     for city in kb.city_ids():
         for hours in (1.5, 3.0, 6.0):
-            base = PlanRequest(city=city, hours=hours, budget_cny=350, styles=["tang"], request_id="fixed")
+            # 1.5h can only shoot in the styling studio: its floor is ~850
+            # (styling + studio + transfer), so the 350 boundary only applies
+            # to bookings long enough to reach an outdoor spot.
+            base_budget = 350 if hours > 1.5 else 1500
+            base = PlanRequest(city=city, hours=hours, budget_cny=base_budget, styles=["tang"], request_id="fixed")
             if not check_feasibility(base, kb).feasible:
                 continue
             hi = replace(base, budget_cny=5000)
@@ -150,7 +154,7 @@ def mr_hours_monotone(kb: Any) -> list[MRResult]:
     for city in kb.city_ids():
         for must in ([], [kb.locations(city)[0]["id"]]):
             base = PlanRequest(
-                city=city, hours=1.5, budget_cny=5000, styles=["tang"], must_include=must, request_id="fixed"
+                city=city, hours=3.0, budget_cny=5000, styles=["tang"], must_include=must, request_id="fixed"
             )
             if not check_feasibility(base, kb).feasible:
                 continue

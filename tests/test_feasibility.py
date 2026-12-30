@@ -142,8 +142,48 @@ def test_all_reasons_are_reported_at_once(tools):
 
 
 def test_boundary_values_are_still_feasible(tools):
-    brief = PlanRequest(hours=1.5, budget_cny=350)
+    # 1.5h is the shortest bookable session and can only shoot in the styling
+    # studio: 60 min styling + 30 min shoot leaves nothing for a transfer. The
+    # boundary budget is therefore the studio floor (xian / tang: 400 + 400 +
+    # 50 = 850), not the round 350.
+    brief = PlanRequest(hours=1.5, budget_cny=850)
     assert check_feasibility(brief, tools).feasible is True
+
+
+def test_a_minimum_booking_can_only_shoot_in_the_studio_and_pays_for_it(tools):
+    """1.5h = 90 min: 妆造 60 + 最短拍摄 30 已经用满，20 分钟转场放不下 → 只能影棚自拍。
+
+    影棚费 400 元必须进地板；此前预检按 350 放行，生成端交回 850 元
+    BUDGET_EXCEEDED。195 / 2520 例（1.5h × 预算 400/800）是这个形状。
+    """
+    brief = PlanRequest(hours=1.5, budget_cny=350)
+    report = check_feasibility(brief, tools)
+    assert report.feasible is False
+    assert "BUDGET_BELOW_MINIMUM" in reason_codes(report)
+    assert report.minimums["min_budget_cny"] == 750
+    reason = next(r for r in report.reasons if r.code == "BUDGET_BELOW_MINIMUM")
+    assert "影棚" in reason.message
+    assert reason.shortfall == "还差 400 元"
+
+
+def test_a_required_place_needs_time_to_get_there_from_the_studio(tools):
+    """杭州 1.5h 唐制 + 必去灵隐寺：妆造 60 + 转场 40 + 最短拍摄 30 = 130 > 90。
+
+    旧检查只算「妆造 60 + 拍摄 30 = 90」就放行，生成端交出 17:52–17:42
+    的负时长拍摄块（PIPELINE_ERROR）。
+    """
+    brief = PlanRequest(
+        city="hangzhou",
+        hours=1.5,
+        budget_cny=1500,
+        styles=["tang"],
+        must_include=["lingyin_temple"],
+    )
+    report = check_feasibility(brief, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_REQUIRED_LOCATIONS" in reason_codes(report)
+    reason = next(r for r in report.reasons if r.code == "TIME_BELOW_REQUIRED_LOCATIONS")
+    assert reason.shortfall == "还差 40 分钟"
 
 
 def test_an_unpadded_date_is_refused_before_generation(tools):

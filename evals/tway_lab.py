@@ -46,6 +46,12 @@ must_include）的 941 个三元组需求，确定性贪心压到 130 个 case�
 现在中午 12:00 是这类 brief 的隐式截止，预检、生成端倒排与硬规则
 END_AFTER_DEADLINE 共用 `finish_by_minutes()`；6 小时 × 上午收工被拒（还差 6 分钟）。
 
+2026-12-30 再把最短预约 1.5 小时加进 hours 因子。1.5 小时 = 90 分钟，
+压缩妆造 60 + 最短拍摄 30 已经用满，20 分钟转场放不下——只能留在妆造影棚拍，
+影棚费（380–420 元）必须进预算地板；必去地点则连从影棚过去的时间都得算。
+修好之前宽扫描 2520 例里 195 例预检可行但生成 BUDGET_EXCEEDED（预算 400/800），
+1.5h × must_include 还会交出 17:52–17:42 的负时长块（PIPELINE_ERROR）。
+
 不调模型，MockProvider，结果可复现。
 
 用法：
@@ -83,7 +89,7 @@ def _factors(kb: Any) -> list[list[Any]]:
     return [
         list(kb.city_ids()),
         ["tang", "song", "ming", "weijin", "republic"],
-        [2, 4, 6],
+        [1.5, 2, 4, 6],
         [400, 800, 1500],
         [None, "avoid_free"],
         [None, "must_paid"],
@@ -194,13 +200,13 @@ def run_lab(strength: int = STRENGTH) -> dict[str, Any]:
 
 def render(result: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位、截止与晨间收工因子）",
+        "# 组合强度 3 一致性（2026-12-24；2026-12-30 加入档位、截止、晨间收工与 1.5 小时地板）",
         "",
         "> 由 `evals/tway_lab.py` 生成，不要手改；请求因子或规划器变了重跑 `--write`。",
         "",
         "## 结论",
         "",
-        "- 因子：city × style × hours × budget × avoid × must_include × tier × deadline（含 上午收工）",
+        "- 因子：city × style × hours × budget × avoid × must_include × tier × deadline（含 1.5 小时与 上午收工）",
         f"- 强度：t={result['strength']}（三个因子同时取值的每种组合）",
         f"- 三元组需求数：**{result['requirements']}**",
         f"- 覆盖 case 数：**{result['total']}**（seed={result['seed']}，确定性贪心）",

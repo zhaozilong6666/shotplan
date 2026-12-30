@@ -116,6 +116,64 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
         min_location = min((int(item["cost_cny"]) for item in usable), default=0)
     min_budget = min_styling + min_location + MIN_TRANSFER_COST_CNY
 
+    # The standard tier can be trapped in the studio too. A 1.5-hour booking is
+    # 90 minutes: the compressed styling block already takes 60 and one minimum
+    # shoot block 30, leaving nothing for the 20-minute transfer to an outdoor
+    # spot. The planner then shoots in the styling venue, and that studio's fee
+    # belongs in the floor, exactly as in the premium case. Before this, 1.5h
+    # briefs were certified at 350 CNY while their only executable plan costs
+    # 750-850 -> BUDGET_EXCEEDED. Found by sweeping hours {1.5, 2.5, 3, 5, 8,
+    # 10, 12} x budgets x dates: 195 of 2520 briefs were certified but not
+    # deliverable.
+    studio_bound = False
+    studio_name = ""
+    studio_style_price = 0
+    studio_fee = 0
+    if not premium and req.city in city_ids and not required_ids:
+        try:
+            standard_style = tools.best_style_for(
+                req.styles, req.budget_cny, min_location, premium=False
+            )
+        except KnowledgeError:
+            # Budget too tight for even the cheapest styling: the round floor
+            # below already refuses the brief, and pricing a studio against a
+            # style the picker cannot afford would make `minimums` depend on
+            # a budget the client does not have (2h/100 said 750, wrong).
+            standard_style = None
+        if standard_style is not None:
+            style_total = int(standard_style["makeup_minutes"]) + int(
+                standard_style["costume_minutes"]
+            )
+            makeup_minutes = styling_minutes_for(style_total, req.hours)
+            shoot_floor = min_shoot_block_minutes(req.hours)
+            styling_price = tools.style_price(standard_style, False)
+            indoor = tools.search_locations(
+                req.city, indoor=True, exclude=req.avoid, limit=1
+            )
+            studio = indoor[0] if indoor else None
+            if studio is not None:
+                available = int(req.hours * 60)
+                venue_budget = req.budget_cny - styling_price - MIN_TRANSFER_COST_CNY
+                reachable = False
+                for item in usable:
+                    if item["indoor"] or int(item["cost_cny"]) > venue_budget:
+                        continue
+                    try:
+                        gap = tools.estimate_transfer(req.city, studio["id"], item["id"])
+                    except KnowledgeError:
+                        gap = MIN_TRANSFER_MINUTES
+                    if makeup_minutes + gap + shoot_floor <= available:
+                        reachable = True
+                        break
+                if not reachable:
+                    studio_fee = int(studio.get("cost_cny", 0))
+                    studio_style_price = styling_price
+                    studio_name = str(studio.get("name", studio["id"]))
+                    studio_floor = styling_price + studio_fee + MIN_TRANSFER_COST_CNY
+                    if studio_floor > min_budget:
+                        min_budget = studio_floor
+                        studio_bound = True
+
     if req.city not in city_ids:
         reasons.append(
             FeasibilityIssue(
@@ -127,14 +185,29 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
         )
 
     if req.budget_cny < min_budget:
+        if studio_bound:
+            budget_message = (
+                f"预约 {req.hours:g} 小时只够在妆造地「{studio_name}」拍：妆造 "
+                f"{studio_style_price} 元 + 影棚 {studio_fee} 元 + 转场 "
+                f"{MIN_TRANSFER_COST_CNY} 元 = {min_budget} 元，"
+                f"高于预算 {req.budget_cny} 元"
+            )
+            budget_suggestion = (
+                f"把预算提高到至少 {min_budget} 元，或延长预约，给去外景的转场留出时间"
+            )
+        else:
+            budget_message = (
+                f"预算 {req.budget_cny} 元低于最低可执行方案成本 {min_budget} 元"
+            )
+            budget_suggestion = (
+                f"把预算提高到至少 {min_budget} 元，或改用最简妆造套餐与免费场景"
+            )
         reasons.append(
             FeasibilityIssue(
                 code="BUDGET_BELOW_MINIMUM",
-                message=(f"预算 {req.budget_cny} 元低于最低可执行方案成本 "
-                         f"{min_budget} 元"),
+                message=budget_message,
                 shortfall=f"还差 {min_budget - req.budget_cny} 元",
-                suggestion=(f"把预算提高到至少 {min_budget} 元，或改用最简妆造套餐"
-                            "与免费场景"),
+                suggestion=budget_suggestion,
             )
         )
 
@@ -215,6 +288,25 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
         shoot_minutes = sum(min_shoot_block_minutes(req.hours) for _ in required_places)
         styling = STYLING_FLOOR_MINUTES
         transfer = MIN_TRANSFER_MINUTES * max(0, len(required_places) - 1)
+        # The planner styles at the indoor studio and travels from there to the
+        # first required place; that hop belongs to the minimum route too.
+        # Without it, hangzhou 1.5h + lingyin_temple was certified feasible
+        # (60 styling + 30 shoot = 90 = the whole booking) while the real route
+        # needs 60 + 40 + 30 = 130 minutes -- generation emitted a shoot block
+        # ending before it started. Found by sweeping 1.5h x must_include.
+        first_hop = 0
+        if req.city in city_ids:
+            indoor = tools.search_locations(
+                req.city, indoor=True, exclude=req.avoid, limit=1
+            )
+            if indoor:
+                try:
+                    first_hop = tools.estimate_transfer(
+                        req.city, indoor[0]["id"], required_places[0]["id"]
+                    )
+                except KnowledgeError:
+                    first_hop = MIN_TRANSFER_MINUTES
+        transfer += first_hop
         needed = shoot_minutes + styling + transfer
         available = int(req.hours * 60)
         if available < needed:

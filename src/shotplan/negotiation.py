@@ -165,11 +165,31 @@ def negotiate(
         if key in seen:
             continue
         seen.add(key)
-        verdict = check_feasibility(option.request, tools)
+        candidate = option
+        verdict = check_feasibility(candidate.request, tools)
+        # The budget floor depends on the style the picker chooses at that
+        # budget (a 1.0h / 100 CNY brief reports 750, yet at 750 the picker
+        # switches to the requested tang and the floor becomes 850). Follow
+        # the floor the report names until the candidate verifies.
+        for _ in range(3):
+            if verdict.feasible:
+                break
+            other = [r for r in verdict.reasons if r.code != "BUDGET_BELOW_MINIMUM"]
+            if other or "budget_cny" not in candidate.changes:
+                break
+            target = int(verdict.minimums.get("min_budget_cny", 0))
+            if target <= candidate.request.budget_cny:
+                break
+            candidate = replace(
+                candidate,
+                request=replace(candidate.request, budget_cny=target),
+                changes={**candidate.changes, "budget_cny": target},
+            )
+            verdict = check_feasibility(candidate.request, tools)
         if not verdict.feasible:
             continue
-        option.verified = True
-        verified.append(option)
+        candidate.verified = True
+        verified.append(candidate)
     # Fewer changed fields first: the smallest repair should be the default.
     verified.sort(key=lambda o: (len(o.changes), sum(len(str(v)) for v in o.changes.values())))
     return verified[:limit]
