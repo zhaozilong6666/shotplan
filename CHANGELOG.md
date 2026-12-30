@@ -6,6 +6,17 @@
 
 ### Fixed
 
+- **两个必去地点 + 截止时，窗口只算了单点形状（2026-12-30）**：截止预检的 `shapes`
+  原来只算「影棚自拍 / 去一个外景」两种单点形状；`must_include` 有两个地点时，最短
+  可执行方案是强制路线（妆造 + 影棚→必去①→必去② 的转场 + 每地一段最短拍摄）。
+  扩展随机 fuzz（2000 例，seed 31）抓到 19 例：西安 7h + 上午收工 + 必去书院门/
+  大唐芙蓉园 预检可行（窗口 180 分钟），生成端交出 09:00–10:55 妆造、11:25–11:55
+  书院门拍摄、12:30–12:00 大唐芙蓉园拍摄（`PIPELINE_ERROR`）；19 例全是「两个必去
+  地点 + 截止（多数晨间收工）」。修复：`required_places` 非空时
+  `required_shape = makeup_minutes + Σ KB 转场（影棚→必去1→必去2…）+ shoot_floor ×
+  len(required_places)`，`shapes = [required_shape]`。修复后扩展 fuzz seed 31/32/33
+  各 2000 例 0 不一致；`tests/test_feasibility.py` +1，单测 1271→1272；
+  ADR 0034 第二补充节与实验 E71。
 - **avoid 掉室内影棚时，截止预检静默跳过（2026-12-30）**：deadline 预检只在
   `studio is not None` 时算 `shapes`——用户 avoid 室内影棚后
   `search_locations(indoor=True, exclude=req.avoid)` 为空、`shapes` 空，

@@ -393,3 +393,23 @@ def test_the_earlier_of_noon_and_an_explicit_deadline_wins(tools):
     assert report.feasible is False
     reason = next(r for r in report.reasons if r.code == "TIME_BELOW_DEADLINE")
     assert "10:00" in reason.message and "只有 60 分钟" in reason.message
+
+def test_required_stops_are_part_of_the_deadline_shape(tools):
+    """上午收工 + 两个必去景点：窗口 180 分钟装不下 妆造 + 两段转场 + 两段拍摄。
+
+    截止预检的 shapes 原来只看「影棚自拍 / 去一个外景」两种单点形状，
+    西安 7h + 上午收工 + 必去书院门/大唐芙蓉园 被放行，生成端交出
+    12:30–12:00 的负时长拍摄块（扩展 fuzz 2000 例里 19 例都是这个形状）。
+    """
+    brief = PlanRequest(
+        city="xian",
+        date="2026-04-12",
+        hours=7,
+        budget_cny=3000,
+        styles=["ming", "song", "weijin"],
+        preferences=["上午收工"],
+        must_include=["shuyuanmen", "datang_furong_garden"],
+    )
+    report = check_feasibility(brief, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)

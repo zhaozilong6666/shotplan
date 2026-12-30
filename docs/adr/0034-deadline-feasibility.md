@@ -99,3 +99,17 @@ seed 20261230）在这一形状上抓到 5 例：北京 6h + `10:00前结束` + 
 非 indoor、`cost ≤ budget − styling_price − 50` 的点）。修复后 fuzz 种子
 20261230 与 7 各 1500 例均 0 不一致；`tests/test_feasibility.py` +1（单测
 1270→1271）。
+
+
+### 2026-12-30 再补充：必去地点是截止形状的一部分
+
+截止窗口的 `shapes` 原来只算「影棚自拍 / 去一个外景」两种单点形状。`must_include`
+有两个以上地点时，最短可执行方案是那条强制路线：妆造 + 影棚→第一个必去地点 的
+转场 + 必去地点之间转场 + 每个地点一段最短拍摄。扩展随机 fuzz（2000 例，seed 31）
+抓到 19 例：西安 7h + 上午收工 + 必去书院门/大唐芙蓉园 预检可行（窗口 180 分钟），
+生成端交出 09:00–10:55 妆造、11:25–11:55 书院门拍摄、12:30–12:00 大唐芙蓉园拍摄
+（`PIPELINE_ERROR`）；19 例全是「两个必去地点 + 截止（多数是晨间收工）」。
+修复：`required_places` 非空时 `required_shape = makeup_minutes + Σ KB 转场
+（影棚→必去1→必去2…）+ shoot_floor × len(required_places)`，`shapes = [required_shape]`。
+修复后 seed 31/32/33 各 2000 例均 0 不一致；`tests/test_feasibility.py` +1
+（单测 1271→1272）；实验 E71。

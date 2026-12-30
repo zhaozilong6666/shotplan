@@ -479,6 +479,25 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                 else []
             )
             studio = indoor[0] if indoor else None
+            # A brief with required stops has to visit every one of them: the
+            # shortest executable shape is that mandatory route (妆造 + hops
+            # between the studio and the required places + one shoot block per
+            # stop), not a single outdoor shoot. Without this, 7h + 上午收工 +
+            # two required stops was certified feasible in a 180-minute window
+            # while the route needs 妆造 + two hops + two shoots -> the last
+            # shoot ended before it started (PIPELINE_ERROR).
+            required_shape: int | None = None
+            if required_places:
+                route = shoot_floor * len(required_places)
+                previous = studio["id"] if studio is not None else None
+                for place in required_places:
+                    if previous is not None:
+                        try:
+                            route += tools.estimate_transfer(req.city, previous, place["id"])
+                        except KnowledgeError:
+                            route += MIN_TRANSFER_MINUTES
+                    previous = place["id"]
+                required_shape = makeup_minutes + route
             shapes: list[int] = []
             venue_budget = req.budget_cny - styling_price - MIN_TRANSFER_COST_CNY
             if studio is not None:
@@ -504,6 +523,8 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                     if item["indoor"] or int(item["cost_cny"]) > venue_budget:
                         continue
                     shapes.append(makeup_minutes + shoot_floor)
+            if required_shape is not None:
+                shapes = [required_shape]
             if shapes:
                 min_schedule = min(shapes)
                 if window < min_schedule:
