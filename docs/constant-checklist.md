@@ -69,7 +69,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:71`
 - 注释：Below this, makeup + one transfer + one shoot cannot fit at all.
-- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L214, L220, L221, L519）
+- 按名绑定（1 个模块 / 4 处使用）：`src/shotplan/domain/feasibility.py`（L214, L220, L221, L530）
 - 同文件内使用：L320
 - 规则：`gate:feasibility`
 - 探针：`hours-floor`（3 条 brief）
@@ -137,7 +137,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:62`
 - 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
-- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L601）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L521）；`src/shotplan/negotiation.py`（L342）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L96）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
+- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L601）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L532）；`src/shotplan/negotiation.py`（L342）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L96）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
 - 同文件内使用：L63, L295
 - 规则：`hard:STYLING_TIER_MISMATCH`
 - 探针：无

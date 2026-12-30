@@ -6,6 +6,16 @@
 
 ### Fixed
 
+- **avoid 掉室内影棚时，截止预检静默跳过（2026-12-30）**：deadline 预检只在
+  `studio is not None` 时算 `shapes`——用户 avoid 室内影棚后
+  `search_locations(indoor=True, exclude=req.avoid)` 为空、`shapes` 空，
+  `if shapes:` 整段跳过，`TIME_BELOW_DEADLINE` 从不触发。随机 fuzz（1500 例，
+  seed 20261230）抓到 5 例：北京 6h + `10:00前结束` + avoid `indoor_studio_bj`
+  预检可行，生成端交出 09:00–10:45 妆造 + 10:45–10:00 拍摄（`PIPELINE_ERROR`）。
+  修复：`studio is None` 时按「首个买得起的可用户外点原地妆造 + 原地拍摄
+  （无转场）」把 `makeup_minutes + shoot_floor` 计入 `shapes`。修复后 fuzz 两个
+  种子各 1500 例 0 不一致；`tests/test_feasibility.py` +1，单测 1270→1271；
+  ADR 0034 补「avoid 掉影棚时的形状」节与实验 E70。
 - **最短预约 1.5 小时的地板漏了影棚费（2026-12-30）**：`MIN_FEASIBLE_HOURS = 1.5` 是
   最短可预约时长，而 1.5 小时 = 90 分钟：压缩妆造 60 + 最短拍摄块 30 正好用满，
   20 分钟转场放不下 → 规划器只能留在妆造影棚拍（妆造 300–400 元 + 影棚 380–420 元

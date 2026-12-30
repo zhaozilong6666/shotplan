@@ -330,6 +330,26 @@ def test_a_deadline_before_the_earliest_start_is_refused(tools):
     assert "TIME_BELOW_DEADLINE" in reason_codes(report)
 
 
+def test_a_deadline_with_the_studio_avoided_is_still_refused(tools):
+    """avoid 掉室内影棚后，规划器在首个外景点妆造并原地拍（无转场）。
+
+    旧的截止预检只在 studio 存在时算可执行形状，avoid 影棚时 shapes 为空
+    直接跳过：北京 6h + 10:00前结束 预检放行，生成端交出 09:00–10:45 妆造 +
+    10:45–10:00 拍摄（PIPELINE_ERROR）。随机 fuzz 1500 例里 5 例都是这个形状。
+    """
+    brief = PlanRequest(
+        city="beijing",
+        hours=6,
+        budget_cny=500,
+        styles=["weijin"],
+        preferences=["10:00前结束"],
+        avoid=["indoor_studio_bj"],
+    )
+    report = check_feasibility(brief, tools)
+    assert report.feasible is False
+    assert "TIME_BELOW_DEADLINE" in reason_codes(report)
+
+
 def test_a_morning_finish_brief_really_ends_by_noon(tools):
     """「上午收工」不是光线提示：此前 4 小时 brief 的排期是 14:26–18:26，
     空着黄金窗口不报 LIGHT_MISUSE，却没人要求方案真的在中午前收工。"""

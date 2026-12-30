@@ -480,11 +480,11 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
             )
             studio = indoor[0] if indoor else None
             shapes: list[int] = []
+            venue_budget = req.budget_cny - styling_price - MIN_TRANSFER_COST_CNY
             if studio is not None:
                 studio_fee = int(studio["cost_cny"])
                 if req.budget_cny >= styling_price + studio_fee + MIN_TRANSFER_COST_CNY:
                     shapes.append(makeup_minutes + shoot_floor)
-                venue_budget = req.budget_cny - styling_price - MIN_TRANSFER_COST_CNY
                 for item in usable:
                     if item["indoor"] or int(item["cost_cny"]) > venue_budget:
                         continue
@@ -493,6 +493,17 @@ def check_feasibility(request: PlanRequest, tools: Any) -> FeasibilityReport:
                     except KnowledgeError:
                         gap = MIN_TRANSFER_MINUTES
                     shapes.append(makeup_minutes + gap + shoot_floor)
+            else:
+                # No indoor studio is usable (it was avoided): the planner
+                # styles at the first outdoor point and shoots right there,
+                # with no transfer. Leaving `shapes` empty made the deadline
+                # check silently skip -- beijing 6h + 10:00前结束 + avoid the
+                # studio was certified feasible, then generation emitted
+                # 09:00-10:45 makeup and a shoot 10:45-10:00 (PIPELINE_ERROR).
+                for item in usable:
+                    if item["indoor"] or int(item["cost_cny"]) > venue_budget:
+                        continue
+                    shapes.append(makeup_minutes + shoot_floor)
             if shapes:
                 min_schedule = min(shapes)
                 if window < min_schedule:

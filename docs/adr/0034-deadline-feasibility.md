@@ -84,3 +84,18 @@ C68/C78）：预约 12 小时而 10 月白天只有 ~9 小时，生成端却按 
 - 截止偏好的语法扩展（例如「14 点前」「中午前」映射成多种写法、多个截止）；
 - 生成端引入「夜景拍摄 / 跨夜」时段，窗口可以越过日落；
 - 预算模型改成按城市或按时段定价，形状成本要重算。
+
+## 2026-12-30 补充：avoid 掉影棚时的形状
+
+deadline 预检原来只在 `studio is not None` 时计算 `shapes`——当用户把室内影棚排除
+（avoid）后 `search_locations(indoor=True, exclude=req.avoid)` 为空、`shapes` 空，
+`if shapes:` 整段被跳过，`TIME_BELOW_DEADLINE` 从不触发。随机 fuzz（1500 例，
+seed 20261230）在这一形状上抓到 5 例：北京 6h + `10:00前结束` + avoid
+`indoor_studio_bj` → 预检可行，生成端交出 09:00–10:45 妆造 + 10:45–10:00 拍摄
+（`PIPELINE_ERROR`）。
+
+补充形状：`studio is None` 时，规划器在首个买得起的可用户外点妆造并原地拍
+（无转场），所以 `shapes` 加入 `makeup_minutes + shoot_floor`（每个可用、
+非 indoor、`cost ≤ budget − styling_price − 50` 的点）。修复后 fuzz 种子
+20261230 与 7 各 1500 例均 0 不一致；`tests/test_feasibility.py` +1（单测
+1270→1271）。
