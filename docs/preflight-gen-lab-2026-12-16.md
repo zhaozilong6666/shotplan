@@ -18,7 +18,7 @@
 | beijing | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |
 | beijing | tight | headroom | 时长延长到 2.5 小时（比最低时长多 1 小时） | 可行 | 成功 | ✓ | 400/400 |
 | beijing | tight | tradeoffs | 时长延长到 3 小时 | 可行 | 成功 | ✓ | 400/400 |
-| beijing | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 790/1500 |
+| beijing | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 760/1500 |
 | beijing | roomy | tradeoffs | 外景只保留 故宫（其余 7 个不去） | 可行 | 成功 | ✓ | 810/1500 |
 | beijing | roomy | tradeoffs | 外景只保留 故宫 + 时长 7 小时 | 可行 | 成功 | ✓ | 810/1500 |
 | chengdu | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |
@@ -40,7 +40,7 @@
 | kaifeng | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |
 | kaifeng | tight | headroom | 时长延长到 2.5 小时（比最低时长多 1 小时） | 可行 | 成功 | ✓ | 400/400 |
 | kaifeng | tight | tradeoffs | 时长延长到 3 小时 | 可行 | 成功 | ✓ | 400/400 |
-| kaifeng | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 833/1500 |
+| kaifeng | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 795/1500 |
 | kaifeng | roomy | tradeoffs | 外景只保留 清明上河园（其余 7 个不去） | 可行 | 成功 | ✓ | 870/1500 |
 | kaifeng | roomy | tradeoffs | 外景只保留 清明上河园 + 时长 7 小时 | 可行 | 成功 | ✓ | 870/1500 |
 | luoyang | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |
@@ -48,7 +48,7 @@
 | luoyang | tight | tradeoffs | 时长延长到 3 小时 | 可行 | 成功 | ✓ | 400/400 |
 | luoyang | tight | tradeoffs | 外景只保留 洛邑古城（其余 4 个不去） | 可行 | 成功 | ✓ | 400/400 |
 | luoyang | tight | tradeoffs | 外景只保留 洛邑古城 + 时长 3 小时 | 可行 | 成功 | ✓ | 400/400 |
-| luoyang | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 750/1500 |
+| luoyang | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 810/1500 |
 | luoyang | roomy | tradeoffs | 外景只保留 洛邑古城（其余 4 个不去） | 可行 | 成功 | ✓ | 750/1500 |
 | luoyang | roomy | tradeoffs | 外景只保留 洛邑古城 + 时长 7 小时 | 可行 | 成功 | ✓ | 750/1500 |
 | nanjing | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |
@@ -64,7 +64,7 @@
 | suzhou | tight | tradeoffs | 时长延长到 3 小时 | 可行 | 成功 | ✓ | 400/400 |
 | suzhou | tight | tradeoffs | 外景只保留 平江路（其余 5 个不去） | 可行 | 成功 | ✓ | 400/400 |
 | suzhou | tight | tradeoffs | 外景只保留 平江路 + 时长 3 小时 | 可行 | 成功 | ✓ | 400/400 |
-| suzhou | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 830/1500 |
+| suzhou | roomy | tradeoffs | 时长延长到 7 小时 | 可行 | 成功 | ✓ | 810/1500 |
 | suzhou | roomy | tradeoffs | 外景只保留 平江路（其余 5 个不去） | 可行 | 成功 | ✓ | 750/1500 |
 | suzhou | roomy | tradeoffs | 外景只保留 平江路 + 时长 7 小时 | 可行 | 成功 | ✓ | 750/1500 |
 | xian | tight | headroom | 预算提高到 650 元（比最低成本多 300 元） | 可行 | 成功 | ✓ | 650/650 |

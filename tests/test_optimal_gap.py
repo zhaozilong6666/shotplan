@@ -1,0 +1,171 @@
+"""Tests for the exact optimal oracle and the optimality gap lab.
+
+The oracle's contract is mathematical: among hard-feasible scene sets it must
+find the maximum of the shared objective. These tests check the contract on
+real briefs plus randomized fuzz, and the lab's invariants on a reduced
+sweep so the unit suite stays quick.
+"""
+
+from __future__ import annotations
+
+import random
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from evals.run_eval import load_cases  # noqa: E402
+
+from shotplan.agents import MockProvider  # noqa: E402
+from shotplan.domain.constraints import MIN_TRANSFER_MINUTES  # noqa: E402
+from shotplan.domain.models import PlanRequest  # noqa: E402
+from shotplan.knowledge.tools import get_tools  # noqa: E402
+from shotplan.oracle import solve_optimal  # noqa: E402
+from shotplan.pipeline import run_plan  # noqa: E402
+from shotplan.scoring import combo_score  # noqa: E402
+
+
+def _fuzz_briefs(count: int, seed: int = 20270101) -> list[PlanRequest]:
+    rng = random.Random(seed)
+    kb = get_tools()
+    hours_pool = (1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0)
+    budget_pool = (0, 200, 500, 800, 1200, 1500, 2000, 3000)
+    prefs = ["人少", "安静", "小众", "避开人群", "控制预算", "省钱", "性价比",
+             "少转场", "轻松", "就近", "少走路", "傍晚", "黄金光线", "上午",
+             "中午前", "上午收工", "17:00前结束"]
+    briefs = []
+    for _ in range(count):
+        city = rng.choice(kb.city_ids())
+        ids = sorted(kb.location_ids(city))
+        must = [rng.choice(ids) for _ in range(rng.randint(0, 2))]
+        avoid = [rng.choice(ids) for _ in range(rng.randint(0, 2))]
+        briefs.append(
+            PlanRequest(
+                city=city,
+                date=f"2027-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+                hours=rng.choice(hours_pool),
+                budget_cny=rng.choice(budget_pool),
+                styles=[rng.choice(sorted(kb.style_ids()))],
+                preferences=rng.sample(prefs, rng.randint(0, 3)),
+                must_include=list(dict.fromkeys(must)),
+                avoid=list(dict.fromkeys(avoid)),
+            )
+        )
+    return briefs
+
+
+def test_oracle_never_scores_below_the_planner() -> None:
+    """The oracle is exact, so on any brief where both chose scenes it must
+    score at least as high as the planner under the same objective."""
+    kb = get_tools()
+    cases = load_cases()[:30]
+    checked = 0
+    for case in cases:
+        req = PlanRequest.from_dict(case["request"])
+        oracle = solve_optimal(req, kb)
+        result = run_plan(req, provider=MockProvider(mode="good"), max_repairs=1)
+        points = [
+            kb.location(req.city, s.location_id)
+            for s in result.plan.slots
+            if s.activity == "shoot" and not kb.location(req.city, s.location_id)["indoor"]
+        ]
+        if not oracle.feasible or oracle.n_points == 0 or not points:
+            continue
+        style = kb.best_style_for(req.styles, req.budget_cny, 0)
+        location_budget = max(0, req.budget_cny - kb.style_price(style) - 50)
+        planner_score = combo_score(points, req, style, location_budget)
+        assert oracle.score >= planner_score - 1e-9, (case["id"], oracle.score, planner_score)
+        checked += 1
+    assert checked >= 10, "sweep must actually compare scene plans"
+
+
+def test_oracle_feasible_solutions_respect_hard_constraints() -> None:
+    """A feasible oracle solution must satisfy the same hard rules the
+    validator enforces: transfer floors, booking length, budget."""
+    kb = get_tools()
+    for req in _fuzz_briefs(40):
+        sol = solve_optimal(req, kb)
+        if not sol.feasible or sol.n_points == 0:
+            continue
+        for left, right in zip(sol.route, sol.route[1:], strict=False):
+            assert kb.estimate_transfer(req.city, left, right) >= MIN_TRANSFER_MINUTES
+        # The makeup -> first scene hop is inside sol.transfer_minutes (Held-Karp
+        # starts there), so only the inter-scene legs are checked pair by pair.
+        assert sol.styling_minutes + sol.transfer_minutes + sum(sol.minutes) <= sol.span_minutes + 1
+        assert sol.location_cost <= max(0, req.budget_cny - sol.styling_cost - 50)
+
+
+def test_oracle_keeps_every_required_location() -> None:
+    kb = get_tools()
+    for req in _fuzz_briefs(30, seed=42):
+        sol = solve_optimal(req, kb)
+        if not sol.feasible or sol.n_points == 0:
+            continue
+        chosen = {p["id"] for p in sol.points}
+        for location_id in req.must_include:
+            # avoid wins over must_include in the KB pipeline (the validator's
+            # AVOIDED_LOCATION is hard); a fuzzed brief can ask for both.
+            if location_id in kb.location_ids(req.city) and location_id not in req.avoid:
+                assert location_id in chosen, (req.city, location_id, chosen)
+
+
+def test_lab_invariants_on_reduced_sweep() -> None:
+    """The full lab runs 380 briefs; the unit suite runs a reduced sweep and
+    asserts the same invariants (no oracle-below-planner, baselines hold)."""
+    from evals.optimal_gap_lab import BASELINE_MAX_GAP, BASELINE_MEAN_GAP, run_lab
+
+    result = run_lab(cases=load_cases()[:20], fuzz_count=10, seeds=(7,), min_cases=15)
+    assert not result["problems"], result["problems"]
+    assert len(result["case_gaps"]) + len(result["fuzz_gaps"]) >= 20
+    for row in [*result["cases"], *result["fuzz"]]:
+        if row["gap"] is not None:
+            assert row["gap"] >= -1e-9, row
+    assert result["case_mean"] <= BASELINE_MEAN_GAP + 1e-9
+    assert result["case_max"] <= BASELINE_MAX_GAP
+
+
+def test_mock_combo_score_is_the_shared_objective() -> None:
+    """The refactor must not have changed the planner's objective: MockProvider
+    and the oracle score candidate sets with the very same function."""
+    kb = get_tools()
+    req = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+    points = [kb.location("xian", i) for i in ("qinglong_temple", "guangren_temple")]
+    style = kb.style("tang")
+    assert MockProvider._combo_score(points, req, style, 1100) == combo_score(points, req, style, 1100)
+
+
+def test_oracle_caps_scene_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Held-Karp is exponential; the cap is what keeps the oracle exact and
+    bounded. A brief with more required scenes than the cap is refused, not
+    approximated -- no real city reaches the cap, so the constant itself is
+    under test here."""
+    import shotplan.oracle as oracle_mod
+
+    monkeypatch.setattr(oracle_mod, "MAX_LOCATIONS", 3)
+    req = PlanRequest(
+        city="xian",
+        date="2026-10-04",
+        hours=12,
+        budget_cny=3000,
+        styles=["tang"],
+        must_include=[
+            "qinglong_temple", "guangren_temple", "city_wall",
+            "daming_palace",
+        ],
+    )
+    sol = oracle_mod.solve_optimal(req)
+    assert not sol.feasible
+    assert sol.reason == "too_many_required_locations"
+
+
+@pytest.mark.parametrize("style_id", ["tang", "song", "ming", "republic", "weijin"])
+def test_oracle_solves_every_style(style_id: str) -> None:
+    kb = get_tools()
+    req = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=[style_id])
+    sol = solve_optimal(req, kb)
+    assert sol.feasible, sol.reason
+    assert sol.score > 0.0

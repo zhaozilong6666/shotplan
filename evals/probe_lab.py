@@ -247,7 +247,15 @@ def run_group(group: Group) -> dict[str, list[dict[str, Any]]]:
             provider = MockProvider(mode="good")
             for case in briefs:
                 request = PlanRequest(**case["request"])
-                result = run_plan(request, provider=provider, store=None, settings=settings)
+                # A fresh provider per brief: sharing one instance across briefs
+                # let planner state leak between probes and made the tightened
+                # scenario flaky (P07-P09 escaped the tightening).
+                result = run_plan(
+                    request,
+                    provider=MockProvider(mode="good"),
+                    store=None,
+                    settings=settings,
+                )
                 rows.append(
                     {
                         "id": case["id"],

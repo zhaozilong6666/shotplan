@@ -44,11 +44,11 @@
 | xian | republic | 4 | 400 | avoid_free | must_paid | 不可行 | 失败 | ✓ | 0 |
 | hangzhou | tang | 2 | 800 | — | — | 可行 | 成功 | ✓ | 770 |
 | chengdu | weijin | 2 | 400 | — | must_paid | 可行 | 成功 | ✓ | 400 |
-| beijing | ming | 4 | 800 | — | — | 可行 | 成功 | ✓ | 752 |
+| beijing | ming | 4 | 800 | — | — | 可行 | 成功 | ✓ | 800 |
 | beijing | song | 4 | 400 | — | must_paid | 不可行 | 失败 | ✓ | 0 |
 | luoyang | song | 4 | 1500 | — | must_paid | 可行 | 成功 | ✓ | 820 |
 | hangzhou | ming | 6 | 1500 | — | must_paid | 可行 | 成功 | ✓ | 830 |
-| kaifeng | tang | 6 | 1500 | avoid_free | — | 可行 | 成功 | ✓ | 833 |
+| kaifeng | tang | 6 | 1500 | avoid_free | — | 可行 | 成功 | ✓ | 795 |
 | luoyang | tang | 4 | 1500 | — | must_paid | 可行 | 成功 | ✓ | 870 |
 | luoyang | ming | 6 | 400 | avoid_free | must_paid | 不可行 | 失败 | ✓ | 0 |
 | xian | tang | 4 | 400 | — | must_paid | 不可行 | 失败 | ✓ | 0 |

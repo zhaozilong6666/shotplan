@@ -1,0 +1,80 @@
+# ADR 0037：精确最优 oracle 与 optimality gap 门禁
+
+- 状态：已采纳（2027-01-01）
+- 相关实验：E72（`evals/experiments.jsonl`）
+- 证据：`docs/optimal-gap-lab-2027-01-01.md`
+
+## 背景
+
+静态 hard-pass 在 80 例主集上早已饱和（67/69 通过），继续往校验器里堆规则
+只能证明「更严格」，不能证明「更好」。文献把这个盲区量得很清楚：
+
+- COMPASS（arXiv:2510.07043）：LLM 旅行规划可行 70-90%，但只有 20-60% 接近
+  可行最优——可行性饱和与最优性 gap 是两个不同的轴；
+- TRIP-PAL（arXiv:2406.10196）：LLM 自建行程仅 14% 有效，效用差 1.19×；
+- Stechly / LLM-Modulo（OpenReview 4O0v4s3IzY）：LLM 自评不可靠，必须配
+  确定性验证器。
+
+shotplan 缺的正是第一条轴上的度量：一个方案通过了校验器，但它离「存在过的
+最好方案」有多远？
+
+## 决策
+
+1. **目标函数单一来源**：`MockProvider._combo_score` 的实现整体移到
+   `src/shotplan/scoring.py::combo_score`，规划器的静态方法变成一行委托。
+   oracle 与规划器必须用同一个函数打分——拿两个目标函数比出来的「gap」不是
+   gap，是两种意见。
+2. **精确最优 oracle**：`src/shotplan/oracle.py::solve_optimal` 用
+   Held-Karp 子集 DP（纯标准库）在城市全部外景上求精确最优。硬约束全部进
+   DP：预算（妆造 + 转场费 + 场景费 ≤ 预算）、`must_include`、`avoid`、
+   预约时长（妆造 + KB 转场 + 每场景最短拍摄块 ≤ 可排窗口）、KB 转场下界。
+   `MAX_LOCATIONS = 9`：2^9 × 9^2 状态，纯 Python 亚秒；真实城市 8-9 个外景
+   永远到不了这个上界，到上界时报 `too_many_required_locations` 拒绝而
+   不是近似。
+3. **gap 口径**：`gap = oracle.score − planner.score`，同 brief 同目标。
+   只在两侧都真的选了场景时测量——规划器退到纯影棚自拍（其最后手段）与
+   oracle 的场景组合不是同一类方案，比了就是范畴错误（`studio_only_no_scene_comparison`）。
+4. **门禁**：`evals/optimal_gap_lab.py --check` 进 `make gates` 第 65 道。
+   不变量：oracle 分不得低于规划器（数学上必须，违反即 oracle 有 bug）、
+   可测例数 ≥ 40、平均 gap ≤ 0.06、最大 gap ≤ 0.30（基线由首次 --write
+   实测钉死：主集平均 0.0519 / 最大 0.2183，fuzz 平均 0.0308 / 中位数 0，
+   83/300 例规划器已达精确最优）。
+
+## 后果
+
+- 仓库第一次有了「质量」的绝对值：gap=0 意味着规划器在该目标函数下不可
+  改进；gap 大意味着存在一个 brief，规划器把时间/预算花在了次优场景组合上。
+  实测最大 gap 0.2183（主集）与 0.2018（fuzz）就是改进清单。
+- 目标的任何改动（调权重、换选点逻辑）都会让本门禁重新量一遍：gap 变大即
+  声称「更差」，需要新证据才能翻绿。
+- oracle 只建模硬约束与目标函数；软质量规则（拍摄块下限、光线落位、
+  备选方案、溯源）不在其内——它们决定人偏好哪个方案，oracle 决定哪个方案
+  在给定目标下最好。实验室两个数都报，防止混用。
+
+## E73 后续：gap 反过来驱动规划器改进
+
+E72 量出的 gap 不是终点，是改进清单：主集平均 0.0519、最大 0.2183。三处根因与修法：
+
+1. **固定 `need = count - len(required)`**：只枚举「恰好 count 个场景」的组合，最优解
+   可能更少场景。改为枚举 0..count 全基数、按共享目标排序，调用方取首个可行集；
+2. **fits 失败时清空路线**：top-ranked 集装不下时钟就直接退到影棚自拍，扔掉了
+   oracle 会选中的更小场景集。改为按 ranked 顺序回落，保住必去地点；
+3. **目标函数看不见「场景覆盖」**：4.5 小时 brief 的精确最优是单个寺庙——分数上
+   一个免费黄金场景打败任何多场景集，但产品上这是个薄交付。`combo_score` 新增
+   `coverage` 项（hours ≥ 4 时权重 0.10 从 style 扣，短 brief 容量 1 不生效），
+   两个消费者（规划器与 oracle）同步受益。
+
+结果：主集 gap 0.0519 → 0.0002（64/65 例已达精确最优），fuzz 中位数保持 0。
+顺带修了三处依赖旧规划器输出的测试（compare 收敛分支、recovery/execution 的
+手搭超订夹具）与三条失效的 transfer 探针（P07-P09 改苏州/ming——原 xian/ming
+brief 在新目标下 legit 单场景，单边收紧无从探起）。
+
+## 何时重访
+
+- `MAX_LOCATIONS` 被真实城市触及（某城外景 > 9 或 must_include 堆叠）：
+  Held-Karp 不再亚秒，需要换 OR-Tools/CP-SAT 或分层 DP，oracle 的「精确」
+  两个字要重新论证。
+- 目标函数加入路线相关项（当前 `combo_score` 与顺序无关，顺序只进转场
+  可行性）：DP 状态要加顺序维度，复杂度翻倍。
+- gap 基线被规划器改进压到 0 附近：把 `BASELINE_MEAN_GAP` 下调到新实测，
+  并把「规划器已达精确最优」写成新的不变量。

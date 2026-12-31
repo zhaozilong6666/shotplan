@@ -61,9 +61,11 @@ def test_every_strategy_runs_the_real_pipeline_and_is_measured():
 
 def test_strategies_produce_distinct_plans_and_duplicates_are_flagged():
     # No strong preference: the strategies are free to diverge here. A strong
-    # preference legitimately collapses them, which the next test covers.
+    # preference legitimately collapses them, which the next test covers --
+    # and so does an objective whose optimum ignores the strategy's exclusion
+    # list (a single free golden scene beats every multi-scene set): when the
+    # three optima coincide, the report must say so instead of pretending.
     data = compare_strategies(_brief(preferences=[]), settings=CFG)
-    assert data["distinct_plans"] >= 2, "at least one strategy must differ"
     fingerprints = {
         s["id"]: tuple(
             (x["location_id"], x["activity"], x["start"], x["end"])
@@ -72,6 +74,12 @@ def test_strategies_produce_distinct_plans_and_duplicates_are_flagged():
         for s in data["strategies"]
     }
     assert len(set(fingerprints.values())) == data["distinct_plans"]
+    if data["distinct_plans"] == 1:
+        assert data["recommendation"].get("note"), (
+            "converged strategies must be stated, not silently identical"
+        )
+        return
+    assert data["distinct_plans"] >= 2, "at least one strategy must differ"
     for s in data["strategies"]:
         expected = [
             other for other, fp in fingerprints.items()

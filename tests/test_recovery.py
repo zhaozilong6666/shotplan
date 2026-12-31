@@ -38,6 +38,47 @@ def _plan(city: str = "xian"):
     return result.request, result.plan
 
 
+def _tight_plan() -> tuple[PlanRequest, Plan]:
+    """An over-committed plan built by hand: three shoots the 6-hour booking
+    cannot hold. The oracle-optimal planner now fits a single scene into the
+    booking comfortably, so a generated plan no longer exercises the
+    drop-repair path -- the operator tests need an over-committed schedule
+    by construction, not by planner luck."""
+
+    def slot(start: str, end: str, activity: str, location_id: str) -> TimeSlot:
+        return TimeSlot(
+            start=start,
+            end=end,
+            activity=activity,
+            location_id=location_id,
+            label=f"{location_id} {activity}",
+            cost_cny=0,
+            source_refs=[f"locations.json#{location_id}"],
+            notes="tight-plan fixture",
+        )
+
+    plan = Plan(
+        city="xian",
+        date="2026-10-04",
+        slots=[
+            slot("09:00", "10:30", "makeup", "indoor_studio"),
+            slot("11:10", "12:40", "shoot", "qinglong_temple"),
+            slot("13:20", "14:50", "shoot", "guangren_temple"),
+        ],
+        styling={"style_id": "tang"},
+        total_cost_cny=450,
+        source_refs=["styles.json#tang", "locations.json#qinglong_temple",
+                     "locations.json#guangren_temple"],
+    )
+    request = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+    from shotplan.knowledge.tools import get_tools
+
+    assert validate(plan, request, get_tools()).hard_pass, (
+        "fixture must be hard-valid: recovery_headroom refuses broken baselines"
+    )
+    return request, plan
+
+
 @pytest.mark.parametrize("city", CITIES)
 def test_repairable_is_never_worse_than_frozen(city, tools):
     request, plan = _plan(city)
@@ -147,7 +188,7 @@ def test_giving_up_content_is_flagged_as_a_scoring_gap(tools):
     分数模型不惩罚少拍一个地点，于是放弃在得分上可能比压缩更划算。报表必须
     明说这是打分器的缺口，否则工具会暗示「少去一个地方」是个好主意。
     """
-    request, plan = _plan("xian")
+    request, plan = _tight_plan()
     report = recovery_headroom(plan, request, tools)
     dropped = [p for p in report.points if "放弃" in p.action]
     assert dropped, "drop repair should be reachable within the 120-minute horizon"
@@ -276,7 +317,7 @@ def test_giving_up_a_shoot_is_refused_when_it_would_leave_none(tools):
     )
     assert _drop(only_shoot, 0) is None, "dropping the only shoot must not be offered"
 
-    request, plan = _plan("xian")
+    request, plan = _tight_plan()
     shoots = [i for i, slot in enumerate(plan.slots) if slot.activity == "shoot"]
     assert len(shoots) >= 2, "the fixture needs two shoots for the drop to be legal"
     dropped = _drop(plan, shoots[0])
@@ -299,9 +340,7 @@ def test_dropping_a_must_include_venue_is_refused_by_the_validator(tools):
         styles=["tang"],
         must_include=["qinglong_temple"],
     )
-    result = run_plan(request, provider=MockProvider(mode="good"))
-    assert result.status == "ok"
-    plan = result.plan
+    _, plan = _tight_plan()
     delayed = perturb(plan, CHANNEL_OVERTIME, 20, 0)
 
     candidates = dict(_repairs(delayed, request, 0, 20))

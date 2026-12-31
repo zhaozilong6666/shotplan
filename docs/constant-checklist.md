@@ -24,8 +24,8 @@
 | `MIN_SHOOT_BLOCK_FLOOR` | 30 | 实测 | 0 | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_recovery.py、test_timeline.py |
 | `MIN_SHOOT_BLOCK_MINUTES` | 60 | 设计选择 | 1 src | `soft:SHOOT_TOO_SHORT` | shoot-floor | — | test_recovery.py、test_timeline.py |
 | `MIN_SOURCE_REFS` | 2 | 设计选择 | 1 src | `soft:NO_SOURCE_REF` | source-refs | — | — |
-| `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 3 src | `—` | budget-floor | — | — |
-| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 8 src / 2 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
+| `MIN_TRANSFER_COST_CNY` | 50 | 设计选择 | 4 src | `—` | budget-floor | — | — |
+| `MIN_TRANSFER_MINUTES` | 20 | 设计选择 | 9 src / 3 tests | `hard:TRANSFER_BUFFER` | transfer | planner/no-transfer、validator/no-transfer-rule | — |
 | `PREMIUM_STYLING` | 妆造升级 | 设计选择 | 5 src / 2 evals / 2 tests | `hard:STYLING_TIER_MISMATCH` | — | — | — |
 | `STYLING_FLOOR_MINUTES` | 60 | 设计选择 | 1 src | `indirect` | — | — | test_timeline.py |
 | `STYLING_SHARE` | 0.35 | 实测 | 0 | `indirect` | — | — | test_timeline.py |
@@ -115,7 +115,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:74`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
-- 按名绑定（3 个模块 / 11 处使用）：`src/shotplan/agents/mock.py`（L39）；`src/shotplan/domain/feasibility.py`（L117, L156, L172, L192…）；`src/shotplan/knowledge/tools.py`（L149）
+- 按名绑定（4 个模块 / 22 处使用）：`src/shotplan/agents/mock.py`（L40）；`src/shotplan/domain/feasibility.py`（L117, L156, L172, L192…）；`src/shotplan/knowledge/tools.py`（L149）；`src/shotplan/oracle.py`（L171, L220, L224, L226…）
 - 同文件内使用：L321
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）
@@ -126,7 +126,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（10 个模块 / 29 处使用）：`src/shotplan/agents/mock.py`（L48, L49, L342, L387…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L164, L290, L308, L378…）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_transfer.py`（L37）
+- 按名绑定（12 个模块 / 31 处使用）：`src/shotplan/agents/mock.py`（L49, L50, L268, L314…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L164, L290, L308, L378…）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/oracle.py`（L88）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_optimal_gap.py`（L95）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L210, L318
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
@@ -137,7 +137,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:62`
 - 注释：The knowledge base prices each style as a range, and until now only the floor was ever charged: `price_cny[0]` is the compressed package a short booking gets, `price_cny[1]` the full one. The upgrade is opt-in, never inferred -- paying the top of the range must be the client's decision.
-- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L601）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L553）；`src/shotplan/negotiation.py`（L342）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L96）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
+- 按名绑定（9 个模块 / 37 处使用）：`src/shotplan/agents/mock.py`（L538）；`src/shotplan/agents/validator.py`（L268, L282, L283, L287…）；`src/shotplan/brief.py`（L395, L396, L399）；`src/shotplan/domain/feasibility.py`（L553）；`src/shotplan/negotiation.py`（L342）；`evals/styling_lab.py`（L51, L119, L132）；`evals/tway_lab.py`（L96）；`tests/test_styling_tier.py`（L45, L51, L71, L79…）；`tests/test_tway_lab.py`（L95, L98, L100, L104…）
 - 同文件内使用：L63, L295
 - 规则：`hard:STYLING_TIER_MISMATCH`
 - 探针：无

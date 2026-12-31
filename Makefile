@@ -217,6 +217,7 @@ gates:
 	$(PYTHON) -m evals.pairwise_lab --check
 	$(PYTHON) -m evals.tway_lab --check
 	$(PYTHON) -m evals.styling_lab --check
+	$(PYTHON) -m evals.optimal_gap_lab --check
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:

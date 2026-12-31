@@ -14,7 +14,7 @@ import json
 import pytest
 
 from shotplan.agents import MockProvider
-from shotplan.domain.models import Plan, PlanRequest
+from shotplan.domain.models import Plan, PlanRequest, TimeSlot
 from shotplan.execution import POLICIES, execute, format_policies
 from shotplan.pipeline import run_plan
 
@@ -24,6 +24,43 @@ def _plan(city: str = "xian", hours: float = 6):
     result = run_plan(request, provider=MockProvider(mode="good"))
     assert result.status == "ok" and result.validation.hard_pass
     return result.request, result.plan
+
+
+def _two_scene_plan() -> tuple[PlanRequest, Plan]:
+    """Two shoots, one of them guangren: dropping it must leave a real plan.
+
+    The oracle-optimal planner now often fits a single scene, so a generated
+    plan no longer guarantees a second shoot -- the prune-refs test needs a
+    two-scene schedule by construction.
+    """
+
+    def slot(start: str, end: str, activity: str, location_id: str) -> TimeSlot:
+        return TimeSlot(
+            start=start,
+            end=end,
+            activity=activity,
+            location_id=location_id,
+            label=f"{location_id} {activity}",
+            cost_cny=0,
+            source_refs=[f"locations.json#{location_id}"],
+            notes="two-scene fixture",
+        )
+
+    plan = Plan(
+        city="xian",
+        date="2026-10-04",
+        slots=[
+            slot("09:00", "10:30", "makeup", "indoor_studio"),
+            slot("11:05", "12:35", "shoot", "guangren_temple"),
+            slot("13:10", "14:40", "shoot", "qinglong_temple"),
+        ],
+        styling={"style_id": "tang"},
+        total_cost_cny=450,
+        source_refs=["styles.json#tang", "locations.json#guangren_temple",
+                     "locations.json#qinglong_temple"],
+    )
+    request = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+    return request, plan
 
 
 @pytest.mark.parametrize("policy", POLICIES)
@@ -157,7 +194,7 @@ def test_sacrifice_prunes_the_reference_to_a_closed_venue(tools):
     from shotplan.execution import _drop_venue
     from shotplan.faults import ClosedWorld
 
-    request, plan = _plan()
+    request, plan = _two_scene_plan()
     pruned = _drop_venue(plan, "guangren_temple")
     assert "locations.json#guangren_temple" not in pruned.source_refs
     assert validate(pruned, request, ClosedWorld(tools, "guangren_temple")).hard_pass
