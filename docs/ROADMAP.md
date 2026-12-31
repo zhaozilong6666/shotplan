@@ -169,6 +169,7 @@
 - [x] 故障注入矩阵（`evals/fault_injection.py`，12/12 通过，纯离线、已进门禁）：provider 超时/429/502、解析失败、SQLite 锁、磁盘满 ENOSPC、无权限、知识库损坏、校验器异常、断供不污染分母、API 502/503 映射。顺带修掉 `_safe_save` 只捕获 `StorageError` 而漏掉 `OSError` 的真实缺陷。见 [fault-injection.md](fault-injection.md)
 - [x] 定义 SLO 与监控查询：见 [slo.md](slo.md) + [slo-baseline.md](slo-baseline.md)（由 7 份快照生成并纳入门禁）。**修正原假设**：「95% 请求 30s 内返回」与实测 P50 40.5–91.5s、P95 63.9–171.8s 矛盾，改为 P50 ≤95s / P95 ≤180s / 通过率 ≥90% / 上游错误率 ≤5% / 单次 ≤¥0.08，并写清 gauge 窗口语义与黑盒探针必要性
 - [x] **一句话需求理解 + 假设透明 + 约束协商**：见 [intelligence-roadmap.md](intelligence-roadmap.md)
+- [x] **LLM+P 生产路径确定（2027-01-01）**：精确最优 oracle 差距系列（E72–E84）因果链——修复期提示 A/B 无显著效应（t=1.117，gap 不是信息缺失）→ gap 全由场景选择驱动（场景集=最优的例 gap≈0）→ 生成期建议 A/B 显著（gap 0.0517→0.0047，t=-3.715，合规率 13%→74%）→ 80 例全量平均 gap 0.0081（49/80 达精确最优）→ oracle 经全子集穷举自证 + 场景池含室内修复。落法：`SHOTPLAN_ORACLE_GEN=1` 在生成 prompt 注入求解器建议 + 确定性验证器把关；见 [ADR 0037](adr/0037-optimal-gap-oracle.md)、[gap-ab-gen.md](gap-ab-gen.md)、[oracle-verification.md](oracle-verification.md)、[llm-plus-path.md](llm-plus-path.md)
 - [ ] 部署到公网，跑一周真实流量，回收延迟与失败分布 —— **当前不投入**：需要真实部署环境与真实用户，两者都不具备，而离线实验无法替代。判断依据见下方「当前焦点」；上线前的检查清单与「只有上线后才知道」的清单仍保留在 [release-readiness.md](release-readiness.md)，具备条件时可原样执行
 
 验收：能给出一周真实流量的分布图，并指出一个只有上线后才暴露的问题。

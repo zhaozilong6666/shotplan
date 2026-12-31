@@ -115,7 +115,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:74`
 - 注释：Minimum transport cost of any executable plan (shared by the offline planner).
-- 按名绑定（4 个模块 / 22 处使用）：`src/shotplan/agents/mock.py`（L40）；`src/shotplan/domain/feasibility.py`（L117, L156, L172, L192…）；`src/shotplan/knowledge/tools.py`（L149）；`src/shotplan/oracle.py`（L210, L259, L263, L265…）
+- 按名绑定（4 个模块 / 22 处使用）：`src/shotplan/agents/mock.py`（L40）；`src/shotplan/domain/feasibility.py`（L117, L156, L172, L192…）；`src/shotplan/knowledge/tools.py`（L149）；`src/shotplan/oracle.py`（L210, L262, L266, L268…）
 - 同文件内使用：L321
 - 规则：`—`
 - 探针：`budget-floor`（4 条 brief）

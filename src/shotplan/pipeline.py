@@ -57,8 +57,14 @@ from .tracing import TraceCollector
 
 
 def oracle_hint_enabled() -> bool:
-    """SHOTPLAN_ORACLE_HINT=0 ablates the oracle hint (E77 A/B experiment)."""
-    return os.environ.get("SHOTPLAN_ORACLE_HINT", "1") != "0"
+    """SHOTPLAN_ORACLE_HINT=1 enables the repair-time oracle hint.
+
+    Off by default: E77 measured no effect on the real model's scene choice
+    (paired t=1.117), and running Held-Karp on every plan costs ~45ms --
+    the benchmark gate pays for it. Generation-time injection
+    (SHOTPLAN_ORACLE_GEN, prompts.py) is the arm that measured significant.
+    """
+    return os.environ.get("SHOTPLAN_ORACLE_HINT", "0") == "1"
 
 
 def _validate_with_light(

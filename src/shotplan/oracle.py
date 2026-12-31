@@ -220,7 +220,10 @@ def solve_optimal(req: PlanRequest, kb: KnowledgeTools | None = None) -> OracleS
     if span < styling_minutes + shoot_floor:
         return OracleSolution(False, "window_too_short_for_styling", -1.0)
 
-    pool = [x for x in locations if not x.get("indoor") and x not in required]
+    # Every known location is a candidate scene (indoor included): combo_score
+    # does not distinguish, and real plans do shoot museums -- an outdoor-only
+    # pool let a museum plan outscore the "optimum" (C48).
+    pool = [x for x in locations if x not in required]
     pool = [
         x for x in pool
         if int(x["cost_cny"]) <= location_budget and x["id"] not in {p["id"] for p in required}

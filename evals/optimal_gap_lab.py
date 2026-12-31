@@ -115,9 +115,30 @@ def measure_real(
     row: dict[str, Any] = {"label": case["id"], "city": case["request"]["city"]}
     try:
         req = PlanRequest.from_dict(case["request"])
+        from shotplan.agents import validate as _validate
+        from shotplan.domain.models import Plan as _Plan
+
+        _plan = _Plan(
+            slots=[TimeSlot.from_dict(s) for s in plan.get("slots", [])],
+            styling=plan.get("styling") or {},
+            total_cost_cny=plan.get("total_cost_cny", 0),
+        )
+        # The oracle's optimum is over hard-feasible plans; an infeasible real
+        # plan (unknown location, overrun, budget breach) is not comparable --
+        # its score can exceed the optimum because the constraints are not
+        # being enforced on it.
+        if not _validate(_plan, req, kb).hard_pass:
+            row["reason"] = "real_plan_infeasible"
+            row["gap"] = None
+            return row
         slots = [TimeSlot.from_dict(s) for s in plan.get("slots", [])]
         scenes = [s for s in slots if s.activity == "shoot"]
         row["scene_ids"] = [s.location_id for s in scenes]
+        if len(set(row["scene_ids"])) < len(row["scene_ids"]):
+            # The oracle's subset DP can only express distinct-location plans;
+            # a plan that shoots the same place twice scores higher under
+            # combo_score but is not representable -- not comparable.
+            row["reason"] = "duplicate_scenes_not_comparable"
         points: list[dict[str, Any]] = []
         for slot in scenes:
             item = kb.location(req.city, slot.location_id)
@@ -127,7 +148,9 @@ def measure_real(
         style_sid = styling.get("style_id") or (req.styles[0] if req.styles else "")
         style = kb.style(style_sid) if style_sid else None
         styling_cost = (
-            kb.style_price(style, bool(styling.get("premium"))) if style else 0
+            kb.style_price(style, wants_premium_styling(req.preferences))
+            if style
+            else 0
         )
         location_budget = max(0, req.budget_cny - styling_cost - 50)
         row.update(
@@ -144,10 +167,16 @@ def measure_real(
     try:
         oracle = solve_optimal(req, kb)  # type: ignore[arg-type]
         if oracle is not None:
-            row.update(
-                oracle_score=round(oracle.score, 6) if oracle.feasible else None,
-                oracle_feasible=oracle.feasible,
-            )
+            # A studio-only oracle (n_points=0, score sentinel -1.0) is a
+            # category error against a scene-choosing plan -- no comparison,
+            # same rule as the offline lab's studio_only_no_scene_comparison.
+            if oracle.feasible and oracle.n_points >= 1:
+                row.update(
+                    oracle_score=round(oracle.score, 6),
+                    oracle_feasible=True,
+                )
+            else:
+                row.update(oracle_score=None, oracle_feasible=oracle.feasible)
             # Attribution (E78): same scene set as the oracle or not. If the
             # residual gap concentrates in scene_match=False cases, scene choice
             # drives it; if it survives in scene_match=True cases, duration
@@ -161,7 +190,8 @@ def measure_real(
         pass
     gap = None
     if (
-        row.get("real_score") is not None
+        "reason" not in row
+        and row.get("real_score") is not None
         and row.get("oracle_score") is not None
         and row.get("oracle_feasible")
         and row.get("n_scenes", 0) >= 1

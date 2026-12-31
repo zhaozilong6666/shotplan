@@ -246,7 +246,7 @@ def test_oracle_hint_env_switch(monkeypatch) -> None:
     monkeypatch.setenv("SHOTPLAN_ORACLE_HINT", "1")
     assert oracle_hint_enabled() is True
     monkeypatch.delenv("SHOTPLAN_ORACLE_HINT")
-    assert oracle_hint_enabled() is True
+    assert oracle_hint_enabled() is False, "off by default: E77 showed no effect and it costs 45ms/plan"
 
 
 def test_oracle_gen_injection(monkeypatch) -> None:
@@ -288,7 +288,12 @@ def test_oracle_matches_exhaustive_enumeration() -> None:
             for combo in combinations(ids, size):
                 points = [kb.location(city, i) for i in combo]
                 minutes = sum(p["min_minutes"] for p in points)
-                transfers = (len(points) - 1) * kb.estimate_transfer(city, points[0]["id"], points[-1]["id"]) if len(points) > 1 else 0
+                transfers = (
+                    (len(points) - 1)
+                    * kb.estimate_transfer(city, points[0]["id"], points[-1]["id"])
+                    if len(points) > 1
+                    else 0
+                )
                 if minutes + transfers > 12 * 60:
                     continue
                 score = combo_score(points, req, style, 99999)
@@ -300,3 +305,16 @@ def test_oracle_matches_exhaustive_enumeration() -> None:
             f"{city}: DP {sol.score} != exhaustive {best_score}"
         )
         assert {p["id"] for p in sol.points} == best_set
+
+
+def test_oracle_pool_includes_indoor_scenes() -> None:
+    """C48 finding: an indoor scene can outscore every outdoor scene; the
+    oracle must be able to pick it (an outdoor-only pool let a museum plan
+    beat the 'optimum')."""
+    kb = get_tools()
+    req = PlanRequest(city="luoyang", date="2026-01-10", hours=6, budget_cny=1500, styles=["ming"])
+    sol = solve_optimal(req, kb)
+    assert sol.feasible, sol.reason
+    assert sol.points and sol.points[0]["id"] == "luoyang_museum", (
+        f"oracle picked {[p['id'] for p in sol.points]}, expected the indoor museum"
+    )
