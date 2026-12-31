@@ -3,7 +3,7 @@ cases: 80  prompt: planner-v2
 good  : hard_pass=1.0  avg_score=0.9811  passed=80/80
 naive : hard_pass=0.1375  avg_score=0.2974
 delta : 0.6837
-latency p50/p95: 0.34 / 0.57 ms
+latency p50/p95: 0.35 / 0.53 ms
 thresholds: OK
 raw: D:\WorkBuddy\projects\shotplan\evals\out\latest.json
 .venv/Scripts/python.exe -m evals.mutation_lab --check
@@ -36,37 +36,37 @@ coverage: 19 -> 40/40  unseen briefs: 320  new style cells: 21
 good: 0.9889 (100%)  naive: 0.1771 (0%)  min gap: 0.7487
 case-mining gate: OK
 .venv/Scripts/python.exe -m evals.fuzz --check --iterations 500
-iterations: 500 | seed: 20261112 | 1.45s
+iterations: 500 | seed: 20261112 | 1.48s
 status: {'infeasible': 258, 'ok': 242}
 crashes: 0 | unserializable: 0 | feasible-but-failed: 0
 fuzz gate: OK
 raw: D:\WorkBuddy\projects\shotplan\evals\out\fuzz.json
 .venv/Scripts/python.exe -m evals.benchmark --check
-iterations: 200 | p50 8.805ms | p95 10.77ms | p99 13.779ms | 110.21/s | peak 0.07MB
-corpus: 80 cases | p95 8.905ms | {'infeasible': 11, 'ok': 69}
+iterations: 200 | p50 8.55ms | p95 9.465ms | p99 13.063ms | 113.56/s | peak 0.07MB
+corpus: 80 cases | p95 10.056ms | {'infeasible': 11, 'ok': 69}
 benchmark gate: OK
 raw: D:\WorkBuddy\projects\shotplan\evals\out\benchmark.json
 .venv/Scripts/python.exe -m evals.loadtest --check
-pipeline concurrency=1 n=50 rps=65.22   p50=13.8    p95=21.98   errors=0
-pipeline concurrency=4 n=50 rps=74.87   p50=51.59   p95=61.78   errors=0
-pipeline concurrency=8 n=50 rps=77.42   p50=99.01   p95=109.44  errors=0
-api      concurrency=1 n=50 rps=14.89   p50=60.2    p95=87.41   errors=0
-api      concurrency=4 n=50 rps=16.87   p50=232.05  p95=256.0   errors=0
-api      concurrency=8 n=50 rps=15.66   p50=484.92  p95=574.13  errors=0
+pipeline concurrency=1 n=50 rps=45.35   p50=19.21   p95=36.86   errors=0
+pipeline concurrency=4 n=50 rps=72.18   p50=53.3    p95=64.97   errors=0
+pipeline concurrency=8 n=50 rps=69.62   p50=100.65  p95=164.21  errors=0
+api      concurrency=1 n=50 rps=14.77   p50=60.58   p95=92.63   errors=0
+api      concurrency=4 n=50 rps=16.91   p50=226.73  p95=285.75  errors=0
+api      concurrency=8 n=50 rps=17.1    p50=448.8   p95=496.98  errors=0
 stored runs: 300/300
 load gate: OK
 raw: D:\WorkBuddy\projects\shotplan\evals\out\loadtest.json
 .venv/Scripts/python.exe -m evals.http_load --check
-workers=1 concurrency=4 mode=sync requests=40: rps=17.71 p50/p95=223.13/230.02ms errors=0 persisted=40/40 drain=0.006s startup=0.97s
+workers=1 concurrency=4 mode=sync requests=40: rps=17.88 p50/p95=217.77/256.52ms errors=0 persisted=40/40 drain=0.006s startup=0.97s
 http-load gate: OK
 .venv/Scripts/python.exe -m evals.worker_lab --check
-workers=1 concurrency=4 mode=sync requests=20: rps=17.32 p50/p95=224.4/228.45ms errors=0 persisted=20/20 drain=0.006s startup=0.97s
-workers=1 concurrency=4 mode=off requests=20: rps=19.5 p50/p95=204.05/207.68ms errors=0 persisted=0/20 drain=0.0s startup=1.01s
+workers=1 concurrency=4 mode=sync requests=20: rps=17.68 p50/p95=216.81/247.75ms errors=0 persisted=20/20 drain=0.006s startup=1.02s
+workers=1 concurrency=4 mode=off requests=20: rps=19.03 p50/p95=205.3/272.39ms errors=0 persisted=0/20 drain=0.0s startup=0.94s
 worker-lab gate: OK
 .venv/Scripts/python.exe -m evals.persist_lab --check
-workers=1 concurrency=4 mode=off requests=30: rps=19.01 p50/p95=206.05/245.38ms errors=0 persisted=0/30 drain=0.0s startup=1.0s
-workers=1 concurrency=4 mode=sync requests=30: rps=16.85 p50/p95=233.98/252.33ms errors=0 persisted=30/30 drain=0.006s startup=0.97s
-workers=1 concurrency=4 mode=async requests=30: rps=18.21 p50/p95=217.37/231.7ms errors=0 persisted=30/30 drain=0.033s startup=1.0s
+workers=1 concurrency=4 mode=off requests=30: rps=18.89 p50/p95=207.95/280.17ms errors=0 persisted=0/30 drain=0.0s startup=1.01s
+workers=1 concurrency=4 mode=sync requests=30: rps=17.03 p50/p95=218.77/284.42ms errors=0 persisted=30/30 drain=0.009s startup=0.97s
+workers=1 concurrency=4 mode=async requests=30: rps=18.07 p50/p95=214.83/307.0ms errors=0 persisted=30/30 drain=0.033s startup=1.14s
 persist-lab gate: OK
 .venv/Scripts/python.exe scripts/build_pipeline_doc.py --check
 pipeline-doc gate: OK
@@ -107,15 +107,15 @@ snapshot hygiene: 8 snapshots, 5 legacy exception(s), 0 new violation(s)
   legacy (documented, not rewritten): real-model-repeat3.json
   legacy (documented, not rewritten): real-model-replication.json
 .venv/Scripts/python.exe -m evals.fault_injection --check
-run history write failed for run_504210f21349: database is locked
-run history write failed for run_3db974917b3e: [Errno 28] No space left on device
-run history write failed for run_5663caac4593: permission denied
+run history write failed for run_d62414e63971: database is locked
+run history write failed for run_95d2f1e45468: [Errno 28] No space left on device
+run history write failed for run_32a22e18a60c: permission denied
 D:\WorkBuddy\projects\shotplan\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
   from starlette.testclient import TestClient as TestClient  # noqa
-2027-01-01 04:52:13,370 INFO shotplan.api: request_id=6d5836d8f9424466 method=POST path=/api/plan status=502 duration_ms=2.9
-2027-01-01 04:52:13,370 INFO httpx: HTTP Request: POST http://testserver/api/plan "HTTP/1.1 502 Bad Gateway"
-2027-01-01 04:52:13,376 INFO shotplan.api: request_id=c1af03eaa5cb4c44 method=POST path=/api/plan status=503 duration_ms=1.5
-2027-01-01 04:52:13,376 INFO httpx: HTTP Request: POST http://testserver/api/plan "HTTP/1.1 503 Service Unavailable"
+2027-01-01 05:21:47,778 INFO shotplan.api: request_id=76f7a49dc54a474a method=POST path=/api/plan status=502 duration_ms=2.7
+2027-01-01 05:21:47,778 INFO httpx: HTTP Request: POST http://testserver/api/plan "HTTP/1.1 502 Bad Gateway"
+2027-01-01 05:21:47,784 INFO shotplan.api: request_id=9e0bedc928a0478d method=POST path=/api/plan status=503 duration_ms=1.5
+2027-01-01 05:21:47,784 INFO httpx: HTTP Request: POST http://testserver/api/plan "HTTP/1.1 503 Service Unavailable"
 fault-injection gate: OK
 .venv/Scripts/python.exe -m evals.slo_baseline --check
 slo-baseline gate: OK
@@ -127,7 +127,7 @@ doc claims (source of truth): adrs=37, cases=80, challenge=320, cities=8, failur
 eval scores (docs/eval-report.md): delta=0.6837, good_score=0.9811, naive_score=0.2974
 checked 48 numeric claims in 6 documents
 .venv/Scripts/python.exe scripts/check_doc_flags.py
-doc flags: 216 markdown file(s), 42 flag citation(s)
+doc flags: 220 markdown file(s), 42 flag citation(s)
 every documented shotplan.cli flag parses
 .venv/Scripts/python.exe scripts/build_ir_schema.py --check
 ir schema: 6 definitions, 69 real plan(s) validated, 0 schema violation(s)
@@ -138,7 +138,7 @@ README sample matches the planner
 .venv/Scripts/python.exe scripts/audit_reports.py --check
 报告治理页与语料一致
 .venv/Scripts/python.exe scripts/kb.py --check
-kb: 118 docs, 0 live citation issue(s), 38 decision(s), 78 experiment(s), 67 gate(s)
+kb: 120 docs, 0 live citation issue(s), 38 decision(s), 80 experiment(s), 68 gate(s)
 kb gate: OK
 .venv/Scripts/python.exe -m evals.city_gap --check
 city gap: 12 cases, 0 problem(s)
@@ -160,16 +160,16 @@ annotation-kit gate: OK (calculator + blind forms)
 .venv/Scripts/python.exe scripts/validate_knowledge.py --check
 knowledge-contract gate: OK
 .venv/Scripts/python.exe scripts/check_gate_count.py
-Makefile gates: 67; README declares: [67, 67]
+Makefile gates: 68; README declares: [68, 68]
 gate-count gate: OK
 .venv/Scripts/python.exe -m evals.scaling --check --requests 300
-threads    workers=1 199.57  /s speedup=1.00x errors=0
-threads    workers=2 203.43  /s speedup=1.02x errors=0
-threads    workers=4 201.2   /s speedup=1.01x errors=0
-processes  workers=1 196.94  /s speedup=0.99x errors=0
-processes  workers=2 378.75  /s speedup=1.90x errors=0
-processes  workers=4 616.35  /s speedup=3.09x errors=0
-note: best processes 616/s is faster than threads 203/s on this run; speed is informational, not a gate
+threads    workers=1 191.17  /s speedup=1.00x errors=0
+threads    workers=2 202.53  /s speedup=1.06x errors=0
+threads    workers=4 197.1   /s speedup=1.03x errors=0
+processes  workers=1 196.59  /s speedup=1.03x errors=0
+processes  workers=2 369.97  /s speedup=1.94x errors=0
+processes  workers=4 613.74  /s speedup=3.21x errors=0
+note: best processes 614/s is faster than threads 203/s on this run; speed is informational, not a gate
 scaling gate: OK
 raw: D:\WorkBuddy\projects\shotplan\evals\out\scaling.json
 .venv/Scripts/python.exe -m evals.examples --check
@@ -179,9 +179,9 @@ constant checklist: 12 constants
 .venv/Scripts/python.exe scripts/check_deploy_config.py --check
 deploy config: 5 alerts, 14 app metrics
 .venv/Scripts/python.exe -m evals.batch_lab --check
-1w sync: rps=17.99 p95=230.84ms errors=0 lost=0 persisted=40/40
-1w async: rps=18.67 p95=265.27ms errors=0 lost=0 persisted=40/40
-1w batch: rps=18.15 p95=294.93ms errors=0 lost=0 persisted=40/40
+1w sync: rps=16.28 p95=281.96ms errors=0 lost=0 persisted=40/40
+1w async: rps=18.75 p95=233.45ms errors=0 lost=0 persisted=40/40
+1w batch: rps=18.09 p95=295.58ms errors=0 lost=0 persisted=40/40
 batch gate: OK
 .venv/Scripts/python.exe -m evals.robustness_lab --check
 cases=69 reach=100.0% radius=0->5 score_delta=+0.0000 repairable=15
@@ -221,9 +221,11 @@ styling tier invariant holds for all 8 city/city-pair(s)
 optimality gap lab: 80 cases (mean 0.0002) + 300 fuzz (mean 0.0046) + 80 challenge (mean 0.0057)
 .venv/Scripts/python.exe -m evals.optimal_gap_lab --real evals/out/real-model-gap-30-plans.jsonl --check
 real-model gap: 30 plans (mean 0.0321，gap=0 7/19)
-.venv/Scripts/python.exe -m evals.gap_ab_lab --check evals/out/real-model-gap-20-r3-hint-plans.jsonl evals/out/real-model-gap-20-r3-nohint-plans.jsonl
+.venv/Scripts/python.exe -m evals.gap_ab_lab --check evals/out/real-model-gap-20-r3-hint-plans.jsonl evals/out/real-model-gap-20-r3-nohint-plans.jsonl --report docs/gap-ab-repair.md
 gap A/B: 16 paired cases, hint 0.0438 vs nohint 0.0405, delta +0.0033, t=0.66
+.venv/Scripts/python.exe -m evals.gap_ab_lab --check evals/out/real-model-gen-20-r3-onsugg-plans.jsonl evals/out/real-model-gen-20-r3-offsugg-plans.jsonl --report docs/gap-ab-gen.md --experiment gen
+gap A/B: 16 paired cases, hint 0.0132 vs nohint 0.0383, delta -0.0251, t=-3.07
 .venv/Scripts/python.exe scripts/check_line_endings.py
-line endings: 622 tracked text file(s), 0 ending mismatch(es), 0 untracked CRLF doc(s)
+line endings: 630 tracked text file(s), 0 ending mismatch(es), 0 untracked CRLF doc(s)
   CRLF by design (not rewritten): docs/mutation-report.md
   CRLF by design (not rewritten): evals/mutation.json

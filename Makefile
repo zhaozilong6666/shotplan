@@ -219,7 +219,8 @@ gates:
 	$(PYTHON) -m evals.styling_lab --check
 	$(PYTHON) -m evals.optimal_gap_lab --check
 	$(PYTHON) -m evals.optimal_gap_lab --real evals/out/real-model-gap-30-plans.jsonl --check
-	$(PYTHON) -m evals.gap_ab_lab --check evals/out/real-model-gap-20-r3-hint-plans.jsonl evals/out/real-model-gap-20-r3-nohint-plans.jsonl
+	$(PYTHON) -m evals.gap_ab_lab --check evals/out/real-model-gap-20-r3-hint-plans.jsonl evals/out/real-model-gap-20-r3-nohint-plans.jsonl --report docs/gap-ab-repair.md
+	$(PYTHON) -m evals.gap_ab_lab --check evals/out/real-model-gen-20-r3-onsugg-plans.jsonl evals/out/real-model-gen-20-r3-offsugg-plans.jsonl --report docs/gap-ab-gen.md --experiment gen
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:
