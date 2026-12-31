@@ -232,9 +232,29 @@ def run_lab(
             )
         if max_gap > BASELINE_MAX_GAP:
             problems.append(f"max optimality gap {max_gap:.4f} > baseline {BASELINE_MAX_GAP}")
+    # Per-city breakdown: the lab's headline number hides which cities the
+    # planner serves well and which it does not (E74: kaifeng's free-street
+    # scenes make single-scene optima trivial there, xian's temple district
+    # does not). Informational only -- no gate, the oracle>=planner invariant
+    # above already covers every row.
+    by_city: dict[str, list[float]] = {}
+    for row in [*case_rows, *fuzz_rows, *challenge_rows]:
+        if row["gap"] is not None:
+            by_city.setdefault(row["city"], []).append(row["gap"])
+    city_stats = {
+        city: {
+            "n": len(gaps),
+            "mean": statistics.fmean(gaps),
+            "median": statistics.median(gaps),
+            "max": max(gaps),
+            "zero": sum(1 for g in gaps if g <= EPS),
+        }
+        for city, gaps in sorted(by_city.items())
+    }
     return {
         "cases": case_rows,
         "fuzz": fuzz_rows,
+        "challenge": challenge_rows,
         "case_gaps": gaps,
         "fuzz_gaps": fuzz_gaps,
         "case_mean": statistics.fmean(gaps) if gaps else None,
@@ -245,12 +265,12 @@ def run_lab(
         "fuzz_median": statistics.median(fuzz_gaps) if fuzz_gaps else None,
         "fuzz_max": max(fuzz_gaps) if fuzz_gaps else None,
         "fuzz_zero": sum(1 for g in fuzz_gaps if g <= EPS),
-        "challenge": challenge_rows,
         "challenge_gaps": challenge_gaps,
         "challenge_mean": statistics.fmean(challenge_gaps) if challenge_gaps else None,
         "challenge_median": statistics.median(challenge_gaps) if challenge_gaps else None,
         "challenge_max": max(challenge_gaps) if challenge_gaps else None,
         "challenge_zero": sum(1 for g in challenge_gaps if g <= EPS),
+        "city_stats": city_stats,
         "n_cases": len(case_rows),
         "n_fuzz": len(fuzz_rows),
         "n_challenge": len(challenge_rows),
@@ -335,7 +355,19 @@ def render(result: dict[str, Any]) -> str:
         "",
         *_gap_table(result["challenge"], limit=10),
         "",
+        "## 按城市分解",
+        "",
+        "主集 + fuzz + 挑战集合并后的 gap 分布：哪座城规划器服务得好、哪座城还有改进空间。",
+        "",
+        "| 城市 | 样本数 | 平均 gap | 中位数 | 最大 | gap=0 数 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
+    for city, stat in result["city_stats"].items():
+        lines.append(
+            f"| {city} | {stat['n']} | {_fmt(stat['mean'])} | "
+            f"{_fmt(stat['median'])} | {_fmt(stat['max'])} | {stat['zero']} |"
+        )
+    lines.append("")
     if problems:
         lines += ["## 违反的不变量", ""]
         lines += [f"- {problem}" for problem in problems]

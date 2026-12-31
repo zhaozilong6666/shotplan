@@ -95,11 +95,23 @@ def combo_score(
         "coverage": coverage_weight,
     }
     if wants_nearby:
-        weights.update(travel=0.36, diversity=0.02, style=0.26 - coverage_weight, light=0.20, crowd=0.12, budget=0.04, coverage=coverage_weight)
+        weights.update(
+            travel=0.36, diversity=0.02,
+            style=0.26 - coverage_weight, light=0.20,
+            crowd=0.12, budget=0.04, coverage=coverage_weight,
+        )
     elif wants_cheap:
-        weights.update(budget=0.30, diversity=0.02, style=0.26 - coverage_weight, light=0.20, crowd=0.14, travel=0.08, coverage=coverage_weight)
+        weights.update(
+            budget=0.30, diversity=0.02,
+            style=0.26 - coverage_weight, light=0.20,
+            crowd=0.14, travel=0.08, coverage=coverage_weight,
+        )
     elif wants_quiet:
-        weights.update(crowd=0.32, diversity=0.02, style=0.28 - coverage_weight, light=0.20, travel=0.10, budget=0.08, coverage=coverage_weight)
+        weights.update(
+            crowd=0.32, diversity=0.02,
+            style=0.28 - coverage_weight, light=0.20,
+            travel=0.10, budget=0.08, coverage=coverage_weight,
+        )
 
     return (
         weights["style"] * style_fit

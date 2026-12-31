@@ -69,6 +69,14 @@ E72 量出的 gap 不是终点，是改进清单：主集平均 0.0519、最大 
 手搭超订夹具）与三条失效的 transfer 探针（P07-P09 改苏州/ming——原 xian/ming
 brief 在新目标下 legit 单场景，单边收紧无从探起）。
 
+## E75：oracle 引导修复提示（LLM+P 落地）
+
+oracle 不只用来度量，还能喂给修复循环：`oracle_repair_hint(req, plan, kb)` 在方案场景集
+偏离精确最优时生成一段中文提示，点名最优解组合与当前方案所选（pipeline 修复循环拼在
+`build_repair_hint` 之后）。这是 LLM+P（arXiv:2304.11477）模式在 shotplan 的具体化：
+求解器给答案、LLM 负责落地。离线规划器已坐在最优上，提示对它静默——确定性路径不受影响；
+真实模型路径（修复提示本来就要读）拿到的是「哪个组合分最高」而不是只有校验器抱怨。
+
 ## 何时重访
 
 - `MAX_LOCATIONS` 被真实城市触及（某城外景 > 9 或 must_include 堆叠）：

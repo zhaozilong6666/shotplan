@@ -244,7 +244,6 @@ def run_group(group: Group) -> dict[str, list[dict[str, Any]]]:
                 for module in targets:
                     if hasattr(module, group.constant):
                         stack.enter_context(patch.object(module, group.constant, group.tightened))
-            provider = MockProvider(mode="good")
             for case in briefs:
                 request = PlanRequest(**case["request"])
                 # A fresh provider per brief: sharing one instance across briefs

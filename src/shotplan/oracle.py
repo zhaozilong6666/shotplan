@@ -132,6 +132,45 @@ def _shortest_route(
     return int(cost), route
 
 
+def oracle_repair_hint(
+    req: PlanRequest, plan: Any, kb: KnowledgeTools | None = None
+) -> str | None:
+    """LLM+P pattern made concrete: hand the repairing model the solver's answer.
+
+    When the plan's scene set is not the exact optimum, the repair hint can say
+    which feasible set scores best under the brief's own objective -- instead of
+    only listing validator complaints. Returns None when there is nothing useful
+    to say (oracle infeasible, plan has no scenes, or the plan already matches
+    the optimum -- the offline planner is there, so the deterministic path is
+    untouched in practice).
+    """
+    kb = kb or get_tools()
+    request = req.normalized()
+    scene_ids: set[str] = set()
+    for slot in plan.slots:
+        if slot.activity != "shoot":
+            continue
+        item = kb.location(request.city, slot.location_id)
+        if item is not None and not item["indoor"]:
+            scene_ids.add(slot.location_id)
+    if not scene_ids:
+        return None
+    sol = solve_optimal(request, kb)
+    if not sol.feasible or sol.n_points == 0:
+        return None
+    best_ids = {p["id"] for p in sol.points}
+    if best_ids == scene_ids:
+        return None
+    names = "、".join(
+        f"{p['name']}（{p['id']}）" for p in sol.points[:4]
+    )
+    return (
+        f"精确求解器建议：本 brief 在预算/转场/时长约束下得分最高的可行场景组合是 "
+        f"{names}（当前方案选了 {sorted(scene_ids) or '无外景'}）。"
+        f"若硬约束允许，把场景换成这一组合可把方案质量分从当前水平提到最优。"
+    )
+
+
 def solve_optimal(req: PlanRequest, kb: KnowledgeTools | None = None) -> OracleSolution:
     """The exact optimum for one brief under the shared objective."""
     kb = kb or get_tools()

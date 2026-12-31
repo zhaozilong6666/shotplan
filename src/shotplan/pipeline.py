@@ -49,6 +49,7 @@ from .explain import explain_plan
 from .grounding import sanitize_source_refs
 from .knowledge.tools import KnowledgeTools, get_tools
 from .light import align_light_window
+from .oracle import oracle_repair_hint
 from .storage import RunSink
 from .timeline import compress_styling_for_shoots, repair_short_shoots
 from .tracing import TraceCollector
@@ -614,6 +615,10 @@ def _run_plan(
     )
 
     # 5. Repair loop -------------------------------------------------------------
+    # Exact-solver guidance (LLM+P): computed once, before the loop. It says
+    # something only when the plan's scene set is not the exact optimum -- the
+    # offline planner sits at the optimum, so the deterministic path is untouched.
+    solver_hint = oracle_repair_hint(req, plan, kb)
     while not report.hard_pass and repairs < retries:
         if expired():
             # Degrade, do not fail: return the best draft we already have and
@@ -639,6 +644,8 @@ def _run_plan(
             break
         repairs += 1
         hint = build_repair_hint(report)
+        if solver_hint:
+            hint = f"{hint}\n{solver_hint}"
         tick = time.perf_counter()
         try:
             fixed = call_generate(hint)

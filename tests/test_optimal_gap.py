@@ -162,6 +162,36 @@ def test_oracle_caps_scene_count(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sol.reason == "too_many_required_locations"
 
 
+def test_oracle_repair_hint_fires_only_when_the_plan_is_suboptimal() -> None:
+    """LLM+P made concrete: the repair hint carries the solver's answer.
+
+    A plan whose scene set differs from the exact optimum gets a hint naming
+    the better set; a plan already at the optimum (the offline planner) gets
+    nothing, so the deterministic path is untouched.
+    """
+    from shotplan.domain.models import Plan, TimeSlot
+    from shotplan.oracle import oracle_repair_hint
+
+    req = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+    optimal = run_plan(req, provider=MockProvider(mode="good"), max_repairs=1).plan
+    assert oracle_repair_hint(req, optimal) is None, (
+        "the offline planner sits at the optimum; the hint must stay silent"
+    )
+
+    suboptimal = Plan(
+        city="xian",
+        date="2026-10-04",
+        slots=[
+            TimeSlot(start="09:00", end="10:30", activity="makeup", location_id="indoor_studio"),
+            TimeSlot(start="11:00", end="12:30", activity="shoot", location_id="shuyuanmen"),
+        ],
+        styling={"style_id": "tang"},
+    )
+    hint = oracle_repair_hint(req, suboptimal)
+    assert hint is not None and len(hint) > 20, "suboptimal plan must get a hint"
+    assert "shuyuanmen" in hint, "the hint must name the plan's current scene"
+
+
 @pytest.mark.parametrize("style_id", ["tang", "song", "ming", "republic", "weijin"])
 def test_oracle_solves_every_style(style_id: str) -> None:
     kb = get_tools()
