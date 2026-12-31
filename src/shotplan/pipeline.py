@@ -21,6 +21,7 @@ single attempt can consume the whole provider timeout.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -53,6 +54,11 @@ from .oracle import oracle_repair_hint
 from .storage import RunSink
 from .timeline import compress_styling_for_shoots, repair_short_shoots
 from .tracing import TraceCollector
+
+
+def oracle_hint_enabled() -> bool:
+    """SHOTPLAN_ORACLE_HINT=0 ablates the oracle hint (E77 A/B experiment)."""
+    return os.environ.get("SHOTPLAN_ORACLE_HINT", "1") != "0"
 
 
 def _validate_with_light(
@@ -618,7 +624,9 @@ def _run_plan(
     # Exact-solver guidance (LLM+P): computed once, before the loop. It says
     # something only when the plan's scene set is not the exact optimum -- the
     # offline planner sits at the optimum, so the deterministic path is untouched.
-    solver_hint = oracle_repair_hint(req, plan, kb)
+    solver_hint = (
+        oracle_repair_hint(req, plan, kb) if oracle_hint_enabled() else None
+    )
     while not report.hard_pass and repairs < retries:
         if expired():
             # Degrade, do not fail: return the best draft we already have and

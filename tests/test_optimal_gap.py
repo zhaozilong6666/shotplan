@@ -216,6 +216,7 @@ def test_measure_real_scores_delivered_plan() -> None:
     row = measure_real(plan, case, kb)
     assert row["gap"] is None or row["gap"] >= -EPS
     assert "invariant_broken" not in row
+    assert "scene_match" in row, "attribution key must be present"
 
 
 def test_run_real_reads_sidecar(tmp_path) -> None:
@@ -234,3 +235,30 @@ def test_run_real_reads_sidecar(tmp_path) -> None:
     summary = run_real(sidecar)
     assert summary["n"] == 1
     assert summary["problems"] == []
+
+
+def test_oracle_hint_env_switch(monkeypatch) -> None:
+    """SHOTPLAN_ORACLE_HINT=0 ablates the hint (E77 A/B); default stays on."""
+    from shotplan.pipeline import oracle_hint_enabled
+
+    monkeypatch.setenv("SHOTPLAN_ORACLE_HINT", "0")
+    assert oracle_hint_enabled() is False
+    monkeypatch.setenv("SHOTPLAN_ORACLE_HINT", "1")
+    assert oracle_hint_enabled() is True
+    monkeypatch.delenv("SHOTPLAN_ORACLE_HINT")
+    assert oracle_hint_enabled() is True
+
+
+def test_oracle_gen_injection(monkeypatch) -> None:
+    """SHOTPLAN_ORACLE_GEN=1 appends the exact-optimal scene set to the
+    generation prompt (E79); default off leaves the prompt untouched."""
+    from shotplan.agents.prompts import build_user_prompt
+
+    req = PlanRequest(city="xian", date="2026-10-04", hours=6, budget_cny=1500, styles=["tang"])
+    context = {"city_name": "西安"}
+    monkeypatch.setenv("SHOTPLAN_ORACLE_GEN", "1")
+    with_suggestion = build_user_prompt(req, context, None)
+    assert "SOLVER SUGGESTION" in with_suggestion
+    monkeypatch.delenv("SHOTPLAN_ORACLE_GEN")
+    without = build_user_prompt(req, context, None)
+    assert "SOLVER SUGGESTION" not in without

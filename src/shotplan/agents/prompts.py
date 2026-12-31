@@ -10,6 +10,7 @@ system prompt; the version is still recorded in every trace.
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 from ..domain.models import ALLOWED_ACTIVITIES, PlanRequest
@@ -151,6 +152,27 @@ def build_user_prompt(request: PlanRequest, context: dict[str, Any], repair_hint
             "A previous draft FAILED deterministic validation. Fix exactly these "
             "issues while keeping the rest of the plan intact:\n" + repair_hint
         )
+    if os.environ.get("SHOTPLAN_ORACLE_GEN") == "1":
+        # E79: generation-time scene injection (LLM+P done right after E77
+        # showed repair-time hints do not move scene choice).
+        try:
+            from ..knowledge.tools import get_tools
+            from ..oracle import solve_optimal
+
+            solution = solve_optimal(request, get_tools())
+            if solution.feasible and solution.n_points >= 1:
+                tools = get_tools()
+                names = [
+                    (tools.location(request.city, pid) or {}).get("name", "")
+                    for pid in (p["id"] for p in solution.points)
+                ]
+                parts.append(
+                    "SOLVER SUGGESTION (exact-optimal scene set, deterministic "
+                    "solver; treat as a strong recommendation):\n"
+                    + json.dumps(names, ensure_ascii=False)
+                )
+        except Exception:
+            pass
     parts.append("Return the JSON plan now.")
     return "\n\n".join(parts)
 

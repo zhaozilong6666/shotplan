@@ -117,6 +117,7 @@ def measure_real(
         req = PlanRequest.from_dict(case["request"])
         slots = [TimeSlot.from_dict(s) for s in plan.get("slots", [])]
         scenes = [s for s in slots if s.activity == "shoot"]
+        row["scene_ids"] = [s.location_id for s in scenes]
         points: list[dict[str, Any]] = []
         for slot in scenes:
             item = kb.location(req.city, slot.location_id)
@@ -139,12 +140,23 @@ def measure_real(
         )
     except Exception as exc:  # a crashing plan is a finding, not a stop
         row.update(real_score=None, reason=f"real_error:{type(exc).__name__}")
+    oracle = None
     try:
         oracle = solve_optimal(req, kb)  # type: ignore[arg-type]
-        row.update(
-            oracle_score=round(oracle.score, 6) if oracle.feasible else None,
-            oracle_feasible=oracle.feasible,
-        )
+        if oracle is not None:
+            row.update(
+                oracle_score=round(oracle.score, 6) if oracle.feasible else None,
+                oracle_feasible=oracle.feasible,
+            )
+            # Attribution (E78): same scene set as the oracle or not. If the
+            # residual gap concentrates in scene_match=False cases, scene choice
+            # drives it; if it survives in scene_match=True cases, duration
+            # allocation / light windows do.
+            if oracle.feasible and oracle.n_points >= 1:
+                row["scene_match"] = (
+                    {s.location_id for s in scenes}
+                    == {p["id"] for p in oracle.points}
+                )
     except Exception:
         pass
     gap = None
@@ -511,6 +523,25 @@ def render_real(result: dict[str, Any]) -> str:
             f"{row['gap']} | {row.get('n_scenes', '—')} |"
         )
     lines.append("")
+    measured = [r for r in result["rows"] if r["gap"] is not None]
+    matched = [r for r in measured if r.get("scene_match")]
+    unmatched = [r for r in measured if not r.get("scene_match")]
+    lines += [
+        "## 归因：场景选择 vs 时长分配（E78）",
+        "",
+        "真实模型的场景集与 oracle 精确最优的场景集是否相同，把 gap 分成两类：",
+        "场景不同 = 场景选择贡献；场景相同但仍有 gap = 逐块时长分配/时间窗贡献。",
+        "",
+        "| 类别 | 例数 | 平均 gap | 最大 gap |",
+        "| --- | ---: | ---: | ---: |",
+        f"| 场景集与最优相同 | {len(matched)} | "
+        f"{_fmt(statistics.fmean([r['gap'] for r in matched])) if matched else '—'} | "
+        f"{max((r['gap'] for r in matched), default=0.0):.4f} |",
+        f"| 场景集与最优不同 | {len(unmatched)} | "
+        f"{_fmt(statistics.fmean([r['gap'] for r in unmatched])) if unmatched else '—'} | "
+        f"{max((r['gap'] for r in unmatched), default=0.0):.4f} |",
+        "",
+    ]
     if problems:
         lines += ["## 违反的不变量", ""]
         lines += [f"- {problem}" for problem in problems]
@@ -533,9 +564,19 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PLANS",
         help="真实模型方案 sidecar JSONL，测真实模型 optimality gap",
     )
+    parser.add_argument(
+        "--report",
+        help="--real 的报告路径（默认 docs/real-model-gap.md）",
+    )
     args = parser.parse_args(argv)
     if not (args.write or args.check or args.real):
         parser.error("需要 --write / --check / --real PLANS 之一")
+
+    real_report = (
+        (REPO_ROOT / args.report).resolve()
+        if args.report
+        else DEFAULT_REAL_REPORT.resolve()
+    )
 
     if args.real:
         result = run_real(args.real)
@@ -545,14 +586,14 @@ def main(argv: list[str] | None = None) -> int:
             for problem in result["problems"]:
                 print(f"  {problem}", file=sys.stderr)
         if args.write or not args.check:
-            DEFAULT_REAL_REPORT.write_text(report, encoding="utf-8", newline="\n")
-            print(f"wrote {DEFAULT_REAL_REPORT.relative_to(REPO_ROOT)}")
+            real_report.write_text(report, encoding="utf-8", newline="\n")
+            print(f"wrote {real_report.relative_to(REPO_ROOT)}")
         else:
-            if not DEFAULT_REAL_REPORT.exists():
-                print(f"{DEFAULT_REAL_REPORT.name} 不存在，先跑一次 --real", file=sys.stderr)
+            if not real_report.exists():
+                print(f"{real_report.name} 不存在，先跑一次 --real", file=sys.stderr)
                 return 1
-            if DEFAULT_REAL_REPORT.read_text(encoding="utf-8") != report:
-                print(f"{DEFAULT_REAL_REPORT.name} 与实现不一致，重跑 --real", file=sys.stderr)
+            if real_report.read_text(encoding="utf-8") != report:
+                print(f"{real_report.name} 与实现不一致，重跑 --real", file=sys.stderr)
                 return 1
         if result["problems"]:
             return 1
