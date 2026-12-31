@@ -156,3 +156,12 @@ shotplan 的 LLM+P 落地路径因此确定：prompt 里给求解器建议 + 确
 提示无效）→ E79（生成期建议显著）→ E80（合规率 27%→79%）构成完整因果链：
 LLM+P 在 shotplan 上的正确落法确定为「生成 prompt 注入求解器建议 +
 确定性验证器把关」。
+
+## E81 oracle 自证（2027-01-01，confirmed）
+
+「精确最优」四个字要有独立背书：全子集穷举（itertools 全组合扫描，与 DP
+零共享代码路径）在 xian/suzhou 各 12 场景上与 Held-Karp 收敛到同一场景集、
+同一分数（tests/test_optimal_gap.py，docs/oracle-verification.md）。
+
+自证边界：穷举覆盖可行性平凡化的 brief；紧约束组合搜索由 DP 承担，
+其正确性由上述一致性 + gap 实验室的 oracle>=planner 不变量共同把关。

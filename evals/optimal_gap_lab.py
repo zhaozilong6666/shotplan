@@ -194,6 +194,10 @@ def run_real(plans_path: str | Path) -> dict[str, Any]:
         if "invariant_broken" in row:
             problems.append(f"{row['label']}: {row['invariant_broken']}")
     gaps = [r["gap"] for r in rows if r["gap"] is not None]
+    by_city: dict[str, list[float]] = {}
+    for row in rows:
+        if row["gap"] is not None:
+            by_city.setdefault(row["city"], []).append(row["gap"])
     return {
         "rows": rows,
         "n": len(rows),
@@ -202,6 +206,14 @@ def run_real(plans_path: str | Path) -> dict[str, Any]:
         "median": statistics.median(gaps) if gaps else None,
         "max": max(gaps) if gaps else None,
         "zero": sum(1 for g in gaps if g <= EPS),
+        "city_stats": {
+            city: {
+                "n": len(gs),
+                "mean": statistics.fmean(gs),
+                "zero": sum(1 for g in gs if g <= EPS),
+            }
+            for city, gs in sorted(by_city.items())
+        },
         "problems": problems,
     }
 
@@ -521,6 +533,19 @@ def render_real(result: dict[str, Any]) -> str:
             f"{row.get('real_score') if row.get('real_score') is not None else '—'} | "
             f"{row.get('oracle_score') if row.get('oracle_score') is not None else '—'} | "
             f"{row['gap']} | {row.get('n_scenes', '—')} |"
+        )
+    lines.append("")
+    lines += [
+        "## 按城市分解（真实模型 gap）",
+        "",
+        "哪座城 LLM 场景选择离最优最远；对照离线规划器的城市分解看两侧是否同弱。",
+        "",
+        "| 城市 | 例数 | 平均 gap | gap=0 数 |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for city, stat in result["city_stats"].items():
+        lines.append(
+            f"| {city} | {stat['n']} | {_fmt(stat['mean'])} | {stat['zero']} |"
         )
     lines.append("")
     measured = [r for r in result["rows"] if r["gap"] is not None]

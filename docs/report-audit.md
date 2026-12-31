@@ -8,14 +8,14 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 扫描报告 | 167 份（870 KB） |
+| 扫描报告 | 168 份（873 KB） |
 | 脚本生成 | 89 份，来自 55 个生成器 |
-| 人写报告 | 78 份 |
+| 人写报告 | 79 份 |
 | 人写报告冗余对（≥ 0.55） | 7 对 |
 | 同名前缀家族（≥ 3 份） | 11 个 |
 | 失效引用 | 0 处 |
 | 孤儿报告（无入链） | 32 份 |
-| 人写报告平均边际信息量 | 0.694 |
+| 人写报告平均边际信息量 | 0.696 |
 
 ## 1. 同源实例：报告为什么会堆积
 
@@ -78,11 +78,11 @@
 | 报告 A | 报告 B | 相似度 | 建议 |
 | --- | --- | ---: | --- |
 | `gap-ab-repair.md` | `gap-ab.md` | 0.889 | 高度重叠：核对结论是否一致，旧的标注日期与状态 |
-| `real-model-gap-nohint.md` | `real-model-gap.md` | 0.803 | 高度重叠：核对结论是否一致，旧的标注日期与状态 |
-| `gap-ab-gen.md` | `gap-ab-repair.md` | 0.750 | 高度重叠：核对结论是否一致，旧的标注日期与状态 |
+| `real-model-gap-nohint.md` | `real-model-gap.md` | 0.781 | 高度重叠：核对结论是否一致，旧的标注日期与状态 |
+| `gap-ab-gen.md` | `gap-ab-repair.md` | 0.749 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-light-fix-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.652 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-light-fix-2026-11-16.md` | 0.649 | 部分重叠：只核对数字是否互相矛盾 |
-| `gap-ab-gen.md` | `gap-ab.md` | 0.611 | 部分重叠：只核对数字是否互相矛盾 |
+| `gap-ab-gen.md` | `gap-ab.md` | 0.609 | 部分重叠：只核对数字是否互相矛盾 |
 | `real-model-baseline-2026-11-16.md` | `real-model-smoke-2026-11-16.md` | 0.571 | 部分重叠：只核对数字是否互相矛盾 |
 
 **不要直接删**：这些文件记录的是「当时为什么那么判断」。保留边际信息量最高的一份作为当前结论，其余在首行加一行`> 已被 <新文件> 取代（<日期>）；本文保留为历史记录`。
@@ -107,12 +107,12 @@
 
 ## 4. 边际信息量排序：人写报告里谁值得先读
 
-`1 - 最近邻相似度`，只在 76 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
+`1 - 最近邻相似度`，只在 77 份人写报告内比较（< 120 token 的 2 份只查引用）。接近 1 表示这份讲的东西别处没有；接近 0 表示它是别人的复述。
 
 | 报告 | 边际信息量 | 最近邻 | 相似度 |
 | --- | ---: | --- | ---: |
 | `multi-turn-attribution.md` | 0.906 | `evaluation.md` | 0.094 |
-| `ingest.md` | 0.900 | `knowledge-contract.md` | 0.100 |
+| `ingest.md` | 0.901 | `knowledge-contract.md` | 0.099 |
 | `cross-domain-2026-12-17.md` | 0.890 | `real-robustness.md` | 0.110 |
 | `repair-experiment.md` | 0.876 | `evaluation.md` | 0.124 |
 | `intelligence-roadmap.md` | 0.871 | `architecture.md` | 0.129 |
@@ -124,9 +124,9 @@
 
 末位（信息量最低）：
 
-- `gap-ab-gen.md` — 0.250，最近邻 `gap-ab-repair.md`（0.750）
-- `real-model-gap-nohint.md` — 0.197，最近邻 `real-model-gap.md`（0.803）
-- `real-model-gap.md` — 0.197，最近邻 `real-model-gap-nohint.md`（0.803）
+- `gap-ab-gen.md` — 0.251，最近邻 `gap-ab-repair.md`（0.749）
+- `real-model-gap-nohint.md` — 0.219，最近邻 `real-model-gap.md`（0.781）
+- `real-model-gap.md` — 0.219，最近邻 `real-model-gap-nohint.md`（0.781）
 - `gap-ab-repair.md` — 0.111，最近邻 `gap-ab.md`（0.889）
 - `gap-ab.md` — 0.111，最近邻 `gap-ab-repair.md`（0.889）
 
@@ -190,4 +190,4 @@
 - **本文件自身不参与**审计，否则每次运行都会把自己报成 100% 重复。
 - **提交动作会改变语料**：语料取的是 git 索引，`git add` 一份新文档就会让统计数 +1。新增文档后要**先 add、再 `--write`**，否则本地算的是旧份数，CI 算的是新份数——这个陷阱已经踩过两次（一次是未跟踪的草稿被算进来，一次是刚 add 的新文档没重新生成）。
 
-_语料指纹：`cef006c3942a5be4`（内容变化时此值必变）_
+_语料指纹：`da3064756618c6d9`（内容变化时此值必变）_

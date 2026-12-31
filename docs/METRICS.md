@@ -8,7 +8,7 @@
 | 指标 | 公式 | 数据源 | 当前值 |
 | --- | --- | --- | --- |
 | 硬通过率 | 硬约束全过的可生成方案 / 可生成方案 | `validate.hard_pass` | 离线 80/80；真实 v7 67/69 |
-| optimality gap | oracle 精确最优分 − 规划器分（同 brief 同目标函数）；gap=0 即规划器在该目标下不可改进 | `evals/optimal_gap_lab.py`，oracle = Held-Karp 子集 DP | 离线主集平均 0.0002（64/65 例 gap=0）；真实模型 30 例平均 0.0321（7/19 达精确最优）；修复期提示 A/B 阴性（t=0.66）；生成期建议 A/B 显著（gap 0.0383→0.0132，t=-3.07，合规率 27%→79%）；gap 全由场景选择驱动（docs/real-model-gap.md、docs/gap-ab-gen.md） |
+| optimality gap | oracle 精确最优分 − 规划器分（同 brief 同目标函数）；gap=0 即规划器在该目标下不可改进 | `evals/optimal_gap_lab.py`，oracle = Held-Karp 子集 DP | 离线主集平均 0.0002（64/65 例 gap=0；oracle 经全子集穷举交叉验证，docs/oracle-verification.md）；真实模型 30 例平均 0.0321（7/19 达精确最优）；修复期提示 A/B 阴性（t=0.66）；生成期建议 A/B 显著（gap 0.0383→0.0132，t=-3.07，合规率 27%→79%）；gap 全由场景选择驱动（docs/real-model-gap.md、docs/gap-ab-gen.md） |
 | 约束覆盖率 | 约束图中显式表达的约束 / 标注应表达的约束 | 约束图 + 人工标注 | 未测（P2 建） |
 | 收敛率 | 最终字段正确 + hard_pass + 无静默放宽 + ≤4 轮 / 对话数 | 多轮封存集 | 58/60（合成） |
 | guard 准确率 | 正确拒答/追问 / guard 数 | 多轮封存集 | 20/20 |

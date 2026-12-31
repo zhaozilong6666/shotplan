@@ -262,3 +262,41 @@ def test_oracle_gen_injection(monkeypatch) -> None:
     monkeypatch.delenv("SHOTPLAN_ORACLE_GEN")
     without = build_user_prompt(req, context, None)
     assert "SOLVER SUGGESTION" not in without
+
+
+def test_oracle_matches_exhaustive_enumeration() -> None:
+    """Independent check: brute-force all subsets must agree with Held-Karp.
+
+    Feasibility is trivial here (no must/avoid, budget above every scene's
+    cost, hours above every scene's length), so the exhaustive search and the
+    DP share only the objective and the transfer-time bound -- if both pick
+    the same subset, the DP state machine is exercising the same optimum.
+    """
+    from itertools import combinations
+
+    from shotplan.scoring import combo_score
+
+    kb = get_tools()
+    for city in ("xian", "suzhou"):
+        ids = sorted(kb.location_ids(city))[:12]
+        req = PlanRequest(
+            city=city, date="2026-10-04", hours=12, budget_cny=99999, styles=["tang"]
+        )
+        style = kb.style("tang")
+        best_score, best_set = None, None
+        for size in range(len(ids) + 1):
+            for combo in combinations(ids, size):
+                points = [kb.location(city, i) for i in combo]
+                minutes = sum(p["min_minutes"] for p in points)
+                transfers = (len(points) - 1) * kb.estimate_transfer(city, points[0]["id"], points[-1]["id"]) if len(points) > 1 else 0
+                if minutes + transfers > 12 * 60:
+                    continue
+                score = combo_score(points, req, style, 99999)
+                if best_score is None or score > best_score:
+                    best_score, best_set = score, set(combo)
+        sol = solve_optimal(req, kb)
+        assert sol.feasible, sol.reason
+        assert sol.score == pytest.approx(best_score, abs=1e-6), (
+            f"{city}: DP {sol.score} != exhaustive {best_score}"
+        )
+        assert {p["id"] for p in sol.points} == best_set
