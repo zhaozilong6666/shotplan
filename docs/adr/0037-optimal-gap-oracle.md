@@ -86,3 +86,18 @@ oracle 不只用来度量，还能喂给修复循环：`oracle_repair_hint(req, 
   可行性）：DP 状态要加顺序维度，复杂度翻倍。
 - gap 基线被规划器改进压到 0 附近：把 `BASELINE_MEAN_GAP` 下调到新实测，
   并把「规划器已达精确最优」写成新的不变量。
+
+## E76 真实模型 gap（2027-01-01）
+
+文献（COMPASS：LLM 最优率 20-60%；TRIP-PAL：效用差 1.19×）问的是 LLM 规划器，
+`--real` 把同一个问题搬到 shotplan 的真实模型上：`evals/real_model_lab --write`
+顺带落盘交付方案（sidecar，不重跑不重付费），`optimal_gap_lab --real <sidecar>`
+用同一个 oracle 打分。
+
+实测（docs/real-model-gap.md）：30 例交付方案，19 例可测 gap，平均 0.0321，
+最大 0.1011（C03 xian 单场景），7/19（37%）已达精确最优——落在 COMPASS 的
+20-60% 区间内。最大改进机会 C03/C06：oracle 0.914/0.961 vs LLM 0.813/0.871，
+都是西安——与城市分解里 xian 是规划器弱项一致。
+
+sidecar 提交进仓库，第 66 道门禁 `--real ... --check` 从提交的 sidecar 复检，
+真实模型 gap 因此成为可复现的 CI 产物，而不是一次性的花钱快照。

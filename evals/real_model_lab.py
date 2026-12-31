@@ -1,4 +1,4 @@
-﻿"""Measure the real model on the same 80 cases the offline suite uses.
+"""Measure the real model on the same 80 cases the offline suite uses.
 
 The offline suite proves the *harness* discriminates good plans from broken
 ones. It cannot tell you how a real model behaves, because it never calls one.
@@ -87,6 +87,9 @@ def _run_one(case: dict[str, Any], settings: Any) -> CaseOutcome:
             # the record would say "error" and refuse to say why it happened.
             outcome.error = _fatal_message(result)
         outcome.duration_ms = round((time.perf_counter() - started) * 1000, 1)
+        # Keep the delivered plan so the optimality-gap lab can score the real
+        # model's scene choice against the exact-optimal oracle.
+        outcome.plan = asdict(result.plan) if result.plan else None
         return outcome
     except Exception as exc:  # a crashing case is a failed case, not a stopped suite
         outcome = failed_case(case, "real-model", f"{type(exc).__name__}: {exc}")
@@ -892,7 +895,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         snapshot = json.loads(args.out.read_text(encoding="utf-8"))
         args.report_path.write_text(
-            build_report(snapshot, offline_baseline(), str(args.out)), encoding="utf-8"
+            build_report(snapshot, offline_baseline(), str(args.out)), encoding="utf-8", newline="\n"
         )
         print(f"rendered {args.report_path} from {args.out}", file=sys.stderr)
         return 0
@@ -1037,6 +1040,23 @@ def main(argv: list[str] | None = None) -> int:
     snapshot["sampled_case_ids"] = [case["id"] for case in cases]
     snapshot["cases_dir"] = str(args.cases_dir) if args.cases_dir else "evals/cases"
 
+    if args.write:
+        # Sidecar with the delivered plans, so the optimality-gap lab can score
+        # the real model's scene choice against the exact-optimal oracle
+        # without re-running (and re-paying) the model.
+        plans_path = args.out.with_name(args.out.stem + "-plans.jsonl")
+        by_id = {case["id"]: case for case in cases}
+        with plans_path.open("w", encoding="utf-8") as handle:
+            for cid, _index, outcome in reversed(raw):
+                if outcome.plan:
+                    handle.write(
+                        json.dumps(
+                            {"case_id": cid, "plan": outcome.plan},
+                            ensure_ascii=False,
+                        )
+                        + "\n"
+                    )
+
     if args.checkpoint and args.checkpoint.exists():
         args.checkpoint.unlink()
         print(f"checkpoint cleared: {args.checkpoint}", file=sys.stderr)
@@ -1049,10 +1069,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.write:
         args.out.write_text(
-            json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
         args.report_path.write_text(
-            build_report(snapshot, offline_baseline(), str(args.out)), encoding="utf-8"
+            build_report(snapshot, offline_baseline(), str(args.out)), encoding="utf-8", newline="\n"
         )
         print(f"wrote {args.out} and {args.report_path}", file=sys.stderr)
     return 0 if snapshot["errors"] == 0 else 1

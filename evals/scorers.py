@@ -87,6 +87,10 @@ class CaseOutcome:
     # no plan to measure -- an infeasible brief, a parse failure, or a plan that
     # already violates hard rules, where "headroom" has no meaning.
     radius_minutes: float | None = None
+    # The delivered plan itself (model_dump), kept so later labs (e.g. the
+    # optimality-gap lab) can score the real model's scene choice against the
+    # exact-optimal oracle. None when no plan was produced.
+    plan: dict[str, Any] | None = None
     radius_verified: bool = False
     zero_slack: int = 0
     spare_minutes: float | None = None

@@ -218,6 +218,7 @@ gates:
 	$(PYTHON) -m evals.tway_lab --check
 	$(PYTHON) -m evals.styling_lab --check
 	$(PYTHON) -m evals.optimal_gap_lab --check
+	$(PYTHON) -m evals.optimal_gap_lab --real evals/out/real-model-gap-30-plans.jsonl --check
 	$(PYTHON) scripts/check_line_endings.py
 
 kb:

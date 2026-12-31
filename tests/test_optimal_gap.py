@@ -8,8 +8,10 @@ sweep so the unit suite stays quick.
 
 from __future__ import annotations
 
+import json
 import random
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -199,3 +201,36 @@ def test_oracle_solves_every_style(style_id: str) -> None:
     sol = solve_optimal(req, kb)
     assert sol.feasible, sol.reason
     assert sol.score > 0.0
+
+
+def test_measure_real_scores_delivered_plan() -> None:
+    """The real-model gap mode must score a delivered plan against the oracle."""
+    from evals.optimal_gap_lab import EPS, measure_real
+    from evals.run_eval import load_cases
+
+    kb = get_tools()
+    case = next(c for c in load_cases() if c["id"].startswith("C0"))
+    req = PlanRequest.from_dict(case["request"])
+    result = run_plan(req, provider=MockProvider(mode="good"), max_repairs=1)
+    plan = asdict(result.plan)
+    row = measure_real(plan, case, kb)
+    assert row["gap"] is None or row["gap"] >= -EPS
+    assert "invariant_broken" not in row
+
+
+def test_run_real_reads_sidecar(tmp_path) -> None:
+    """run_real must read a sidecar JSONL and keep the oracle>=real invariant."""
+    from evals.optimal_gap_lab import run_real
+    from evals.run_eval import load_cases
+
+    case = next(c for c in load_cases() if c["id"].startswith("C0"))
+    req = PlanRequest.from_dict(case["request"])
+    result = run_plan(req, provider=MockProvider(mode="good"), max_repairs=1)
+    sidecar = tmp_path / "plans.jsonl"
+    sidecar.write_text(
+        json.dumps({"case_id": case["id"], "plan": asdict(result.plan)}),
+        encoding="utf-8",
+    )
+    summary = run_real(sidecar)
+    assert summary["n"] == 1
+    assert summary["problems"] == []

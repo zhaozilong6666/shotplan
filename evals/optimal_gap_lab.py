@@ -19,6 +19,7 @@ gap 大 = 规划器把时间/预算花在了次优场景组合上；gap = 0 = �
 用法：
     python -m evals.optimal_gap_lab --write
     python -m evals.optimal_gap_lab --check
+    python -m evals.optimal_gap_lab --real evals/out/<run>-plans.jsonl --write
 """
 
 from __future__ import annotations
@@ -39,13 +40,14 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from shotplan.agents import MockProvider  # noqa: E402
 from shotplan.domain.constraints import wants_premium_styling  # noqa: E402
-from shotplan.domain.models import PlanRequest  # noqa: E402
+from shotplan.domain.models import PlanRequest, TimeSlot  # noqa: E402
 from shotplan.knowledge.tools import get_tools  # noqa: E402
 from shotplan.oracle import solve_optimal  # noqa: E402
 from shotplan.pipeline import run_plan  # noqa: E402
 from shotplan.scoring import combo_score  # noqa: E402
 
 DEFAULT_REPORT = REPO_ROOT / "docs" / "optimal-gap-lab-2027-01-01.md"
+DEFAULT_REAL_REPORT = REPO_ROOT / "docs" / "real-model-gap.md"
 CHALLENGE_FILE = REPO_ROOT / "evals" / "challenge" / "cases.jsonl"
 
 FUZZ_COUNT = 300
@@ -98,6 +100,97 @@ def _planner_row(req: PlanRequest, kb: Any) -> dict[str, Any]:
         "n_outdoor": sum(1 for p in points if not p.get("indoor")),
         "score": None if score is None else round(score, 6),
         "total_cost": plan.total_cost_cny,
+    }
+
+
+def measure_real(
+    plan: dict[str, Any], case: dict[str, Any], kb: Any
+) -> dict[str, Any]:
+    """Score a real-model delivered plan against the exact-optimal oracle.
+
+    The literature's central number (COMPASS: feasible 70-90% vs optimal 20-60%;
+    TRIP-PAL: LLM plans 1.19x worse) applied to shotplan's real model: how far
+    is the LLM's scene choice from the oracle on the same objective?
+    """
+    row: dict[str, Any] = {"label": case["id"], "city": case["request"]["city"]}
+    try:
+        req = PlanRequest.from_dict(case["request"])
+        slots = [TimeSlot.from_dict(s) for s in plan.get("slots", [])]
+        scenes = [s for s in slots if s.activity == "shoot"]
+        points: list[dict[str, Any]] = []
+        for slot in scenes:
+            item = kb.location(req.city, slot.location_id)
+            if item is not None:
+                points.append(item)
+        styling = plan.get("styling") or {}
+        style_sid = styling.get("style_id") or (req.styles[0] if req.styles else "")
+        style = kb.style(style_sid) if style_sid else None
+        styling_cost = (
+            kb.style_price(style, bool(styling.get("premium"))) if style else 0
+        )
+        location_budget = max(0, req.budget_cny - styling_cost - 50)
+        row.update(
+            real_score=(
+                round(combo_score(points, req, style, location_budget), 6)
+                if points
+                else None
+            ),
+            n_scenes=len(points),
+        )
+    except Exception as exc:  # a crashing plan is a finding, not a stop
+        row.update(real_score=None, reason=f"real_error:{type(exc).__name__}")
+    try:
+        oracle = solve_optimal(req, kb)  # type: ignore[arg-type]
+        row.update(
+            oracle_score=round(oracle.score, 6) if oracle.feasible else None,
+            oracle_feasible=oracle.feasible,
+        )
+    except Exception:
+        pass
+    gap = None
+    if (
+        row.get("real_score") is not None
+        and row.get("oracle_score") is not None
+        and row.get("oracle_feasible")
+        and row.get("n_scenes", 0) >= 1
+    ):
+        if row["oracle_score"] + EPS < row["real_score"]:
+            row["invariant_broken"] = (
+                f"oracle {row['oracle_score']} < real {row['real_score']}"
+            )
+        gap = round(row["oracle_score"] - row["real_score"], 6)
+    row["gap"] = gap
+    return row
+
+
+def run_real(plans_path: str | Path) -> dict[str, Any]:
+    """Measure the real model's delivered plans (sidecar JSONL) vs the oracle."""
+    kb = get_tools()
+    cases = {c["id"]: c for c in load_cases()}
+    rows: list[dict[str, Any]] = []
+    problems: list[str] = []
+    for line in Path(plans_path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        case = cases.get(record["case_id"])
+        if case is None:
+            problems.append(f"{record['case_id']}: case not found in evals/cases")
+            continue
+        rows.append(measure_real(record["plan"], case, kb))
+    for row in rows:
+        if "invariant_broken" in row:
+            problems.append(f"{row['label']}: {row['invariant_broken']}")
+    gaps = [r["gap"] for r in rows if r["gap"] is not None]
+    return {
+        "rows": rows,
+        "n": len(rows),
+        "n_measured": len(gaps),
+        "mean": statistics.fmean(gaps) if gaps else None,
+        "median": statistics.median(gaps) if gaps else None,
+        "max": max(gaps) if gaps else None,
+        "zero": sum(1 for g in gaps if g <= EPS),
+        "problems": problems,
     }
 
 
@@ -381,12 +474,93 @@ def render(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_real(result: dict[str, Any]) -> str:
+    problems = result["problems"]
+    worst = sorted(
+        (r for r in result["rows"] if r["gap"] is not None),
+        key=lambda r: r["gap"],
+        reverse=True,
+    )[:10]
+    lines = [
+        "# 真实模型 optimality gap",
+        "",
+        "命令：`python -m evals.optimal_gap_lab --real evals/out/<run>-plans.jsonl --write`",
+        "sidecar 由 `evals.real_model_lab --write` 写出（真实模型交付的方案，"
+        "不重跑不重付费）；gap = oracle 分 − 真实模型分，同 brief 同目标函数。",
+        "",
+        "## 结论摘要",
+        "",
+        f"- 真实模型交付方案 {result['n']} 例：可测 gap {result['n_measured']} 例，"
+        f"平均 {_fmt(result['mean'])}，中位数 {_fmt(result['median'])}，"
+        f"最大 {_fmt(result['max'])}，gap=0（已达精确最优）{result['zero']} 例",
+        "",
+        "COMPASS（arXiv:2510.07043）在 LLM 旅行规划上量到可行 70-90% / 最优 "
+        "20-60%；TRIP-PAL（arXiv:2406.10196）量到 LLM 自建方案效用差 1.19×。"
+        "这里量的是 shotplan 真实模型离精确最优的距离：LLM 的场景选择有多远。",
+        "",
+        "## gap 最大的十例（LLM 的改进机会）",
+        "",
+        "| 用例 | 城市 | LLM 分 | oracle 分 | gap | LLM 场景数 |",
+        "| --- | --- | --- | --- | --- | ---: |",
+    ]
+    for row in worst:
+        lines.append(
+            f"| {row['label']} | {row['city']} | "
+            f"{row.get('real_score') if row.get('real_score') is not None else '—'} | "
+            f"{row.get('oracle_score') if row.get('oracle_score') is not None else '—'} | "
+            f"{row['gap']} | {row.get('n_scenes', '—')} |"
+        )
+    lines.append("")
+    if problems:
+        lines += ["## 违反的不变量", ""]
+        lines += [f"- {problem}" for problem in problems]
+        lines.append("")
+    else:
+        lines += [
+            "不变量成立：oracle 分数不低于真实模型（数学上必须）。",
+            "",
+        ]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    group = parser.add_mutually_exclusive_group(required=True)
+    group = parser.add_mutually_exclusive_group(required=False)
     group.add_argument("--write", action="store_true", help="重写报告")
     group.add_argument("--check", action="store_true", help="校验报告与实现一致")
+    parser.add_argument(
+        "--real",
+        metavar="PLANS",
+        help="真实模型方案 sidecar JSONL，测真实模型 optimality gap",
+    )
     args = parser.parse_args(argv)
+    if not (args.write or args.check or args.real):
+        parser.error("需要 --write / --check / --real PLANS 之一")
+
+    if args.real:
+        result = run_real(args.real)
+        report = render_real(result)
+        if result["problems"]:
+            print(f"真实模型 gap 不变量被违反 {len(result['problems'])} 处：", file=sys.stderr)
+            for problem in result["problems"]:
+                print(f"  {problem}", file=sys.stderr)
+        if args.write or not args.check:
+            DEFAULT_REAL_REPORT.write_text(report, encoding="utf-8", newline="\n")
+            print(f"wrote {DEFAULT_REAL_REPORT.relative_to(REPO_ROOT)}")
+        else:
+            if not DEFAULT_REAL_REPORT.exists():
+                print(f"{DEFAULT_REAL_REPORT.name} 不存在，先跑一次 --real", file=sys.stderr)
+                return 1
+            if DEFAULT_REAL_REPORT.read_text(encoding="utf-8") != report:
+                print(f"{DEFAULT_REAL_REPORT.name} 与实现不一致，重跑 --real", file=sys.stderr)
+                return 1
+        if result["problems"]:
+            return 1
+        print(
+            f"real-model gap: {result['n']} plans "
+            f"(mean {_fmt(result['mean'])}，gap=0 {result['zero']}/{result['n_measured']})"
+        )
+        return 0
 
     result = run_lab()
     report = render(result)

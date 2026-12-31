@@ -126,7 +126,7 @@
 
 - 定义：`src/shotplan/domain/constraints.py:18`
 - 注释：Minimum buffer between two different shooting locations.
-- 按名绑定（12 个模块 / 31 处使用）：`src/shotplan/agents/mock.py`（L49, L50, L268, L314…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L164, L290, L308, L378…）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/oracle.py`（L88）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_optimal_gap.py`（L95）；`tests/test_transfer.py`（L37）
+- 按名绑定（12 个模块 / 31 处使用）：`src/shotplan/agents/mock.py`（L49, L50, L268, L314…）；`src/shotplan/agents/validator.py`（L201, L203, L205）；`src/shotplan/domain/feasibility.py`（L164, L290, L308, L378…）；`src/shotplan/domain/transfer.py`（L38）；`src/shotplan/ir/rules.py`（L56）；`src/shotplan/knowledge/tools.py`（L98, L192）；`src/shotplan/oracle.py`（L88）；`src/shotplan/recovery.py`（L347）；`src/shotplan/robustness.py`（L258, L262, L266）；`tests/test_knowledge.py`（L144）；`tests/test_optimal_gap.py`（L97）；`tests/test_transfer.py`（L37）
 - 同文件内使用：L210, L318
 - 规则：`hard:TRANSFER_BUFFER`
 - 探针：`transfer`（12 条 brief）
